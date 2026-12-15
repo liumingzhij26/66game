@@ -1,0 +1,228 @@
+/* 六个落点沿着封面左下角的云层排开。 */
+.home .home-nav {
+  display: grid;
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  gap: 0;
+  width: min(45vw,34.8em);
+  font-size: min(1.36vw,2.62vh);
+}
+.home .home-nav button { min-width: 0; }
+.home-nav [data-do="machines"] .icon { width:4em; height:3.6em; }
+.home-nav [data-do="machines"]::after { top:-.48em; right:.01em; }
+@media (orientation:portrait) {
+  .home .home-nav { width:min(98vw,54vh); font-size:min(3.2vw,1.73vh); }
+  .home-nav .icon { height:3.35em; }
+}
+@media (min-aspect-ratio:1/1) and (max-aspect-ratio:14/10) {
+  .home .home-nav { width:49.5vw; font-size:1.59vw; }
+}
+@media (max-height:550px) and (orientation:landscape){
+  .home .home-nav { width:min(49vw,104vh); font-size:min(1.64vw,3.06vh); transform:translateX(4%); }
+  .home-nav span {letter-spacing:0;}
+}
+@media(max-height:355px) and (orientation:landscape){
+  .home .home-nav {width:52vw; transform:translateX(7%); font-size:min(1.75vw,3.12vh);}
+  .home .home-body {top:53.5%}
+  .home .home-body .logo {max-width:58vh}
+}
+@media(max-width:490px){
+  .practice-menu .bridge-links {width:100%;gap:.33em}
+  .practice-menu .bridge-links .btn {font-size:clamp(11px,3.18vw,16px);padding-inline:.52em;white-space:nowrap;}
+  .practice-menu .bridge-links .icon {width:1.3em;}
+}
+/* 九座浮岛的邮票册。每个岛允许直接试玩，星章只来自冒险。 */
+.sheet.machine-guide {
+  width:min(44em,94vw);padding:1.25em 1.6em 1.5em;gap:.88em;
+  background:radial-gradient(#7baebb28 1.3px,transparent 1.5px) 0 0/15px 15px,
+    linear-gradient(180deg,#fffefa,#e3f8fa 87%,#d0ebf2);
+}
+.machine-guide h2{color:#116182}
+.island-gallery {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8em;width:100%;}
+.machine-tile{
+  --tone:#cef8df; --edge:#62cbb8;--shade:#1a9d9a;
+  min-height:5.7em;min-width:0;border:.2em solid #fff; border-radius:1.28em;
+  background:radial-gradient(ellipse at 70% 0%,#ffffff92 10%,transparent 60%),linear-gradient(155deg,#fff,var(--tone));
+  box-shadow:0 .24em var(--edge), 0 .32em .46em #16507f23;
+  text-align:left;position:relative;padding:.4em;gap:.28em;justify-content:flex-start;
+}
+.machine-tile:nth-child(3n+2){--tone:#ffe2c8;--edge:#f5b667;--shade:#b87539}
+.machine-tile:nth-child(3n){--tone:#cfeaff;--edge:#77bbec;--shade:#298edc}
+.machine-tile:nth-child(n+7){--tone:#ebdffe;--edge:#ac9fe7;--shade:#8468bd}
+.machine-tile .icon {width:43%;height:4.72em;filter:drop-shadow(0 3px 1px #16536d22);transition:transform .25s}
+.machine-tile:hover .icon,.machine-tile:focus-visible .icon {transform:translateY(-.18em) rotate(-4deg)}
+.machine-tile span {display:flex;flex-direction:column;gap:.23em;align-items:flex-start;}
+.machine-tile b {font-size:1.04em;color:#0b4c74;white-space:nowrap}
+.machine-tile small {font-size:.79em;color:#36627b;}
+.machine-tile .earned-stamp{position:absolute;right:-.16em;top:-.36em;width:1.62em;height:1.62em;rotate:12deg;filter:drop-shadow(0 .14em .13em #91590b38)}
+.machine-guide p{color:#195577}
+@media(max-width:660px) and (orientation:portrait) {
+  .sheet.machine-guide {padding:1.22em .68em;gap:.84em;font-size:min(4.15vw,2.4vh)}
+  .island-gallery {gap:.72em .46em}
+  .machine-tile {flex-direction:column;padding:.36em .02em;gap:.16em}
+  .machine-tile .icon{width:78%;height:min(17vw,9vh)}
+  .machine-tile b{font-size:.95em}
+  .machine-tile span {align-items:center;gap:.12em}
+}
+@media(max-height:550px) and (orientation:landscape){
+  .sheet.machine-guide{width:min(92vw,50em);font-size:min(2.2vw,3.54dvh);gap:.58em;padding:.8em 1.35em 1em;max-height:94dvh}
+  .machine-guide .machine-tile{min-height:4.62em;padding:.18em .36em}
+  .machine-tile .icon{height:4em}
+  .island-gallery{gap:.72em}
+  .machine-guide .btn.small {font-size:1.08em;padding-block:.41em}
+}
+/* 第一个宝箱先示范吸星。入口固定，避免追着移动的按钮点。 */
+.field .secret-door {top:calc(var(--safe-t) + .18em);left:50%;right:auto;transform:translateX(-50%);}
+.secret-door .door-btn {animation:none;min-width:4.4em}
+.secret-door .door-btn img {width:4.6em;height:3.9em;}
+.secret-door .door-btn span {font-size:.91em;line-height:1.2;margin-top:-.28em;padding:.28em .65em;}
+.field[data-gift="magnet"] :is(.nova-btn,.door-btn),.field[data-gift="magic"] .door-btn{visibility:hidden}
+.field[data-gift="magic"] .nova-btn,.field[data-gift="door"] .door-btn{animation:unveil-door .24s both}
+@keyframes unveil-door {
+  0% {visibility:hidden; opacity:0; transform:scale(.83)}
+  1% {visibility:visible}
+  100% {visibility:visible; opacity:1;transform:none}
+}
+@media (orientation:portrait) {
+  .field .secret-door {top:calc(var(--safe-t) + var(--control)*2.68);left:auto;right:var(--pad);transform:none}
+}
+@media(max-height:550px) and (orientation:landscape){
+  .secret-door .door-btn img {width:3.8em;height:3.1em;}
+  .secret-door .door-btn span {font-size:.84em;}
+}
+.pair-offer {display:flex;align-items:center;justify-content:center;gap:.9em;width:100%}
+.pair-offer .btn {font-size:1em;padding:.68em 1.24em}
+.switch-back.hint-btn {font-size:.88em;color:#0a7191;background:#def5ff}
+@media(max-width:480px){
+  .pair-offer{gap:.46em}
+  .pair-offer .btn{padding:.6em .75em;font-size:.95em}
+}
+/* 分开呈现过关、星星和独立答题，让每枚星章都有名字。 */
+.victory .paper.journal-result {
+  display:grid;grid-template-columns:auto minmax(0,1fr);
+  grid-template-areas:"portrait title" "portrait badges" "portrait hint" "portrait loot" "unlocks unlocks" "next next";
+  font-size:clamp(14px,min(1.82vw,2.61vh),28px);
+  width:min(95vw,39em);row-gap:.8em;column-gap:1.28em;align-items:center;justify-items:center;
+  padding:1.5em 1.55em;max-height:94dvh;
+}
+.journal-result h2{grid-area:title; font-size:1.68em}
+.journey-photo{grid-area:portrait;display:grid;justify-items:center;gap:1.2em;}
+.paper.journal-result .journey-photo .souvenir {font-size:1em;grid-row:auto}
+.earned-total{display:flex;align-items:center;gap:.25em;color:#884e0d;font-size:1em;background:#ffecab;padding:.29em 1.02em;border-radius:999px}
+.earned-total img{width:1.5em;height:1.5em}
+.journal-result .medals {grid-area:badges;justify-content:space-evenly;width:100%;gap:0;}
+.medal-slot {display:flex;flex-direction:column;align-items:center;gap:.18em;width:33.33%}
+.medal-slot b{font-size:1em}
+.medal-slot small {color:#42637c;font-size:.84em}
+.medal-slot .icon{width:2.62em;height:2.62em}
+.medal-slot:has(.unlit) {color:#52687d}
+.journal-result .next-hint {grid-area:hint;color:#0b726d;font-size:.94em;line-height:1.42}
+.journal-result .boss-prize{grid-area:loot;font-size:.88em;white-space:nowrap}
+.journal-result .discoveries{grid-area:unlocks;display:flex;align-items:center;justify-content:center;gap:.73em;flex-wrap:wrap;font-size:.94em}
+.discoveries button {font-size:1em;min-height:2.25em; padding:.33em .8em;white-space:nowrap;}
+.mini-link {border-radius:99px;background:#dff5ff;color:#155879}
+.mini-link.detour{background:#dfefda;color:#15654b}
+.discoveries .icon {height:1.64em;width:1.65em;}
+.journal-result .row:last-child {grid-area:next}
+.sheet.journal-sheet {width:min(94vw,34em)}
+.story-list {display:grid;width:100%;gap:.4em}
+.story-line{border-radius:1em;display:grid;grid-template-columns:1.25fr 1fr 1fr 1em;padding:.68em .8em;gap:.33em;background:#e2f7ff;width:100%}
+.story-line b{text-align:left}
+.story-line small {color:#056959}
+.story-line svg{width:1em;height:1em}
+@media (max-height:550px) and (orientation:landscape){
+  .victory .paper.journal-result{font-size:min(3.9dvh,2.27vw);padding:.82em 1.5em;row-gap:.46em;width:min(95vw,40em)}
+  .journal-result h2{font-size:1.44em}
+  .medal-slot .icon{height:2.16em;width:2.16em}
+  .journal-result .boss-prize {padding-block:.25em;}
+  .journal-result .row:last-child .btn{font-size:1.07em;min-height:2.38em;padding:.44em 1.2em;}
+  .sheet.journal-sheet{padding:1.12em;font-size:min(3.58dvh,2.5vw);gap:.72em}
+}
+@media (orientation:portrait){
+  .victory .paper.journal-result {
+    display:flex;gap:.7em;flex-direction:column;font-size:min(4.32vw,2.11dvh);
+    width:min(94vw,31em);padding:1.24em .48em;
+  }
+  .journey-photo{display:flex;align-items:center;gap:1.2em;justify-content:center}
+  .paper.journal-result .journey-photo .souvenir {font-size:.77em}
+  .journal-result .next-hint{font-size:.91em}
+  .journal-result .discoveries{font-size:.91em;gap:.5em}
+  .journal-result .row:last-child .btn{padding-inline:.82em}
+  .sheet.journal-sheet{font-size:min(4.1vw,2.3vh);padding:1.4em .62em}
+  .story-line{padding:.74em .45em;gap:.06em}
+}
+
+/* 全屏仍然沿用安全边距，避免刘海和底部手势条挡住按键。 */
+html:fullscreen { background:#66cdf3 }
+html:fullscreen #app { height:100% }
+.pause-atlas {align-items:center}
+.pause-atlas .round {width:2.54em;height:2.54em;font-size:1.14em}
+.full-help ol {
+  display:grid;gap:.55em;text-align:left;width:100%;margin:0;
+  padding:.85em 1em .85em 2.5em;background:#e6f6fa;border-radius:1.15em;
+}
+.full-help li::marker {color:#06799f}
+@media (max-height:520px) and (orientation:landscape) {
+  .settings .set-list > :last-child:nth-child(odd) {grid-column:1 / -1}
+  .sheet.settings,.sheet.full-help {width:min(90vw,39em);padding:1em 1.4em 1.2em;gap:.63em}
+  .full-help ol {gap:.36em;padding-block:.6em}
+}
+@media (max-width:365px) {
+  .pause-atlas {gap:.44em}
+  .pause-atlas .btn {padding-inline:.65em;white-space:nowrap}
+}
+.voice-change svg {width:1em;height:1em}
+.voice-options {display:grid;gap:.6em;width:100%}
+.voice-option {
+  display:grid;grid-template-columns:2.8em 1fr auto;gap:.7em;text-align:left;
+  align-items:center;background:#e3f6fd;border:.14em solid #c1e2ee;
+  padding:.32em .84em;border-radius:1.18em;color:var(--ink);
+}
+.voice-option img {height:2.65em;width:2.65em;object-fit:contain}
+.voice-option span {display:flex;align-items:center;gap:.34em;font-size:.87em}
+.voice-option b {font-size:1.02em}
+.voice-option svg {width:1.35em;height:1.35em}
+.voice-option[aria-pressed="true"] {
+  background:linear-gradient(175deg,#fffad8,#ffe991);border-color:#eca926;color:#7b4408;
+  box-shadow:inset 0 -.2em #ffd45b;
+}
+.voice-option[aria-pressed="true"] b:after {content:'✓';margin-left:.44em;color:#008366}
+.voices .toggle {gap:.6em}
+.voices .row {justify-content:space-between;width:100%}
+@media (orientation:landscape) and (max-height:520px) {
+  .sheet.voices {width:min(92vw,42em);gap:.5em;padding:1em 1.6em 1.25em}
+  .voice-options {grid-template-columns:repeat(3,1fr)}
+  .voice-option {display:flex;flex-direction:column;gap:.13em;padding:.48em}
+  .voice-option img {height:2.2em}
+  .voices .row {justify-content:center;gap:1.5em}
+  .voices .note {font-size:.86em}
+}
+@media(max-width:360px) {
+  .voice-option {gap:.34em;padding-inline:.5em}
+  .voices .toggle {padding-inline:.5em}
+}
+
+/* 保留独立的音乐开关，换曲也不会解除静音。 */
+.theme-picker {
+  display:flex;align-items:center;gap:.48em;width:100%;
+  padding:.3em .42em .38em .86em;background:#dff3fa;border-radius:1.28em;
+}
+.theme-picker > span {margin-right:auto;white-space:nowrap}
+.theme-option {
+  color:#255e80;gap:.3em;white-space:nowrap;background:#f8feff;
+  border-radius:1.3em;padding:.47em .86em;box-shadow:0 .14em #b8dfea;
+}
+.theme-option .icon {width:1.28em;height:1.28em}
+.theme-option[aria-pressed='true'] {
+  background:linear-gradient(#fff7a8,#ffd654);color:#794112;
+  box-shadow:inset 0 0 0 .1em #ffcc43,0 .16em #e69522;
+}
+@media (max-width:380px) {
+  .theme-picker {gap:.3em;padding-left:.5em;font-size:.94em}
+  .theme-option {padding-inline:.63em}
+}
+@media (max-height:365px) and (orientation:landscape) {
+  .sheet.settings {gap:.54em;padding-block:.83em 1.06em;max-height:calc(100dvh - 2em)}
+  .settings .set-list {gap:.46em}
+  .theme-picker {padding-block:.24em}
+  .theme-option {padding-block:.32em}
+}

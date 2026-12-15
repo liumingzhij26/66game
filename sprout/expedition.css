@@ -1,0 +1,941 @@
+/* 星芽奇旅 2.0 */
+.home-nav {
+  gap: 0.76em;
+}
+.home-nav button {
+  min-width: 4.78em;
+}
+.home-nav [data-do='atlas'] img {
+  width: 4em;
+}
+.home-nav [data-do='machines']::after {
+  content: '3.0';
+  color: #fff9cf;
+  background: linear-gradient(#fa734b, #ea344e);
+  font-size: 0.77em;
+  line-height: 1.32;
+  padding: 0 0.42em;
+  border: 2px solid white;
+  border-radius: 1em;
+  position: absolute;
+  right: 0.02em;
+  top: -0.45em;
+  transform: rotate(8deg);
+  box-shadow: 0 0.17em #a5303f;
+}
+@media (orientation: portrait) {
+  .home-nav {
+    font-size: min(3.55vw, 2.17vh);
+    gap: 0.57em;
+  }
+  .home-nav button {
+    min-width: 4.56em;
+  }
+  .home.with-liu .sky {
+    object-position: 91% 50%;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 14/10) {
+  .home-nav {
+    font-size: min(1.74vw, 2.44vh);
+    gap: 0.45em;
+  }
+  .home.with-liu .sky {
+    width: 119%;
+    left: -7%;
+  }
+}
+@media (min-aspect-ratio: 2/1) {
+  .home.with-liu .sky {
+    object-fit: fill;
+  }
+}
+.new-form {
+  color: #9a4000;
+  background: #fff1ac;
+  padding: 0.22em 0.75em;
+  border-radius: 1em;
+}
+.new-form img,
+.new-form svg {
+  height: 1.1em;
+  width: 1.1em;
+}
+.pause-atlas {
+  display: flex;
+  gap: 0.6em;
+  align-items: stretch;
+}
+.pause-atlas .btn {
+  font-size: 1em;
+}
+.magic-dock {
+  position: absolute;
+  top: calc(var(--safe-t) + max(var(--control) * 1.48, 4.9em));
+  right: max(var(--pad), env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 0.52em;
+  font-size: var(--hud);
+}
+.suit-chip,
+.nova-btn {
+  color: white;
+  background: linear-gradient(#9674fb, #4932a9);
+  border: 0.145em solid white;
+  border-radius: 2em;
+  box-shadow:
+    0 0.2em #312389,
+    0 0.36em 0.6em #11235550;
+  text-shadow: 0 0.12em #32197090;
+  min-height: 3em;
+  min-width: 5.7em;
+  gap: 0.34em;
+  padding: 0.34em 0.87em 0.38em 0.49em;
+}
+.suit-chip img,
+.nova-btn img {
+  width: 2em;
+  height: 2em;
+  filter: drop-shadow(0 0.1em 0.1em #192875);
+}
+.nova-btn {
+  background: linear-gradient(#0cacc3, #1064ac);
+  box-shadow:
+    0 0.2em #10487d,
+    0 0.3em 0.6em #12227855;
+}
+.secret-door {
+  position: absolute;
+  right: 14%;
+  top: 26%;
+  font-size: var(--hud);
+}
+.door-btn {
+  position: relative;
+  flex-direction: column;
+  gap: 0;
+  animation: bob 2.7s ease-in-out infinite;
+}
+.door-btn img {
+  height: 6.9em;
+  width: 7.1em;
+  filter: drop-shadow(0 0 0.36em #ffd952) drop-shadow(0 0 0.72em #fffbd6);
+}
+.door-btn span {
+  border-radius: 2em;
+  background: #293b73ef;
+  color: #fff6aa;
+  font-size: 0.98em;
+  padding: 0.38em 0.87em;
+  border: 2px solid #ffe98b;
+  margin-top: -0.87em;
+  z-index: 1;
+}
+.encounter {
+  position: absolute;
+  right: max(var(--pad), env(safe-area-inset-right));
+  bottom: calc(var(--safe-b) + 6.35em);
+  background: #102c67df;
+  border: 0.12em solid #b9f9ff;
+  border-radius: 2em;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.33em 1em 0.33em 0.4em;
+  color: #ffef9e;
+  font-size: var(--hud);
+  pointer-events: none;
+  animation: arrive 0.32s ease-out;
+}
+.encounter .icon {
+  height: 2em;
+  width: 2.22em;
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .magic-dock {
+    top: calc(var(--safe-t) + 4.4em);
+  }
+  .arena .magic-dock {
+    top: auto;
+    bottom: calc(var(--safe-b) + 5.94em);
+  }
+  .secret-door {
+    top: 29%;
+    right: 10%;
+  }
+  .door-btn img {
+    height: 5.3em;
+    width: 6em;
+  }
+  .encounter {
+    bottom: calc(var(--safe-b) + 5.7em);
+  }
+}
+@media (max-width: 690px) and (orientation: portrait) {
+  .magic-dock {
+    top: calc(var(--safe-t) + 8.35em);
+  }
+  .arena .magic-dock {
+    top: calc(var(--safe-t) + 9.18em);
+  }
+  .suit-chip img,
+  .nova-btn img {
+    height: 1.65em;
+    width: 1.65em;
+  }
+  .suit-chip,
+  .nova-btn {
+    padding: 0.34em 0.56em;
+    min-width: 0;
+  }
+  .field:not(.arena) .buffs {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .secret-door {
+    top: 29%;
+    right: 8%;
+  }
+  .encounter {
+    bottom: calc(var(--safe-b) + 10em);
+  }
+}
+.difficulty-change svg {
+  width: 1em;
+  height: 1em;
+}
+.difficulty-list {
+  display: grid;
+  gap: 0.54em;
+  width: 100%;
+}
+.difficulty-list button {
+  position: relative;
+  display: block;
+  background: #def4fb;
+  border-radius: 1em;
+  text-align: left;
+  padding: 0.64em 2.3em 0.64em 1.13em;
+  line-height: 1.54;
+}
+.difficulty-list button[aria-pressed='true'] {
+  background: #fff0b3;
+  box-shadow: inset 0 0 0 0.17em #ffbc45;
+  color: #854615;
+}
+.difficulty-list small {
+  display: block;
+  font-size: 0.81em;
+}
+.difficulty-list svg {
+  width: 1.2em;
+  height: 1.2em;
+  position: absolute;
+  top: calc(50% - 0.6em);
+  right: 0.62em;
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .sheet.difficulty-panel {
+    width: min(90vw, 48em);
+  }
+  .difficulty-list {
+    grid-template-columns: 1fr 1fr;
+  }
+  .difficulty-list button {
+    font-size: 0.9em;
+  }
+}
+.shade:has(.atlas, .vault) {
+  background: linear-gradient(135deg, #123977b0, #261556bd);
+  padding: 0;
+}
+.sheet.atlas,
+.sheet.vault {
+  padding: 1em 1.35em 1.23em;
+  width: 53em;
+  max-width: 94vw;
+  max-height: 94dvh;
+  font-size: clamp(11px, min(1.76vw, 3.07vh), 24px);
+  border: 0.22em solid #fff;
+  border-radius: 1.9em;
+  box-shadow:
+    0 0 0 0.18em #1b9bcb,
+    inset 0 -0.35em #eedfb4,
+    0 0.58em #156199,
+    0 0.9em 2em #03246070;
+  background:
+    radial-gradient(circle, #f6deac65 0.07em, transparent 0.079em) 0 0 / 1.2em 1.2em,
+    linear-gradient(#fffef2, #fff6d8);
+}
+.sheet.atlas > h2,
+.sheet.vault > h2 {
+  display: none;
+}
+.sheet.atlas > .round,
+.sheet.vault > .round {
+  z-index: 5;
+  top: 0.8em;
+  right: 0.9em;
+  width: 2.6em;
+  height: 2.6em;
+}
+.atlas-pages {
+  width: 100%;
+}
+.atlas-tabs,
+.atlas-counter,
+.atlas-cap,
+.atlas-lock,
+.atlas-prize {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.atlas-tabs {
+  gap: 0.65em;
+  padding-right: 2em;
+  margin-bottom: 0.96em;
+}
+.atlas-tabs button {
+  background: #d9f4f7;
+  color: #235779;
+  min-height: 2.78em;
+  padding: 0.42em 1.13em;
+  border-radius: 2em;
+  gap: 0.4em;
+  box-shadow: 0 0.19em #99ced6;
+}
+.atlas-tabs button[aria-pressed='true'] {
+  background: linear-gradient(#ffea72, #ffb532);
+  color: #754110;
+  box-shadow:
+    inset 0 -0.2em #ff9e0d,
+    0 0.22em #b76818,
+    0 0.3em 0.45em #824e2340;
+}
+.atlas-tabs img {
+  width: 1.96em;
+  height: 1.82em;
+}
+.atlas-spread {
+  display: grid;
+  grid-template-columns: 39% 1fr;
+  gap: 1.28em;
+}
+.atlas-focus {
+  background: white;
+  border: 0.18em solid #fff;
+  box-shadow:
+    0 0.21em #c2d5d4,
+    0 0.36em 0.82em #26539130;
+  border-radius: 1.58em;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.atlas-view {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  min-height: 12em;
+  overflow: hidden;
+}
+.atlas-view:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#fff0 80%, #fff);
+  pointer-events: none;
+}
+.atlas-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.94;
+  z-index: -2;
+}
+.atlas-halo {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 65%, #fff58cdd 5%, transparent 59%),
+    linear-gradient(25deg, var(--theme), #38549e55);
+  z-index: -1;
+}
+.atlas-shelf {
+  position: absolute;
+  z-index: 0;
+  width: 94%;
+  left: 3%;
+  height: 50%;
+  top: 77%;
+  object-fit: fill;
+}
+.atlas-portrait {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0.24em 0.26em #16153877);
+  animation: pop 0.34s ease-out;
+}
+.atlas-portrait > canvas,
+.atlas-portrait > img {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  height: 79%;
+  width: 88%;
+  object-fit: contain;
+}
+.atlas-portrait > canvas {
+  height: 98%;
+  top: 43%;
+}
+.atlas-cap {
+  flex-direction: column;
+  gap: 0.36em;
+  padding: 0.4em 0.82em 0.86em;
+  line-height: 1.32;
+}
+.atlas-cap small {
+  font-size: 0.82em;
+  color: #097d96;
+}
+.atlas-cap h3 {
+  font-size: 1.54em;
+  margin: 0;
+  letter-spacing: 0.035em;
+}
+.atlas-cap p {
+  font-size: 0.93em;
+  color: #305575;
+  min-height: 2.85em;
+  line-height: 1.44;
+  display: flex;
+  align-items: center;
+}
+.atlas-cap .btn {
+  font-size: 1em;
+  min-height: 2.6em;
+  margin-top: 0.15em;
+  padding: 0.48em 1.2em;
+}
+.atlas-lock,
+.atlas-rhyme {
+  color: #176187;
+  font-size: 0.91em;
+  min-height: 3em;
+  background: #e2f6fe;
+  padding: 0.5em 0.85em;
+  border-radius: 1em;
+  gap: 0.4em;
+}
+.atlas-lock svg {
+  width: 1em;
+  height: 1em;
+}
+.atlas-prize {
+  gap: 0.55em;
+}
+.atlas-counter {
+  justify-content: space-between;
+  padding: 0.25em 0.33em 0.65em;
+  font-size: 1.13em;
+}
+.atlas-counter b {
+  border-radius: 1em;
+  padding: 0.24em 0.94em;
+  color: #fff;
+  background: #2276a3;
+  font-size: 0.83em;
+}
+.atlas-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.68em;
+}
+.atlas-tiles button {
+  min-width: 0;
+  position: relative;
+  border-radius: 1.12em;
+  flex-direction: column;
+  gap: 0.28em;
+  background: linear-gradient(155deg, #f8ffff, #c5ebfc);
+  box-shadow:
+    inset 0 0 0 0.17em #fff,
+    0 0.21em #6ebad2,
+    0 0.3em 0.39em #36759f39;
+  padding: 0.64em 0.15em 0.65em;
+}
+.atlas-tiles span {
+  font-size: 0.86em;
+  white-space: nowrap;
+}
+.atlas-tiles button.mystery {
+  background: linear-gradient(#f4f9ff, #e3eafa);
+  box-shadow:
+    inset 0 0 0 0.15em #fff,
+    0 0.21em #a9b9d4;
+}
+.atlas-tiles button[aria-pressed='true'] {
+  background: linear-gradient(#fff7cc, #ffe68e);
+  box-shadow:
+    inset 0 0 0 0.23em #fb9424,
+    0 0.18em #bc691f;
+}
+.atlas-tiles button > canvas,
+.atlas-tiles button > img {
+  height: 4.1em;
+  width: 100%;
+  min-width: 0;
+  object-fit: contain;
+  filter: drop-shadow(0 0.15em 0.1em #18456a47);
+}
+.atlas-tiles button > canvas {
+  height: 6.86em;
+}
+.atlas-tiles .mystery img.silhouette,
+.atlas-portrait .silhouette {
+  filter: brightness(0) saturate(1);
+  opacity: 0.54;
+}
+.atlas-tiles i {
+  position: absolute;
+  right: 0.24em;
+  top: 0.23em;
+  padding: 0.18em;
+  background: #2aa88e;
+  color: white;
+  border-radius: 100%;
+}
+.atlas-tiles i svg {
+  width: 0.95em;
+  height: 0.95em;
+}
+.atlas-tiles .mystery i {
+  background: #577290;
+}
+.atlas-tiles.set2 {
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (orientation: portrait) {
+  .sheet.atlas {
+    font-size: clamp(11px, min(3.08vw, 1.79vh), 21px);
+    padding-inline: 0.92em;
+  }
+  .atlas-spread {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9em;
+  }
+  .atlas-focus {
+    flex-direction: row;
+    min-height: 12.2em;
+  }
+  .atlas-view {
+    min-width: 40%;
+    min-height: 11.2em;
+  }
+  .atlas-cap {
+    width: 60%;
+    padding: 0.52em;
+    gap: 0.26em;
+  }
+  .atlas-cap h3 {
+    font-size: 1.3em;
+  }
+  .atlas-cap p {
+    font-size: 0.88em;
+  }
+  .atlas-cap .btn {
+    font-size: 0.95em;
+    padding-inline: 0.69em;
+  }
+  .atlas-tabs {
+    gap: 0.44em;
+    justify-content: flex-start;
+  }
+  .atlas-tabs button {
+    padding: 0.55em 0.7em;
+    font-size: 0.95em;
+  }
+  .atlas-tabs img {
+    height: 1.68em;
+    width: 1.71em;
+  }
+  .atlas-counter {
+    font-size: 1.05em;
+  }
+  .atlas-tiles button > img {
+    height: min(5.1em, 9.1vh);
+  }
+}
+@media (max-height: 365px) and (orientation: landscape) {
+  .sheet.atlas {
+    font-size: min(1.72vw, 3.11vh);
+  }
+}
+.sheet.vault {
+  isolation: isolate;
+  background: #1c567c;
+  padding: 1.54em 1.65em;
+  border-color: white;
+  overflow: hidden;
+  box-shadow:
+    0 0.4em #10709e,
+    0 1em 3em #20265670;
+}
+.vault-sky,
+.vault:before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.vault:before {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(150deg, #00255a67, #0021554d 55%, transparent);
+}
+.vault-frame {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  gap: 1.14em;
+  align-items: center;
+}
+.vault-path {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-around;
+  gap: 1em;
+}
+.vault-path h3 {
+  color: #fff6b2;
+  font-size: 1.92em;
+  text-shadow:
+    0 0.14em #8d4d24,
+    0 0.17em 0.34em #002e57;
+  -webkit-text-stroke: 0.02em;
+}
+.vault-path > span,
+.vault-path p {
+  font-size: 1.08em;
+  color: white;
+  background: #073361c9;
+  border: 0.1em solid #fff8;
+  border-radius: 1.3em;
+  padding: 0.56em 1.16em;
+}
+.vault-path p {
+  font-size: 1em;
+  color: #fffbbe;
+}
+.vault-route {
+  display: flex;
+  width: 100%;
+  height: 11em;
+  align-items: center;
+}
+.v-stop {
+  position: relative;
+  width: 33%;
+}
+.v-stop:first-child {
+  transform: translateY(36%);
+}
+.v-stop:nth-child(2) {
+  transform: translateY(4%);
+}
+.v-stop:last-child {
+  transform: translateY(-27%);
+}
+.vault-isle {
+  width: 111%;
+  margin-left: -4%;
+}
+.v-stop:not(.here):not(.v-done) .vault-isle {
+  filter: saturate(0.4) brightness(0.83);
+}
+.v-stop.here .vault-isle,
+.v-done .vault-isle {
+  filter: drop-shadow(0 0 0.36em #ffe364);
+}
+.traveler {
+  position: absolute;
+  left: 23%;
+  bottom: 70%;
+  width: 56%;
+  height: auto;
+  filter: drop-shadow(0 0.27em 0.12em #3c396b75);
+}
+.here .traveler {
+  width: 74%;
+  left: 13%;
+  bottom: 51%;
+  animation: bob 2.4s infinite ease-in-out;
+}
+.conjurer {
+  height: 11em;
+  width: 14em;
+  filter: drop-shadow(0 0 0.5em #ffc56c99);
+  animation: bob 3s infinite ease-in-out;
+}
+.vault-puzzle {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  align-items: center;
+  gap: 0.6em;
+  min-height: 23.5em;
+  background: linear-gradient(135deg, #fffef9f5, #fff4dafa);
+  border-radius: 1.62em;
+  padding: 1.32em 1em;
+  box-shadow:
+    inset 0 -0.3em #f6cc88,
+    0 0.34em #975d3588;
+  border: 0.21em solid white;
+}
+.vault-talk {
+  font-size: 1.22em;
+  padding: 0 0.77em;
+  line-height: 1.54;
+}
+.vault-talk button {
+  display: inline-flex;
+  vertical-align: middle;
+  background: white;
+  border: 0.1em solid #74cce8;
+  border-radius: 50%;
+  color: #047eaa;
+  width: 1.74em;
+  height: 1.74em;
+  margin-left: 0.34em;
+}
+.vault-talk svg {
+  width: 1.12em;
+  height: 1.12em;
+}
+.vault-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: 0.12em 0.22em;
+}
+.vault-grid i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vault-grid .icon {
+  width: min(3.8em, calc(9.66em / var(--rows)), calc(21em / var(--cols)));
+  height: min(3.8em, calc(9.66em / var(--rows)), calc(21em / var(--cols)));
+  filter: drop-shadow(0 0.08em 0.05em #bf6d2366);
+}
+.vault-grid i:nth-child(odd) img {
+  animation: caress 1.5s infinite alternate;
+}
+.vault-grid:has(.mega-star) {
+  display: block;
+}
+.mega-star {
+  height: 8em;
+  filter: drop-shadow(0 0 0.66em #ffbd19);
+  animation: grow 0.6s ease-out;
+}
+.vault-formula {
+  font-size: 1.85em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: pre;
+}
+.vault-formula b {
+  color: #ff9a0a;
+  display: inline-block;
+  margin: 0 0.08em;
+  font-size: 1.52em;
+}
+.vault-hint {
+  color: #067c85;
+  font-size: 1.16em;
+}
+.v-help .vault-hint {
+  color: #a8501a;
+  font-size: 1em;
+}
+.vault-buttons {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.85em;
+}
+.vault-buttons .choice {
+  font-size: 1.65em;
+  height: 2.35em;
+  width: 3.64em;
+  line-height: 1.12;
+  box-shadow: 0 0.19em #1a96bc;
+  border-radius: 0.67em;
+}
+.vault-buttons .choice small {
+  font-size: 0.45em;
+  top: 0.25em;
+  left: 0.35em;
+}
+.vault-buttons button:disabled {
+  filter: grayscale(1);
+  opacity: 0.44;
+}
+.vault .vault-buttons .btn {
+  font-size: 1.1em;
+  padding-inline: 1.2em;
+}
+.v-solved .vault-hint {
+  animation: pop 0.5s ease-out;
+}
+@media (orientation: portrait) {
+  .sheet.vault {
+    font-size: clamp(11px, min(3.15vw, 1.9vh), 21px);
+    padding: 1.4em 0.83em;
+  }
+  .vault-frame {
+    grid-template-columns: 1fr;
+    gap: 0.86em;
+  }
+  .vault-path {
+    gap: 0.48em;
+  }
+  .vault-route {
+    height: 8.33em;
+    width: 16.8em;
+  }
+  .vault-path h3 {
+    font-size: 1.56em;
+  }
+  .vault-path > span,
+  .vault-path p {
+    font-size: 0.91em;
+  }
+  .vault-puzzle {
+    min-height: 22em;
+  }
+  .conjurer {
+    height: 7.36em;
+  }
+}
+@media (max-height: 360px) and (orientation: landscape) {
+  .sheet.vault {
+    font-size: min(1.76vw, 3.1vh);
+  }
+}
+/* 给六六的脸和空中的小怪留出完整的轮廓 */
+@media (orientation: portrait) and (max-aspect-ratio: 3/4) {
+  .home.with-liu .sky {
+    top: 23.7%;
+    height: 49%;
+    object-position: 90% 50%;
+  }
+  .home.with-liu .logo {
+    top: 12.1%;
+    width: min(64vw, 30vh);
+  }
+  .home.with-liu.unfinished .sky {
+    top: 22%;
+    height: 45%;
+  }
+  .home.with-liu.unfinished .logo {
+    width: min(62vw, 26vh);
+  }
+}
+@media (orientation: landscape) {
+  .secret-door {
+    top: var(--safe-t);
+    left: 55%;
+    right: auto;
+    transform: translate(-50%, 0);
+  }
+  .door-btn img {
+    width: 5.45em;
+    height: 4.65em;
+  }
+  .door-btn span {
+    font-size: 0.91em;
+  }
+  .field:has(.door-btn) .encounter {
+    bottom: calc(var(--safe-b) + 0.56em);
+    right: 24%;
+  }
+  #app:has(.door-btn) #notice {
+    top: 27%;
+  }
+}
+@media (orientation: landscape) and (max-width: 695px) {
+  .secret-door {
+    left: 57%;
+  }
+  .door-btn span {
+    white-space: nowrap;
+  }
+  .field .encounter {
+    bottom: calc(var(--safe-b) + 5.84em);
+  }
+  .field:has(.door-btn) .encounter {
+    bottom: calc(var(--safe-b) + 5.84em);
+    right: var(--pad);
+  }
+  #app:has(.door-btn) #notice {
+    top: 34%;
+    padding: 0.42em 1em;
+  }
+}
+@media (orientation: portrait) and (max-width: 350px) {
+  .atlas-tabs button {
+    padding: 0.56em 0.53em;
+    gap: 0.2em;
+  }
+  .atlas-tabs img {
+    width: 1.4em;
+  }
+  .home.with-liu .logo {
+    top: 14%;
+    width: min(61vw, 26vh);
+  }
+}
+.vault-grid i {
+  background: rgb(95 203 241 / calc(var(--stripe) * 0.23));
+  border-radius: 18%;
+}
+.v-help .vault-grid i {
+  background: rgb(255 192 51 / calc(0.13 + var(--stripe) * 0.55));
+}
+.v-solved .here .traveler {
+  filter: drop-shadow(0 0 0.6em gold);
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .arena .magic-dock {
+    top: calc(var(--safe-t) + 4.55em);
+    bottom: auto;
+  }
+  #app:has(.arena) #notice {
+    top: calc(var(--safe-t) + 8.5em);
+  }
+}
+@media (orientation: portrait) and (max-width: 690px) {
+  .arena .magic-dock {
+    top: calc(var(--safe-t) + 10em);
+  }
+  #app:has(.arena) #notice {
+    top: 30%;
+  }
+}
+.magic-dock span.nova-btn {
+  display: inline-flex;
+  align-items: center;
+}

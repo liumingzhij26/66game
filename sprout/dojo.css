@@ -1,0 +1,145 @@
+/* 单招陪练全屏显示，保留正式场景的比例和跳跃按钮的位置。 */
+.shade:has(.dojo) { padding: 0; }
+.sheet.dojo {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  isolation: isolate;
+  overflow: hidden;
+  animation: none;
+  background: #123363;
+  color: white;
+  font-size: clamp(15px, min(2vw, 3.1vh), 25px);
+}
+.dojo-sky, .dojo-field {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  z-index: -1;
+  object-fit: cover;
+  pointer-events: none;
+}
+.dojo-sky { filter: brightness(0.9); }
+.sheet.dojo > .round {
+  right: max(var(--pad), env(safe-area-inset-right));
+  top: var(--safe-t);
+  font-size: max(18px, 1.14em);
+  z-index: 1;
+}
+.sheet.dojo > h2 {
+  position: absolute;
+  top: var(--safe-t);
+  font-size: 1.38em;
+  line-height: 1.75;
+  text-shadow: 0 0.11em #1c4178;
+}
+.dojo-move, .dojo-tutor, .dojo-call, .dojo-safe {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-radius: 2em;
+  gap: 0.45em;
+  color: #fff;
+  background: #17224adc;
+  border: 0.14em solid #d5faff;
+  box-shadow: 0 0.17em #12387577;
+  padding: 0.32em 0.95em;
+}
+.dojo-move {
+  position: absolute;
+  top: var(--safe-t);
+  left: max(var(--pad), env(safe-area-inset-left));
+  font-size: 0.95em;
+  background: #47204cd9;
+  color: #ffeca7;
+}
+.dojo .dojo-move .icon { width: 2em; height: 2em; }
+.dojo-tutor {
+  position: absolute;
+  top: calc(var(--safe-t) + 2.75em);
+  color: #135076;
+  background: #defaff;
+  padding: 0.22em 1.08em 0.22em 0.45em;
+}
+.dojo-tutor .icon { width: 2.4em; height: 2.4em; }
+.dojo-foot {
+  position: absolute;
+  inset: auto 0 var(--safe-b);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 0.7em;
+}
+.dojo-call {
+  font-size: 1.12em;
+  min-height: 2.25em;
+  max-width: min(90vw, 30em);
+  text-wrap: balance;
+}
+.dojo-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.8em;
+  height: 3.9em;
+}
+.dojo-controls .btn { padding-inline: 1em; min-height: 2.8em; }
+.dojo-safe {
+  padding: 0.4em 1.15em;
+  color: white;
+  background: #164278cf;
+  border: 0;
+  font-size: 0.94em;
+}
+.dojo-jump.round {
+  position: absolute;
+  bottom: 0;
+  right: max(var(--pad), env(safe-area-inset-right));
+  color: #88350c;
+  background: linear-gradient(#fff896, #ffb918);
+  width: 2.2em;
+  height: 2.2em;
+  font-size: clamp(24px, min(4.25vw, 6.3vh), 68px);
+  box-shadow: inset 0 -0.14em #f8971c, 0 0.12em #b86015;
+  touch-action: none;
+}
+.dojo[data-cue='jump'] .dojo-call,
+.dojo[data-cue='jump'] .dojo-jump {
+  color: #813404;
+  background: linear-gradient(#fff486,#ffd13b);
+  border-color: #fffde5;
+  box-shadow: 0 0 0.5em #fff06e;
+}
+.dojo[data-mode='clear'] .dojo-call { background: #036f66; }
+.dojo[data-paused='true'] .dojo-call { visibility: hidden; }
+.dojo[data-paused='true'] .dojo-field { opacity: 0.63; }
+@media (orientation: portrait) {
+  .dojo-move { top: calc(var(--safe-t) + 7em); left: auto; }
+  .dojo-foot { bottom: max(7vh, var(--safe-b)); gap: 1.15em; }
+  .dojo-jump.round { font-size: 28px; }
+  .dojo-tutor { font-size: min(4vw, 1em); }
+  .dojo-controls { gap: 0.46em; font-size: clamp(13px,3.8vw,18px); }
+  .dojo-controls .btn { padding-inline: 0.72em; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .sheet.retry.can-coach { font-size: clamp(12px,3.5vh,16px); padding-block: 1em; gap: 0.56em; }
+  .retry.can-coach .fallen-art { font-size: 0.5em; }
+  .sheet.dojo { font-size: clamp(13px, 3.5vh, 16px); }
+  .dojo-call { padding-block: 0.24em; min-height: 2em; }
+  .dojo-foot { gap: 0.38em; bottom: max(4vh, var(--safe-b)); }
+  .dojo-controls { height: 3.15em; }
+  .dojo-controls .btn { min-height: 2.8em; padding-block: 0.38em; }
+  .dojo-tutor .icon { width: 1.75em; height: 1.75em; }
+  .dojo-move { font-size: 0.9em; }
+}
+@media (max-width: 560px) and (orientation: landscape) {
+  .sheet.dojo > h2 { font-size: 1.12em; }
+  .dojo-move { padding-inline: 0.45em; }
+  .dojo-move .icon { display: none; }
+}

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#41c1e9">
+<title>星桥救援 · 六六的试玩关</title>
+<link rel="icon" href="assets/star.webp">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="bridge.css">
+<link rel="stylesheet" href="maker.css">
+</head>
+<body>
+<main id="app" aria-label="星桥救援与亲子造桥"><div class="screen"></div></main>
+<script src="audio.js"></script>
+<script src="bridge.js"></script>
+<script src="maker.js"></script>
+<script>
+  const sound = window.SproutSound;
+  sound.music('puzzle');
+  document.addEventListener('pointerdown', sound.unlock);
+  document.addEventListener('keydown', sound.unlock);
+  // 两个玩法各有自己的挂载节点。返回时原样保留刚刚摆过的星星，刷新后不留存档。
+  const app = document.getElementById('app');
+  const rescue = app.firstElementChild;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let muted = false, draft;
+  function mute(value) {
+    muted = value;
+    sound.enable(!muted, !muted);
+  }
+  function openMaker() {
+    const editor = document.createElement('div');
+    editor.className = 'screen maker';
+    app.replaceChildren(editor);
+    window.BridgeMaker.mount(editor, {
+      draft, reduced, muted, mute,
+      saveDraft(value) { draft = value; },
+      exit() {
+        bridge.setMuted(muted);
+        app.replaceChildren(rescue);
+        rescue.querySelector('[data-bridge="maker"]').focus({preventScroll:true});
+      },
+    });
+  }
+  const bridge = window.StarBridge.mount(rescue, {reduced, mute, openMaker});
+</script>
+</body>
+</html>

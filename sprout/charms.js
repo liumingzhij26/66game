@@ -1,0 +1,604 @@
+// 画面、特效和装备说明。碰撞范围、出招时机和伤害在 battle.js 里处理。
+(() => {
+  'use strict';
+  const { PI, min, max, cos, sin, abs } = Math,
+    tau = PI * 2;
+  const items = [
+    ['星光魔杖', '快速连发小星星', '#ffd44a'],
+    ['翡翠风刃', '月牙风刃能穿过小怪', '#35ecb7'],
+    ['回旋飞星', '飞出去再飞回来，能打两次', '#ed86ff'],
+    ['烈焰火球', '炸开一圈火花，击中附近的小怪', '#ff8b2d'],
+    ['冰晶球', '冻住小怪，趁机通过', '#56e2ff'],
+  ].map(([name, tip, color], id) => ({ name, tip, color, icon: 'gear' + id }));
+  const assets = [
+    'hedgehog',
+    'hedgehog2',
+    'squirrel',
+    'squirrel2',
+    'owl',
+    'owl2',
+    'turtle',
+    'frog',
+    'bee',
+    'ghost',
+    'mushroom',
+    'crab',
+    'snowman',
+    'dragon',
+    'robot',
+    'crown',
+    'rex',
+    'drake',
+    'griffin',
+    'gold',
+    ...items.map((i) => i.icon),
+  ];
+  const rank = (tier, id) => 1 + max(0, Math.floor((tier - id) / 5));
+  const glints = {
+    fire: ['#fff36a', '#ff8f37'],
+    ice: ['#bdffff', '#63e5ff'],
+    thunder: ['#ffed5c', '#dfbdff'],
+    rainbow: ['#ff6fba', '#ffe45e', '#59ffff'],
+    super: ['#fffdda', '#ffbf34', '#fff95b'],
+  };
+  function createPainter(c, art, reduced) {
+    const events = [];
+    function stamp(name, x, y, w, h = w) {
+      const a = art[name],
+        scale = min(w / a.width, h / a.height);
+      const sw = a.width * scale,
+        sh = a.height * scale;
+      c.drawImage(a, x - sw / 2, y - sh / 2, sw, sh);
+    }
+    function ellipse(x, y, r, h, fill, stroke, width = 2, angle = 0) {
+      c.beginPath();
+      c.ellipse(x, y, max(0.1, r), max(0.1, h), angle, 0, tau);
+      if (fill) {
+        c.fillStyle = fill;
+        c.fill();
+      }
+      if (stroke) {
+        c.strokeStyle = stroke;
+        c.lineWidth = width;
+        c.stroke();
+      }
+    }
+    function halo(x, y, r, color) {
+      const fill = c.createRadialGradient(x, y, 1, x, y, r);
+      fill.addColorStop(0, color + 'f4');
+      fill.addColorStop(0.5, color + '7c');
+      fill.addColorStop(1, color + '00');
+      c.fillStyle = fill;
+      c.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+    function ray(x, y, r, angle, color, width) {
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + r * cos(angle), y + r * sin(angle));
+      c.lineWidth = width;
+      c.strokeStyle = color;
+      c.lineCap = 'round';
+      c.stroke();
+    }
+    function diamond(x, y, r, color, angle = 0) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(angle);
+      c.beginPath();
+      c.moveTo(0, -r);
+      c.lineTo(r * 0.23, -r * 0.22);
+      c.lineTo(r * 0.8, 0);
+      c.lineTo(r * 0.23, r * 0.22);
+      c.lineTo(0, r);
+      c.lineTo(-r * 0.23, r * 0.22);
+      c.lineTo(-r * 0.8, 0);
+      c.lineTo(-r * 0.23, -r * 0.22);
+      c.closePath();
+      c.fillStyle = color;
+      c.fill();
+      c.restore();
+    }
+    function text(value, x, y, size, color = '#fff8d3', stroke = '#81390c') {
+      c.font = '900 ' + size + 'px Yuan, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.lineJoin = 'round';
+      c.lineWidth = 0.21 * size;
+      c.strokeStyle = stroke;
+      c.strokeText(value, x, y);
+      c.fillStyle = color;
+      c.fillText(value, x, y);
+    }
+    function drop(p, t) {
+      const { x, y, gear } = p,
+        col = items[gear].color;
+      ellipse(x, y + 69, 30, 6, '#1d485141');
+      halo(x, y, 68, col);
+      const shine = c.createLinearGradient(x - 24, y - 36, x + 13, y + 33);
+      shine.addColorStop(0, '#fffffe');
+      shine.addColorStop(0.5, '#fffae2');
+      shine.addColorStop(1, col);
+      ellipse(x, y, 36, 36, shine, '#ae6815', 6);
+      ellipse(x, y, 36, 36, null, '#fff9cd', 3);
+      c.save();
+      c.translate(x, y);
+      c.rotate(0.13 * sin(t * 3));
+      stamp('gear' + gear, 0, -1, 59);
+      c.restore();
+      for (let i = 0; i < 4; i++) {
+        let a = t * 1.8 + (i * PI) / 2;
+        diamond(x + 43 * cos(a), y + 42 * sin(a), 6 + 3 * cos(t * 5 + i), '#ffffee', a);
+      }
+      // A bobbing down arrow leads into the pickup ring.
+      const py = y - 66 + 5 * sin(t * 4);
+      c.lineJoin = 'round';
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(x - 10, py);
+      c.lineTo(x, py + 9);
+      c.lineTo(x + 10, py);
+      c.lineWidth = 12;
+      c.strokeStyle = '#b96912';
+      c.stroke();
+      c.lineWidth = 7;
+      c.strokeStyle = '#fffcd2';
+      c.stroke();
+    }
+    function quake(m) {
+      const x = m.aimX,
+        y = m.tile.y;
+      const windup = m.phase === 'warn';
+      const age = windup ? 0 : m.progress * m.duration;
+      const flare = min(1, max(0, (age - 0.24) / 0.12)) * min(1, (0.72 - age) / 0.22);
+      c.save();
+      c.globalAlpha = min(1, (0.72 - age) / 0.12);
+      ellipse(x, y, 98, 17, '#fc443a88', '#fffae1', 4);
+      ellipse(x, y, 94, 14, null, '#d12532', 4);
+      if (windup) ellipse(x, y, 92 * m.progress, 13 * m.progress, '#ff872299', '#ffe770', 3);
+      if (flare > 0) {
+        const hue = { rex: '#ff5924', drake: '#178dfa', griffin: '#f8a222' }[m.kind];
+        halo(x, y - 44, 148 * flare, hue);
+        for (let i = -2; i <= 2; i++) {
+          const height = (115 - abs(i) * 17) * flare;
+          c.beginPath();
+          c.moveTo(x + i * 36 - 24, y);
+          c.lineTo(x + i * 43, y - height);
+          c.lineTo(x + i * 36 + 24, y);
+          c.lineJoin = 'round';
+          c.strokeStyle = '#fffce3';
+          c.lineWidth = 6;
+          c.stroke();
+          c.fillStyle = hue;
+          c.fill();
+          diamond(x + i * 38, y - height * 0.34, height * 0.3, '#fffabd');
+        }
+      }
+      c.restore();
+    }
+    // 危险区宽度对应冰球和角色碰撞半径之和。落点画在脚下，避免被披风遮住。
+    function landingMarks(m) {
+      const active = m.phase === 'attack';
+      const age = active ? m.progress * m.duration : 0;
+      if ((!active && m.phase !== 'warn') || age > 0.55) return;
+      const locked = active || m.cue === 'jump';
+      const y = m.tile.y + 5;
+      c.save();
+      c.lineCap = c.lineJoin = 'round';
+      for (const x of m.landingXs) {
+        ellipse(x, y, 46, 13, locked ? '#ff6c0bc9' : '#ff961a80', '#8f3008', 9);
+        ellipse(x, y, 46, 13, null, '#fffce4', 6);
+        ellipse(x, y, 46, 13, null, '#ff830d', 3);
+        if (!locked) {
+          ellipse(x, y, m.progress * 40, m.progress * 9, '#ff8806cc');
+        } else {
+          ellipse(x, y, 33, 7, '#ffd548', '#fff4aa', 3);
+        }
+        // 固定的小箭头在落点锁定时收拢。减少动效模式下只用颜色区分。
+        const inset = reduced || locked ? 0 : (1 - m.progress) * 9;
+        for (const dir of [-1, 1]) {
+          const edge = x + (43 + inset) * dir;
+          c.beginPath();
+          c.moveTo(edge, y - 19 - inset);
+          c.lineTo(edge - 9 * dir, y - 5 - inset);
+          c.lineTo(edge - 18 * dir, y - 19 - inset);
+          c.strokeStyle = '#8f3008';
+          c.lineWidth = 9;
+          c.stroke();
+          c.strokeStyle = locked ? '#fff6a0' : '#fffdf6';
+          c.lineWidth = 5;
+          c.stroke();
+        }
+      }
+      c.restore();
+    }
+    // 缩壳时用独立的宝石甲壳，金边和中心的绿宝石与小龟身上的花纹一致。
+    function shell(r, p) {
+      const rise = r * 0.44;
+      c.save();
+      c.translate(0, rise);
+      ellipse(0, -3, r * 1.14, r * 0.79, '#006960', '#522a1d', 7);
+      ellipse(0, -3, r, r * 0.68, '#17b59f', '#ffe583', 4);
+      for (let i = 0; i < 6; i++) {
+        const a = ((i + 0.5) * tau) / 6;
+        const dx = cos(a) * r;
+        const dy = sin(a) * r * 0.65;
+        ray(dx * 0.46, dy * 0.46 - 3, r * 0.43, Math.atan2(dy, dx), '#ffd463', 3);
+      }
+      ellipse(0, r * 0.24, r * 1.14, r * 0.23, '#f4a836', '#7f461c', 3);
+      ellipse(0, r * 0.17, r * 1.01, r * 0.1, '#fff598');
+      diamond(0, -4, r * 0.58, '#7d4816');
+      diamond(0, -4, r * 0.52, '#ffdb4d');
+      diamond(0, -4, r * 0.34, '#00a897');
+      diamond(-3, -10, r * 0.15, '#a1fffb');
+      diamond(0.53 * r, -r * 0.5, 4 + p * 6, 'white');
+      c.restore();
+    }
+    function icePatch(m, time) {
+      const { tile, x, r } = m.ice,
+        y = tile.y;
+      const live = m.phase === 'attack';
+      c.save();
+      c.globalAlpha = live ? min(1, (1 - m.progress) * 6) : 0.85;
+      ellipse(x, y + 3, r, 13, live ? '#2ebaff' : '#ffa324a8', '#255590', 7);
+      ellipse(x, y, r, 13, null, '#fffce0', 4);
+      if (live) {
+        for (let i = -2; i <= 2; i++) {
+          const height = 28 + 11 * cos(time * 6 + i * 3);
+          const cx = x + i * 28;
+          diamond(cx, y - height * 0.45, height * 0.63, '#d6ffff', i * 0.15);
+          diamond(cx, y - height * 0.4, height * 0.48, '#63c6ff', i * 0.15);
+          diamond(cx - 3, y - height, 6, '#fff');
+        }
+      } else {
+        ellipse(x, y, r * m.progress, m.progress * 11, '#84fcff');
+        for (const side of [-1, 1]) stamp('gear4', x + side * (r - 8), y - 21, 27);
+      }
+      c.restore();
+    }
+    function breath(m, t) {
+      const x = m.x + m.dir * 29,
+        y = m.y + 8;
+      c.save();
+      c.translate(x, y);
+      c.scale(m.dir, 1);
+      if (m.phase === 'warn') {
+        const end = m.elite ? 305 : 270;
+        for (let i = 0; i < 6; i++) {
+          const start = i * (end / 6);
+          ray(start, 0, 16, 0, '#a246249e', 7);
+          ray(start, 0, 16, 0, '#fff391', 3);
+        }
+        stamp('gear3', 13, 0, 20 + m.progress * 27);
+      } else {
+        const len = max(2, m.fire - 29);
+        // 火舌顺着喷吐方向向前传递，末端与碰撞判定一致。
+        for (let i = 10; i >= 0; i--) {
+          const f = i / 10;
+          const cx = len * f;
+          const cy = 5 * sin(19 * t - i * 0.9) - 8 * f;
+          const size = (11 + 12 * f + sin(t * 25 + i) * 3) * min(1, len / 30);
+          ellipse(cx, cy, size * 1.54, size, '#f1430ebd');
+          ellipse(cx, cy + 1, size * 1.18, size * 0.78, '#ffa321');
+          ellipse(cx, cy + 3, size, size * 0.45, '#fff793');
+          if (i % 2) diamond(cx, cy - size - 9 - 8 * cos(i + t * 7), 5, '#ffffbc');
+        }
+      }
+      c.restore();
+    }
+    function sequence(m) {
+      const y = m.y + m.r + 22;
+      for (let i = 0; i < 3; i++) {
+        const x = m.x + (i - 1) * 40;
+        const lit = i === m.beat;
+        ellipse(x, y, lit ? 20 : 17, lit ? 20 : 17, lit ? '#ffbd12' : '#234d86', '#ffffed', 3);
+        text(String(m.sequence[i]), x, y + 1, lit ? 24 : 20, '#fff', lit ? '#864715' : '#062951');
+      }
+    }
+    function critter(m, time) {
+      const { x, y, r, phase, kind, dir, progress: p, boss } = m;
+      const airborne = m.flying || (boss && m.move === 'dive' && ['warn', 'attack'].includes(phase)),
+        roll = kind === 'hedgehog' && phase === 'attack';
+      const act = phase === 'attack',
+        warn = phase === 'warn',
+        cold = m.frozen > 0;
+      let t = cold ? 0 : time;
+      const side = r * 2.56,
+        h = r * 2.26;
+      const under = m.tile.y + 2;
+      if (m.move === 'quake' && (act || warn)) quake(m);
+      if (kind === 'snowman' && !cold && (warn || act)) icePatch(m, t);
+      if (kind === 'dragon' && !cold && (warn || act)) breath(m, t);
+      if (!airborne || abs(x - m.home) < 165) ellipse(x, under, r * 1.02, r * 0.218, '#35202040');
+      if (m.swarm) {
+        for (const b of m.swarm) {
+          c.save();
+          c.translate(b.x, b.y);
+          c.scale(-dir, 1);
+          c.rotate(0.14 * sin(t * 21 + b.x));
+          stamp('bee', 0, 0, b.r * 2.35);
+          c.restore();
+        }
+      }
+      if (m.elite) halo(x, y, r * 1.95, '#ffd02d');
+      if (warn && !cold) {
+        ellipse(x, under, r * 1.3, 12, '#fe53474f', '#ffedbc', 2);
+        halo(x, y, side * 0.85, '#ff6927');
+      }
+      if (boss) halo(x, y, side * 0.84, m.combo && (warn || act) ? '#f94561' : '#f97729');
+      const hop = airborne || cold || act || warn ? 0 : abs(sin(t * 5 + m.id)) * 6;
+      const wind = warn && !reduced && !cold ? p : 0;
+      c.save();
+      c.translate(x, y - hop + wind * 6);
+      c.scale(-dir, 1);
+      if (m.shy) c.globalAlpha = 0.48;
+      if (!reduced) {
+        if (roll) c.rotate(-p * tau * 1.5);
+        else if (warn) c.rotate(sin(55 * t) * 0.065 * p);
+        else if (airborne && act && kind !== 'dragon') c.rotate((1 - p * 2) * -0.4);
+        else if (act && kind === 'frog') c.rotate(-0.32 * cos(2 * PI * p));
+        else if (act && kind === 'robot') c.rotate(-0.18 * sin(3 * PI * p));
+        else if (kind === 'crab') c.rotate(sin(t * 21) * 0.09);
+        else c.rotate(sin(t * 5 + m.id) * 0.042);
+      }
+      if (m.flash > 0 && !reduced) c.translate(sin(65 * m.flash) * 5, 0);
+      if (!cold && !reduced && act && !['snowman', 'dragon', 'squirrel'].includes(kind)) {
+        for (let i = 0; i < 3; i++)
+          ray(0.7 * r, (i - 1) * 18, r * (0.85 + 0.48 * sin(i + 12 * t)), 0, '#fffbe6ae', i === 1 ? 7 : 4);
+      }
+      const key = act && !boss && art[kind + '2'] ? kind + '2' : kind;
+      const hh = h * (1 - wind * 0.2),
+        ww = side * (1 + wind * 0.11);
+      const size = min(ww / art[key].width, hh / art[key].height);
+      const feet = airborne ? 0 : r + 6 - wind * 6 - art[key].height * size * 0.5;
+      if (m.armored) shell(r, p);
+      else stamp(key, 0, feet, ww, hh);
+      c.restore();
+      if (m.shy) text('…', x, y - 49, 28, '#fff', '#592b89');
+      if (kind === 'robot' && (warn || act)) sequence(m);
+      if (kind === 'frog' && (warn || act)) {
+        for (const side of [-1, 1]) {
+          const lit = act && (p < 0.5 ? -1 : 1) === side;
+          ellipse(x + side * 11, y + r + 17, lit ? 8 : 6, lit ? 8 : 6, lit ? '#ffd11a' : '#269c66', '#fff', 3);
+        }
+      }
+      if (m.elite) stamp('crown', x - r * 0.78, y - r * 1.04 - hop, 38, 32);
+      if (boss && m.cue !== 'open') {
+        ellipse(x, y, r * 1.25, r * 1.25, '#88ceff22', '#278add', 9);
+        ellipse(x, y, r * 1.25, r * 1.25, null, '#bafaff', 4);
+        for (let j = 0; j < 4; j++)
+          diamond(
+            x + cos((j * PI) / 2 + t * 3) * r * 1.25,
+            y + sin((j * PI) / 2 + t * 3) * r * 1.25,
+            9,
+            '#ffffff',
+          );
+      }
+      if (m.flash > 0) halo(x, y, r * 1.3, '#fffdef');
+      if (cold) {
+        c.save();
+        c.translate(x, y);
+        c.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i * PI) / 3;
+          c.lineTo(cos(a) * r * 1.5, sin(a) * r * 1.43);
+        }
+        c.closePath();
+        c.fillStyle = '#71f7ff7d';
+        c.fill();
+        c.lineWidth = 4;
+        c.strokeStyle = '#f0ffff';
+        c.stroke();
+        c.restore();
+        diamond(x - r * 0.7, y - r * 0.9, 15, '#fff');
+        stamp('gear4', x + r, y + r * 0.68, 32);
+      }
+      const top = y - r * 1.24 - hop;
+      const lifeY = top - 8;
+      if (!boss && (m.hp < m.maxHp || m.elite)) {
+        const w = m.elite ? 76 : 64;
+        ray(x - w / 2, lifeY, w, 0, '#fff6ec', 13);
+        ray(x - w / 2, lifeY, w, 0, '#683348', 10);
+        ray(x - w / 2, lifeY, (w * m.hp) / m.maxHp, 0, m.elite ? '#ff9a22' : '#ff625e', 6);
+      }
+      if (warn && !cold) {
+        const ay = lifeY - (m.hp < m.maxHp || m.elite || boss ? 32 : 17);
+        if (boss) {
+          const volley = m.kind === 'drake' ? '冰球' : '投掷';
+          const label = {
+            charge: '冲撞',
+            throw: volley + ' × ' + m.landingXs.length,
+            dive: m.twinDive ? '双俯冲 ' + m.combo + '/2' : '俯冲',
+            quake: '震地',
+          }[m.move];
+          text(label, x + (label.length > 2 ? 96 : 59), ay, 26, m.twinDive ? '#fff185' : '#fff', '#a73324');
+        }
+        ellipse(x, ay, 18, 18, '#ff473a', '#fffbeb', 3);
+        c.beginPath();
+        c.arc(x, ay, 22, -PI / 2, -PI / 2 + tau * p);
+        c.strokeStyle = '#ffdf31';
+        c.lineWidth = 5;
+        c.stroke();
+        text('!', x, ay + 1, 28, '#fff', '#ca2f28');
+      }
+    }
+    function shot(b, t) {
+      c.save();
+      c.translate(b.x, b.y);
+      const icy = b.enemy && b.source.kind === 'drake';
+      const col = icy ? '#80eaff' : b.enemy ? '#ff7350' : items[b.gear].color,
+        r = b.r;
+      if (!reduced) {
+        c.save();
+        c.rotate(Math.atan2(b.vy, b.vx));
+        const len = min(96, b.age * 780);
+        for (let i = 1; i <= 6; i++) {
+          c.globalAlpha = 0.55 - i * 0.079;
+          ellipse((-i * len) / 6, 0, r * (1.12 - 0.09 * i), r * (1.02 - i * 0.13), col);
+        }
+        c.restore();
+        halo(0, 0, r * 1.84, col);
+      }
+      if (icy) {
+        ellipse(0, 0, r, r, '#edfdff', '#ff751a', 6);
+        c.rotate(t * 5);
+        stamp('gear4', 0, 0, 2 * r);
+      } else if (b.enemy) {
+        c.rotate(t * 7);
+        ellipse(0, 2, r * 0.73, r, '#e69226', '#773215', 3);
+        ellipse(0, -r * 0.55, r * 0.93, r * 0.54, '#9c4f1b', '#702a0c', 3);
+        ray(0, -r, 6, -1, '#713615', 4);
+        ellipse(-r * 0.27, 3, 2.4, r * 0.34, '#ffef96');
+      } else {
+        const angle = Math.atan2(b.vy, b.vx);
+        const hues = glints[b.form];
+        if (hues) {
+          for (let j = 0; j < hues.length; j++) {
+            const a = (reduced ? 0 : t * 8) + (j * tau) / hues.length;
+            diamond(1.3 * r * cos(a), 1.3 * r * sin(a), r * 0.5, hues[j], a);
+          }
+        }
+        c.rotate([t * 9, angle + PI, t * 15, angle + 1.18, -t * 2][b.gear]);
+        stamp(b.gear ? 'gear' + b.gear : 'star', 0, 0, r * (b.gear === 1 ? 2.45 : 2.28));
+      }
+      c.restore();
+    }
+    function event(type, e) {
+      const life = {
+        switch: 0.36,
+        cast: 0.16,
+        pickup: 0.87,
+        hit: 0.21,
+        defeat: 0.56,
+        blast: 0.33,
+        hurt: 0.44,
+        freeze: 0.37,
+        block: 0.57,
+        nova: 0.64,
+        chain: 0.26,
+        shell: 0.35,
+        split: 0.38,
+      }[type];
+      if (
+        life &&
+        (!reduced || ['pickup', 'hurt', 'defeat', 'freeze', 'block', 'chain', 'shell', 'split'].includes(type))
+      )
+        events.push({ ...e, age: 0, type, life });
+    }
+    function tick(dt) {
+      for (let i = events.length - 1; i >= 0; i--) {
+        if ((events[i].age += dt) > events[i].life) events.splice(i, 1);
+      }
+    }
+    function world(state, time, camera, tw) {
+      c.save();
+      if (state.pickup) drop(state.pickup, time);
+      for (const m of state.monsters) if (m.x > camera - 130 && m.x < camera + tw + 130) critter(m, time);
+      c.restore();
+    }
+    function lightning({ x, y, toX, toY }) {
+      const steps = reduced ? 1 : Math.ceil(Math.hypot(toX - x, toY - y) / 30);
+      c.beginPath();
+      c.moveTo(x, y);
+      for (let i = 1; i < steps; i++) {
+        const f = i / steps;
+        c.lineTo(x + f * (toX - x) + sin(i * 9) * 7, y + f * (toY - y) + (i % 2 ? 9 : -9));
+      }
+      c.lineTo(toX, toY);
+      c.lineCap = c.lineJoin = 'round';
+      for (const [hue, width] of [
+        ['#7148eb99', 15],
+        ['#7fdfff', 8],
+        ['#ffffc4', 4],
+      ]) {
+        c.lineWidth = width;
+        c.strokeStyle = hue;
+        c.stroke();
+      }
+      diamond(toX, toY, 28, '#ffffc4');
+    }
+    function front(s, t, hero, lost) {
+      if (lost) return;
+      c.save();
+      const leader = s.monsters[0];
+      if (leader?.boss && leader.move === 'throw') landingMarks(leader);
+      if (leader?.boss && leader.cue === 'jump' && hero.on) {
+        const repeat = leader.twinDive && leader.combo === 2;
+        text(repeat ? '再跳！' : '跳！', hero.x + 9, hero.y - (s.form ? 208 : 168), 39, '#fff98b', '#9d3519');
+      }
+      if (s.chill > 0) {
+        for (let i = -2; i <= 2; i++) {
+          const x = hero.x + i * 19,
+            y = hero.y - 10 + 6 * cos(i * 3);
+          diamond(x, y, 17, '#fff');
+          diamond(x, y, 12, '#56c8ff');
+        }
+      }
+      if (s.cast / 0.24 > (hero.on && abs(hero.dx) > 25 ? 0.54 : 0.18)) {
+        let ax = hero.x + s.dir * 54,
+          ay = hero.y - 79;
+        const col = items[s.gear].color;
+        halo(ax, ay, 33, col);
+        diamond(ax, ay, 16, '#fffff1', t * 3);
+      }
+      for (const b of s.shots) shot(b, t);
+      for (const a of events) {
+        const u = a.age / a.life,
+          f = 1 - (1 - u) ** 2;
+        const { x, y, type, gear } = a,
+          col = type === 'hurt' ? '#ff6643' : items[gear].color;
+        c.save();
+        c.globalAlpha = min(1, 2 * (1 - u));
+        if (type === 'pickup' || type === 'switch') {
+          const py = y - 96 - f * 33;
+          if (type === 'pickup') text(items[gear].name, x, py, 26, '#fffad0', '#734213');
+          ellipse(x, y, 40 + f * 54, 40 + f * 54, null, '#fff8c6', 4 * (1 - u));
+        } else if (type === 'hurt') {
+          text('−1', x, y - 80 - f * 44, 36, '#fff8d8', '#bd3547');
+        } else if (type === 'chain') {
+          lightning(a);
+        } else if (type === 'block' || type === 'shell') {
+          const shield = type === 'block';
+          const radius = (shield ? 72 : 34) + f * 35;
+          ellipse(x, y, radius, radius, null, '#fffca9', 6 * (1 - u));
+          text(shield ? '挡住啦！' : '缩壳', x, y - radius - 24, shield ? 30 : 24, '#fffed9', '#1c608d');
+        } else if (type === 'nova') {
+          const radius = 60 + f * 1010;
+          ellipse(x, y, radius, radius, '#fff8bd1c', '#ffc244', 13);
+          ellipse(x, y, radius - 3, radius - 3, null, '#ffffe8', 6);
+          for (let i = 0; i < 32; i++) {
+            const a = (tau * i) / 32 + u * 0.45;
+            const d = radius * (1 - 0.12 * (1 + sin(i * 17)));
+            stamp('star', x + cos(a) * d, y + sin(a) * d, 27 + (i % 3) * 8);
+          }
+        } else if (type === 'cast') {
+          ellipse(x, y, 17 + 26 * f, 20 + 21 * f, null, '#fffad7', 4 * (1 - u));
+        } else {
+          const radius = type === 'blast' ? 223 : type === 'defeat' ? 103 : type === 'freeze' ? 76 : 54;
+          if (type === 'blast') halo(x, y, 170 * f, '#ff8721');
+          ellipse(x, y, radius * f * 0.87, radius * f * 0.87, null, col, (1 - u) * 10);
+          for (let i = 0; i < 10; i++) {
+            const angle = (i * tau) / 10 + f * 0.65,
+              d = radius * f * (0.65 + 0.3 * sin(i * 42));
+            const dx = x + d * cos(angle),
+              dy = y + d * sin(angle) - 35 * f;
+            if (type === 'defeat' && i % 2 === 0)
+              stamp(a.boss ? 'gold' : 'star', dx, dy, (a.boss ? 52 : 27) * (1 - u * 0.72));
+            else diamond(dx, dy, 12 * (1 - u * 0.7), i % 2 ? '#fff' : col, angle);
+          }
+        }
+        c.restore();
+      }
+      c.restore();
+    }
+    return {
+      world,
+      front,
+      event,
+      tick,
+      reset() {
+        events.length = 0;
+      },
+    };
+  }
+  window.Charms = { items, rank, assets, createPainter };
+})();

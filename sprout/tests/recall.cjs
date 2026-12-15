@@ -1,0 +1,101 @@
+// node sprout/tests/recall.cjs [index.html]
+// 修改的只有测试页时钟，全部存档由游戏自己的按钮生成。
+'use strict';
+const {chromium} = require('./browser.cjs');
+const assert = require('node:assert/strict');
+const {readFile} = require('node:fs/promises');
+const {resolve} = require('node:path');
+const {pathToFileURL} = require('node:url');
+async function run(p) {
+  const url = pathToFileURL(process.argv[2] ? resolve(process.argv[2]) : resolve(__dirname,'../index.html')).href;
+  const errors = [];
+  p.on('pageerror', e=>errors.push(e.message));
+  p.setDefaultTimeout(5000);
+  const day = n => p.clock.setFixedTime(new Date('2026-12-' + n + 'T03:00:00Z'));
+  const state = () => p.evaluate(()=>JSON.parse(localStorage.getItem('starseed.v1')));
+  const tap = id => p.locator('[data-do="'+id+'"]').first().tap();
+  const answer = async q => {
+    await tap('answer:'+q.options.indexOf(q.answer));
+    await tap('continue');
+  };
+  await day(15);
+  await p.goto(url);
+  await tap('skipIntro');
+  await tap('book');
+  await tap('number:6');
+  await tap('practice:facts');
+  const original = (await state()).drill.qs;
+  await tap('hint');
+  for (const q of original) await answer(q);
+  await tap('leavePractice');
+  await tap('home');
+  await tap('report');
+  const summary = () => p.locator('.recall-link').innerText();
+  assert.match(await summary(), /独立算对 4 句.*隔天再练 0 句/);
+  await day(16);
+  await p.reload();
+  await tap('skipIntro');
+  assert.equal(await p.locator('[data-do="warmup"]').count(),1);
+  await tap('report');
+  assert.match(await summary(), /独立算对 0 句.*隔天再练 5 句/);
+  await tap('recall');
+  await tap('practice:recall');
+  const review = (await state()).warmup.qs;
+  assert.equal((await state()).drill,null);
+  assert.equal(review[0].key, original[0].key);
+  for (const q of review) assert.notEqual(q.kind, original.find(prev=>prev.key===q.key).kind);
+  await answer(review[0]);
+  await tap('hint');
+  await answer(review[1]);
+  await p.reload();
+  await tap('warmup');
+  assert.equal((await state()).warmup.idx, 2);
+  for (const q of review.slice(2)) await answer(q);
+  await tap('report');
+  assert.match(await summary(), /独立算对 4 句.*隔天再练 0 句/);
+  assert.match(await p.locator('.stats').innerText(), /4\/45/);
+  await tap('close');
+  await tap('leavePractice');
+  await tap('settings');
+  await tap('backup');
+  const [dl] = await Promise.all([p.waitForEvent('download'), tap('export')]);
+  const buffer=await readFile(await dl.path());
+  const [picker]=await Promise.all([p.waitForEvent('filechooser'), tap('import')]);
+  await picker.setFiles({ name:'recall.json', mimeType:'application/json', buffer });
+  await p.locator('#confirm').tap();
+  assert.deepEqual((await state()).recalls,JSON.parse(buffer).recalls);
+  await day(17);
+  await p.reload();
+  await tap('skipIntro');
+  await tap('report');
+  assert.match(await summary(), /独立算对 0 句.*隔天再练 1 句/);
+  await tap('close');
+  await tap('warmup');
+  const last = (await state()).warmup.qs;
+  assert.deepEqual(last.map(q=>q.key),[review[1].key], '不为隔天单句练习补位');
+  assert.match(await p.locator('.q-progress').innerText(),/1 \/ 1/);
+  await answer(last[0]);
+  assert.equal((await state()).warmup,null);
+  assert.equal((await state()).recalls[last[0].key].retained,'2026-12-17');
+  assert.match(await p.locator('.recall-message').innerText(),/昨天的.*自己想起来/);
+  await tap('practice:bonus');
+  const extra = (await state()).warmup;
+  assert.equal(extra.qs.length,1);
+  assert.ok(original.some(q=>q.key===extra.qs[0].key));
+  await answer(extra.qs[0]);
+  await tap('leavePractice');
+  await day(18);
+  await p.reload();
+  await tap('skipIntro');
+  assert.equal(await p.locator('[data-do="warmup"]').count(),0);
+  assert.equal(Object.keys((await state()).facts).length,5);
+  assert.deepEqual(errors,[]);
+  console.log('隔天复习通过，连续三天、优先错题、更换题型、续答、提示后延迟、去重和存档往返。');
+}
+(async()=>{
+  const browser = await chromium.launch({channel:'chrome'});
+  try {
+    await run(await browser.newPage({viewport:{width:568,height:320},timezoneId:'Asia/Shanghai',
+      isMobile:true,hasTouch:true,offline:true,reducedMotion:'reduce'}));
+  } finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1;});

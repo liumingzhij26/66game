@@ -1,0 +1,77 @@
+/* 正式首领战沿用跳跃和反击提示的原颜色。只给开启的慢动作加一枚小标记。 */
+.boss-meter[data-slow] ~ .control-bar .battle-call::before {
+  content: '慢';
+  display: grid;
+  place-items: center;
+  font-size: .83em;
+  line-height: 1;
+  width: 1.65em;
+  height: 1.65em;
+  border-radius: 50%;
+  background: #15345e;
+  color: #aee9ff;
+  border: .11em solid #aee9ff;
+  text-shadow: none;
+}
+.boss-meter[data-slow='active'] ~ .control-bar .battle-call::before {
+  color: #114266;
+  background: #76fff3;
+  border-color: #faffff;
+  box-shadow: 0 0 .55em #5cfff8;
+}
+.boss-meter:is([data-combo='1'], [data-combo='2'])[data-state='guard'] ~ .control-bar .battle-call {
+  background: linear-gradient(#8f3877, #5a2364);
+  border-color: #ffcfdd;
+}
+.boss-help {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75em;
+}
+.boss-help .btn, .sheet.pause .slow-toggle {
+  font-size: 1.05em;
+  min-height: max(2.5em, 42px);
+  padding-inline: 1em;
+}
+.boss-help .icon, .sheet.pause .slow-toggle .icon {
+  height: 1.8em;
+  width: 1.8em;
+  object-fit: contain;
+}
+.sheet.pause:has(.slow-toggle) {
+  gap: .76em;
+}
+@media (max-width: 390px) {
+  .boss-help .btn {
+    padding-inline: .6em;
+  }
+  .boss-help {
+    gap: .5em;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .sheet.retry.boss-retry, .sheet.pause:has(.slow-toggle) {
+    font-size: clamp(13px, 3.65vh, 17px);
+    gap: .55em;
+    padding-block: .96em 1.25em;
+    width: min(94vw, 31em);
+  }
+  .sheet.retry.boss-retry .fallen-art {
+    font-size: .52em;
+  }
+  .sheet.retry.boss-retry .retry-bar .btn {
+    min-height: 40px;
+  }
+  .sheet.pause:has(.slow-toggle) .stack {
+    gap: .7em;
+  }
+}
+@media (max-height: 365px) and (orientation: landscape) {
+  .sheet.retry.boss-retry .fallen-art {
+    display: none;
+  }
+  .sheet.pause:has(.slow-toggle) .note {
+    display: none;
+  }
+}

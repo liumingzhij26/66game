@@ -1,0 +1,3045 @@
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s),
+    view = $('#view'),
+    layer = $('#layer'),
+    S = window.SproutSound,
+    narrator = window.SproutNarrator,
+    display = window.SproutScreen,
+    X = window.Expedition,
+    L = window.Lessons;
+  const src = (n) => window.sproutArt?.[n] || `assets/${n}.webp`;
+  const art = (name, cls = 'icon', alt = '') =>
+    `<img class="${cls}" src="${src(name)}" alt="${alt}" draggable="false">`;
+  const sym = {
+    sound:
+      '<path fill="currentColor" stroke="none" d="M2 10a2 2 0 0 1 2-2h3l5-4q2-1 2 1v14q0 2-2 1l-5-4H4a2 2 0 0 1-2-2z"/><path d="M17 9q2 3 0 6m3-9q4 6 0 12"/>',
+    mute: '<path fill="currentColor" stroke="none" d="M2 10a2 2 0 0 1 2-2h3l5-4q2-1 2 1v14q0 2-2 1l-5-4H4a2 2 0 0 1-2-2z"/><path d="M17 10l5 5m0-5-5 5"/>',
+    gear: '<path d="M10 2h4l.65 2.5 2 .9 2.4-1 2.1 3.6-1.9 1.9.2 2.3 2.5 1.4-1.35 4-2.7-.2-1.7 1.5-.15 2.5-4.1.8L10.5 20l-2.3-.65-2.25 1.25-2.9-3.1 1.25-2.25-.55-2.3-2.1-1.4 1.15-4 2.5-.05L7 5.85l-.05-2.5z" fill="currentColor" stroke-width="1"/><circle cx="12" cy="12" r="4.2" stroke="none" fill="white"/>',
+    full: '<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" stroke-width="3.2"/>',
+    shrink: '<path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4" stroke-width="3.2"/>',
+    play: '<path d="M4 4Q4 1 7 2l14 8q3 2 0 4L7 22q-3 1-3-2Z" stroke="#b55c11" stroke-width="1.5" fill="currentColor"/>',
+    pause: '<path d="M8 5v14m8-14v14" stroke-width="5"/>',
+    back: '<path stroke-width="3.4" d="M20 12H4m7-7-7 7 7 7"/>',
+    close: '<path stroke-width="3.5" d="m5 5 14 14m0-14L5 19"/>',
+    lock: '<rect x="4" y="10" width="16" height="11" rx="3" fill="currentColor"/><path d="M7 9V7a5 5 0 0 1 10 0v2"/><path d="M12 15v1" stroke="white"/>',
+    check: '<path stroke-width="3.6" d="m4 12 5 5L20 6"/>',
+    swap: '<path d="M4 8h16l-4-4m4 12H4l4 4"/>',
+    right: '<path d="m8 5 8 7-8 7" stroke-width="4"/>',
+    left: '<path d="m16 5-8 7 8 7" stroke-width="4"/>',
+    jump: '<path d="M12 20V5M5 12l7-7 7 7" stroke-width="3.6"/>',
+    help: '<path d="M7 8a5 5 0 1 1 7 4q-2 1-2 3m0 4v.15" stroke-width="3.2"/>',
+    upload: '<path d="M12 15V4m-5 5 5-5 5 5M4 15v5h16v-5"/>',
+  };
+  const svg = (n) =>
+    `<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3">${sym[n]}</svg>`;
+  const btn = (action, html, cls = 'btn', label = '', extra = '') =>
+    `<button type="button" data-do="${action}" class="${cls}" ${label ? 'aria-label="' + label + '" title="' + label + '"' : ''} ${extra}>${html}</button>`;
+  const round = (action, name, label) => btn(action, svg(name), 'round', label);
+  const times = (number, fn) => Array.from({ length: number }, (_, i) => fn(i)).join('');
+  const islands = [
+    '风车草原',
+    '樱桃花谷',
+    '晴空海岸',
+    '溪流花园',
+    '枫糖小镇',
+    '蘑菇森林',
+    '冰雪乐园',
+    '月光矿洞',
+    '星辉城堡',
+  ];
+  const stages = ['初探', '寻宝', '试炼'];
+  const islandOf = (n) => Math.ceil(n / 3),
+    stageOf = (n) => ((n - 1) % 3) + 1;
+  const label = (n) => `${islandOf(n)}-${stageOf(n)}　${islands[islandOf(n) - 1]}`;
+  const powerNames = { magnet: '吸星磁力', wing: '飞翔之翼', rainbow: '彩虹冲刺' };
+  const powers = ['magnet', 'wing', 'rainbow'];
+  const fxNames = ['清风', '樱花', '泡泡', '秋叶', '星尘', '彩虹'];
+  const cost = [0, 15, 45, 90, 160, 250];
+  const allFacts = Array.from({ length: 9 }, (_, i) =>
+    Array.from({ length: i + 1 }, (_, j) => [j + 1, i + 1]),
+  ).flat();
+  const saveKey = 'starseed.v1',
+    photoKey = saveKey + '.avatar';
+  const defaults = () => ({
+    v: 1,
+    stars: 0,
+    levels: {},
+    machines: [],
+    facts: {},
+    expedition: X.blank(),
+    recalls: {},
+    buddyFacts: [],
+    builds: {},
+    checkpoint: null,
+    days: {},
+    solveDays: {},
+    drill: null,
+    warmup: null,
+    kid: true,
+    bookState: null,
+    fx: 0,
+    gear: 0,
+    gold: 0,
+    owned: [0],
+    practice: 0,
+    best: 0,
+    music: true,
+    cheerful: true,
+    sfx: true,
+    muted: false,
+    read: false,
+    voiceStyle: 'standard',
+    auto: false,
+    autoFull: true,
+    buddy: true,
+    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  });
+  let data = defaults(),
+    avatar = '',
+    canSave = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(saveKey));
+    if (saved?.v === 1 && saved.levels && saved.facts) data = { ...data, ...saved };
+    const photo = localStorage.getItem(photoKey);
+    if (validPhoto(photo)) avatar = photo;
+  } catch {
+    canSave = false;
+  }
+  function validPhoto(url) {
+    return typeof url === 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(url);
+  }
+  let study,
+    dirty = false,
+    lastWrite = 0;
+  function updatePosition() {
+    if (page !== 'field' || !field || run !== data.checkpoint || run.atGate || run.lost || run.boss) return;
+    const pos = field.position();
+    if (pos.index !== run.idx) return;
+    if (run.position?.x !== pos.x || run.position?.tile !== pos.tile || run.position?.index !== pos.index) {
+      run.position = pos;
+      dirty = true;
+    }
+  }
+  function save() {
+    updatePosition();
+    dirty = false;
+    lastWrite = Date.now();
+    try {
+      localStorage.setItem(saveKey, JSON.stringify(data));
+      canSave = true;
+    } catch {
+      if (canSave) toast('这个浏览器不能存档，请在设置中备份进度');
+      canSave = false;
+    }
+  }
+  const cleared = () => Object.keys(data.levels).length;
+  data.expedition = X.clean(data.expedition, cleared());
+  const machineBadges = (list) => [...new Set(Array.isArray(list) ? list : [])].filter(i => Number.isInteger(i) && i > 0 && i <= 9);
+  data.machines = machineBadges(data.machines);
+  X.normalize(data.checkpoint);
+  const nextLevel = () => Math.min(cleared() + 1, 27);
+  const levelStars = () => Object.values(data.levels).reduce((s, v) => s + v, 0);
+  const progress = (key) => data.facts[key] || { total: 0, first: 0, streak: 0, miss: 0 };
+  const weak = () =>
+    Object.keys(data.facts)
+      .filter((k) => progress(k).miss > 0 && progress(k).streak < 2)
+      .sort((a, b) => progress(b).miss - progress(a).miss || progress(a).streak - progress(b).streak);
+  const review = window.SproutReview;
+  // 2.0 只用一个练习槽。已经开始的隔天练习原样迁移，保留原题和选项。
+  function splitPractice(d) {
+    if (d.drill?.mode === 'recall' && !d.warmup) {
+      d.warmup = d.drill;
+      d.drill = null;
+    }
+  }
+  splitPractice(data);
+  const due = () => review.due(data.recalls, StudyTime.day());
+  const retained = () => Object.keys(data.recalls).filter((k) => data.recalls[k].retained);
+  const todayFacts = (event = 'solo') =>
+    Object.keys(data.recalls).filter((k) => data.recalls[k][event] && data.recalls[k].day === StudyTime.day());
+  const hasBuddy = () => !!(progress('6x6').total || data.builds[36]?.includes('6x6'));
+  const buddyRank = () =>
+    !hasBuddy() ? 0 : data.buddyFacts.length >= 9 ? 3 : data.buddyFacts.length >= 3 ? 2 : 1;
+  const buddyNames = ['沉睡中', '小星星', '光环星', '皇冠星'];
+  const stories = [
+    '六六，捡起发光的武器，按住攻击吧！',
+    '六六，去樱桃树下找一找宝箱吧！',
+    '六六，海风来啦！试试按住跳跃滑翔。',
+    '六六，跟着星星穿过溪流花园吧！',
+    '六六，快看！晚霞把枫叶染红啦。',
+    '六六，这座岛藏着你的专属口诀！',
+    '六六，踩着雪花去找宝箱吧！',
+    '六六，月亮邀请你来矿洞寻宝啦！',
+    '六六，星辉城堡就在前面啦！',
+  ];
+  let page = '',
+    panel = '',
+    field = null,
+    run = null,
+    puzzle = null,
+    modalBack = null,
+    returnFocus = null,
+    toastTimer,
+    autoOn = false;
+  const today = () => data.days[StudyTime.day()] || 0;
+  function duration(ms) {
+    const sec = Math.floor(ms / 1000);
+    const h = Math.floor(sec / 3600),
+      m = Math.floor(sec / 60) % 60;
+    return h ? `${h}时${m}分${sec % 60}秒` : m ? `${m}分${sec % 60}秒` : `${sec}秒`;
+  }
+  function shortTime() {
+    const s = Math.floor(today() / 1000);
+    return s >= 3600
+      ? `${Math.floor(s / 3600)}时${Math.floor(s / 60) % 60}分`
+      : s >= 60
+        ? `${Math.floor(s / 60)}分${s % 60}秒`
+        : s + '秒';
+  }
+  function studying() {
+    if (panel === 'secret' || panel === 'nova') return !!$('.vault[data-active="true"]');
+    if (panel === 'dojo') return !!$('.dojo[data-running="true"]');
+    if (panel === 'machine') return !!$('.machine-host[data-active="true"]');
+    if (panel === 'puzzle') return !!run && !run.result;
+    if (panel) return false;
+    return (
+      ['book', 'bridge', 'maker'].includes(page) || (page === 'field' && !!field && !run?.atGate && !run?.lost)
+    );
+  }
+  function solving() {
+    if (panel) return ['puzzle', 'secret', 'nova', 'machine'].includes(panel);
+    if (page === 'book') return bookTab === 3;
+    if (page === 'bridge') return !!$('.bridge:not(.br-crossed)');
+    if (page === 'maker') return !!$('.maker[data-phase="build"], .maker[data-phase="answer"]');
+    return false;
+  }
+  function startClock() {
+    data.days = StudyTime.clean(data.days);
+    data.solveDays = StudyTime.cleanSolving(data.solveDays, data.days);
+    study = StudyTime.create({
+      days: data.days,
+      active: studying,
+      solveDays: data.solveDays,
+      solving,
+      changed() {
+        dirty = true;
+      },
+    });
+  }
+  function flush() {
+    study.tick();
+    updatePosition();
+    if (dirty) save();
+  }
+  function showTime() {
+    for (const el of document.querySelectorAll('[data-today]')) {
+      const value = shortTime();
+      if (el.textContent !== value) el.textContent = value;
+    }
+    for (const el of document.querySelectorAll('[data-solved-today]')) {
+      const value = solveTime(StudyTime.day());
+      if (el.textContent !== value) el.textContent = value;
+    }
+  }
+  const solveTime = (key) => data.days[key] && data.solveDays[key] == null ? '—' : duration(data.solveDays[key] || 0);
+  function history(week = 0) {
+    const now = new Date();
+    now.setHours(12, 0, 0, 0);
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const date = new Date(now);
+      date.setDate(now.getDate() - week * 7 - 6 + i);
+      const key = StudyTime.day(date);
+      return {
+        key,
+        ms: data.days[key] || 0,
+        solved: data.solveDays[key] || 0,
+        name: i === 6 && !week ? '今天' : date.getMonth() + 1 + '月' + date.getDate() + '日',
+      };
+    });
+    const total = days.reduce((v, d) => v + d.ms, 0),
+      peak = Math.max(...days.map((d) => d.ms), 60000);
+    const older = Object.keys(data.days).some((k) => k < days[0].key);
+    const solved = days.reduce((v, d) => v + d.solved, 0);
+    modal(
+      '六六的每日记录',
+      `<div class="week-tools">${btn('history:' + (week + 1), svg('left'), 'adjust', '前七天', older ? '' : 'disabled')}<span>${days[0].key.replaceAll('-', '.')} － ${days[6].key.slice(5).replace('-', '.')}</span>${btn('history:' + (week - 1), svg('right'), 'adjust', '后七天', week ? '' : 'disabled')}</div>
+     <div class="clock-head"><span>日期</span><i></i><span>活动总时长</span><span>解题与搭建</span></div>
+     <div class="study-week">${days.map((d) => `<div data-date="${d.key}"><span>${d.name}</span><i><em style="width:${(d.ms / peak) * 100}%"></em></i><b>${duration(d.ms)}</b><strong>${solveTime(d.key)}</strong></div>`).join('')}</div>
+     <div class="week-total">七天共 ${duration(total)}　·　其中解题与搭建 ${duration(solved)}</div>
+     <p class="note">总时长包含赶路、战斗和看图鉴。解题与搭建从 3.0 起单独计时，旧记录用「—」表示。暂停、切到后台或 60 秒没操作后停止计时。</p>
+     ${btn('close', '返回成长记录', 'btn gold')}`,
+      report,
+      'history',
+      'history',
+    );
+  }
+  function toast(msg) {
+    const el = $('#notice');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+  function celebrate(n = 50) {
+    if (data.reduced) return;
+    const box = $('#confetti');
+    const colors = ['#ffe134', '#ff7182', '#53e5ec', '#a5e755', '#ff9035', '#bd94ff'];
+    box.innerHTML = times(
+      n,
+      (i) =>
+        `<i style="--x:${Math.random() * 100}%;--drift:${(Math.random() - 0.5) * 30}vw;--a:${Math.random() * 0.42}s;--d:${1 + Math.random() * 1.35}s;--c:${colors[i % 6]}"></i>`,
+    );
+  }
+  function dust(n = 26) {
+    return `<div aria-hidden="true" class="dust">${times(n, (i) => `<i class="spark" style="--w:${0.55 + (i % 6) * 0.235}vw;--l:${(i * 27.39 + 2) % 99}%;--t:${(i * 16.39 + 6) % 98}%;--a:-${i * 0.48}s;--d:${1.5 + (i % 4) * 0.57}s"></i>`)}</div>`;
+  }
+  const hero = (name = 'idle', cls = 'friend') =>
+    avatar
+      ? `<img class="${cls}" src="${avatar}" alt="我的角色">`
+      : data.kid
+        ? art('kid' + name, cls, '六六')
+        : art(name, cls, '小芽');
+  data.voiceStyle = narrator.profile(data.voiceStyle).id;
+  const quiet = narrator.stop;
+  function speak(words, force = false) {
+    if (!force && (!data.read || data.muted)) return;
+    narrator.say(words, data.voiceStyle, () => {
+      if (force) toast('这段话暂时不能朗读，可以看文字或听内置口诀');
+    });
+  }
+  function sync() {
+    document.documentElement.classList.toggle('reduced', data.reduced);
+    S.enable(data.music && !data.muted, data.sfx && !data.muted, data.cheerful);
+    if (data.muted || !data.read) quiet();
+  }
+  function counter() {
+    return btn(
+      'report',
+      art('star') + `<b>${data.stars}</b>`,
+      'starcounter cream',
+      '已收集 ' + data.stars + ' 颗星星，查看成长记录',
+    );
+  }
+  function playerCard() {
+    return btn(
+      'report',
+      `<span class="portrait liuliu">${art('liuliu', 'friend', '六六')}</span><strong>六六<small>Lv.${1 + cleared()}</small></strong><i></i>${art('star')}<b>${data.stars}</b>`,
+      'player-card cream',
+      '六六的成长记录，第 ' + (cleared() + 1) + ' 级，已收集 ' + data.stars + ' 颗星星',
+    );
+  }
+  function soundBtn() {
+    return round('sound', data.muted || (!data.music && !data.sfx && !data.read) ? 'mute' : 'sound', '声音开关');
+  }
+  function fullButton() {
+    if (display.installed) return '';
+    return display.active() ? round('full', 'shrink', '退出全屏') : round('full', 'full', '进入全屏');
+  }
+  function tools() {
+    return `<div class="tools">${soundBtn()}${fullButton()}${round('settings', 'gear', '设置')}</div>`;
+  }
+  function fullscreenGuide() {
+    const back = panel === 'pause' ? showPause : clearModal;
+    modal('怎样全屏玩？',
+      `<p>当前浏览器没有开启全屏，试试下面的方法。</p>
+       <ol>${display.instructions().map(step => '<li>' + step + '</li>').join('')}</ol>
+       <p class="note">换浏览器或从主屏幕进入前，请先在「设置 → 存档」下载存档，换好后再读取。</p>
+       ${btn('close', '知道了', 'btn gold small')}`, back, 'full-help', 'fullHelp');
+  }
+  function clearModal() {
+    study?.tick();
+    quiet();
+    layer.innerHTML = '';
+    view.inert = false;
+    panel = '';
+    modalBack = null;
+    if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+    returnFocus = null;
+    if (studying()) study.touch();
+  }
+  function modal(title, html, back = clearModal, cls = '', name = 'info') {
+    study.tick();
+    $('#notice').classList.remove('show');
+    const keep = panel === name;
+    if (!panel) returnFocus = document.activeElement;
+    panel = name;
+    modalBack = back;
+    view.inert = true;
+    layer.innerHTML = `<div class="shade"><section class="sheet ${cls}" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1">${back ? round('close', 'close', '关闭') : ''}<h2>${title}</h2>${html}</section></div>`;
+    if (keep) $('.sheet').style.animation = 'none';
+    $('.sheet').focus({ preventScroll: true });
+    if (studying()) study.touch();
+    else if (dirty) save();
+  }
+  function goto(name, html, music = 'home') {
+    flush();
+    if (field) {
+      field.destroy();
+      field = null;
+    }
+    clearModal();
+    $('#notice').classList.remove('show');
+    run = null;
+    puzzle = null;
+    page = name;
+    view.innerHTML = `<div class="screen ${name}">${html}</div>`;
+    S.music(music);
+    if (studying()) study.touch();
+  }
+  // 仅在当前这段竖屏操作中收起。转过屏或刷新后重新提示，不受旧版会话存储影响。
+  const portrait = matchMedia('(orientation: portrait)');
+  function resetRotation() {
+    if (!portrait.matches) $('#app').classList.remove('rotate-muted');
+  }
+  window.addEventListener('resize', resetRotation);
+  if (portrait.addEventListener) portrait.addEventListener('change', resetRotation);
+  else portrait.addListener?.(resetRotation);
+  function rotateTip(place = 'home') {
+    const icon = `<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M8 12a14 14 0 0 1 22-3m-1-6 1 6-6 1" stroke="#ffdf60" stroke-width="2.8"/>
+        <g class="tip-phone">
+          <rect x="5" y="15" width="30" height="18" rx="4" fill="#55d8f6" stroke="white" stroke-width="2.5"/>
+          <path d="M30.5 22v4" stroke="#075385" stroke-width="2.5"/>
+          <path d="m18 17 2 4.5 5 .6-3.6 3.6.9 4.7-4.3-2.3-4.3 2.3.9-4.7-3.6-3.6 5-.6z" fill="#ffe25b"/>
+        </g>
+      </svg>`;
+    if (place === 'field') return btn('dismissRotate', icon + '<b>横屏玩</b>', 'rotate-tip play-rotate', '建议横屏玩，点此收起提示');
+    const close = place === 'home' ? btn('dismissRotate', svg('close'), 'dismiss-rotate', '关闭横屏提示') : '';
+    return `<aside class="rotate-tip" aria-label="横屏提示">${icon}
+      <span>把手机横过来，<b>横屏玩！</b></span>${close}</aside>`;
+  }
+  function warmLabel() {
+    if (data.warmup) return data.warmup.mode === 'bonus' ? '继续加练' : '继续隔天挑战 · 第 ' + (data.warmup.idx + 1) + ' 题';
+    return '隔天挑战 · ' + Math.min(5, due().length) + ' 题';
+  }
+  let homeDate;
+  function home() {
+    homeDate = StudyTime.day();
+    const warmup = data.warmup || (due().length && !Object.values(data.recalls).some((r) => r.day === StudyTime.day()));
+    const ordinary = data.drill
+      ? btn('keepPractice', art('book') + '继续练习 · 第 ' + (data.drill.idx + 1) + ' 题', 'drill-resume btn')
+      : '';
+    const quick = warmup ? btn('warmup', art('jump') + warmLabel(), 'drill-resume btn') : '';
+    const practiceLink = ordinary && quick ? '<div class="two-drills">' + ordinary + quick + '</div>' : ordinary + quick;
+    goto(
+      'home',
+      art(avatar ? 'field' : data.kid ? 'covernew' : 'cover', 'sky') +
+        (avatar ? hero('jump', 'custom-cover') : '') +
+        dust(29) +
+        `<div class="top"><div class="profile-tools">${playerCard()}${btn('days', '今日活动 <b data-today>' + shortTime() + '</b>', 'time-chip')}</div>${tools()}</div>
+ <div class="home-body">
+  ${art('logo', 'logo', '星芽奇旅 · 九九乘法大冒险')}
+  ${rotateTip()}
+  ${btn('start', svg('play') + (data.checkpoint || cleared() ? '继续冒险' : '开始冒险'), 'start-btn')}
+  ${practiceLink}
+  <nav class="home-nav" aria-label="冒险菜单">${[
+    ['map', 'map', '冒险地图'],
+    ['machines', 'isle3', '九岛机关'],
+    ['book', 'book', '口诀图鉴'],
+    ['atlas', 'dragon', '变身图鉴'],
+    ['pack', 'bag', '我的背包'],
+    ['shop', 'gold', '武器商店'],
+  ]
+    .map(([act, im, t]) =>
+      btn(
+        act,
+        art(im) + '<span>' + t + '</span>' + (act === 'shop' ? ' <b class="wallet">' + data.gold + '</b>' : ''),
+        '',
+      ),
+    )
+    .join('')}</nav>
+ </div>`,
+    );
+    if (avatar) $('.home').classList.add('user');
+    else if (data.kid) $('.home').classList.add('with-liu');
+    if (practiceLink) $('.home').classList.add('unfinished');
+  }
+  function header(title, back = 'home', right = counter()) {
+    return `<div class="top sub">${round(back, 'back', '返回')}<h1>${title}</h1>${right}</div>`;
+  }
+  function settings() {
+    quiet();
+    const items = [
+      ['music', '背景音乐'],
+      ['sfx', '游戏音效'],
+      ['read', '自动读题'],
+      ['auto', '自动前进'],
+      ...(!display.installed ? [['autoFull', '自动全屏']] : []),
+      ['reduced', '减少动效'],
+    ];
+    modal(
+      '游戏设置',
+      `<div class="theme-picker" role="group" aria-label="冒险配乐">
+        <span>冒险配乐</span>
+        ${btn('theme:new', art('star') + '六六，出发啦！', 'theme-option', '六六，出发啦！', 'aria-pressed="' + data.cheerful + '"')}
+        ${btn('theme:classic', '经典', 'theme-option', '经典配乐', 'aria-pressed="' + !data.cheerful + '"')}
+      </div>
+      <div class="set-list">${items.map(([k, t]) => btn('toggle:' + k, `<span>${t}</span><i></i>`, 'toggle', '', 'role="switch" aria-checked="' + data[k] + '"')).join('')}
+      ${btn('voices', '读题声音 · ' + narrator.profile(data.voiceStyle).name + svg('right'), 'toggle voice-change')}
+      ${btn('challenge', '动作难度 · ' + X.difficulty[data.expedition.mode] + svg('right'), 'toggle difficulty-change')}</div>
+ <div class="row">${btn('help', '怎么玩', 'btn small')}${btn('replayIntro', '重播开场', 'btn small')}${btn('backup', '存档', 'btn small')}</div>
+ ${canSave ? '' : '<p class="note">当前无法保存，请及时备份</p>'}`,
+      clearModal,
+      'settings',
+      'settings',
+    );
+  }
+  function voices() {
+    modal('读题声音',
+      `<p>点一种声音试听，游戏会记住你的选择。</p>
+       <div class="voice-options" role="group" aria-label="选择读题声音">
+        ${narrator.profiles.map(p => btn('voice:' + p.id,
+          art(p.art) + '<b>' + p.name + '</b><span>' + svg('sound') + '试听</span>',
+          'voice-option', p.name + '，选择并试听', 'aria-pressed="' + (data.voiceStyle === p.id) + '"')).join('')}
+       </div>
+       <div class="row">${btn('toggle:read','<span>自动读题</span><i></i>','toggle','','role="switch" aria-checked="' + data.read + '"')}
+       ${btn('close','选好了','btn gold small')}</div>
+       <p class="note">童声由普通话语音合成。没有本机普通话时，可以听内置口诀和口算题。</p>`,
+      settings, 'voices', 'voices');
+  }
+  function help(back = settings) {
+    modal(
+      '冒险小指南',
+      `<div class="explain"><p>${art('star')} 向右走，收集星星。按两次跳跃可以跳得更高，按住可以慢慢飘落。</p>
+ <p>${art('gear0')} 碰到发光的武器就能捡起。按住攻击键连续施法，点武器名切换。每升一级，武器都会强化。</p>
+ <p>${art('hedgehog')} 看到叹号就快跳！刺猬会滚过来，松鼠会丢橡果，猫头鹰会俯冲。</p>
+ <p>${art('heart')} 第一关开箱前有云朵接住你。之后掉进深谷或爱心用光，可以从旗子复活。答对宝箱题能恢复一颗心。</p>
+ <p>${art('rex')} 打开 5 个宝箱后挑战首领。看到「跳！」就起跳，看到「反击！」就攻击。连招要躲两次，打赢能拿金币买武器！</p>
+ <p>${art('chest')} 第三个宝箱后自己选路。想吸星星就去花园，想连续跳就走云路。</p>
+ <p>${art('isle3')} 九座岛藏着九个乘法机关。想试试星桥选路？点首页「九岛机关」里的灯塔。主线过桥后，星光会照亮首领的第一招。</p>
+ <p>${art('jump')} 首领出招太快？点「小芽慢动作」放慢躲招。连败两次，还能跟小芽练一招！想考考爸爸，可以去图鉴的练习场造桥。</p>
+ <p>${art('cup')} 完成一关得 1 枚星章。独立答对至少 3 题、收集至少 15 颗星星，各多得 1 枚。</p>
+ <p>${art('dragon')} 首页或暂停时点「变身图鉴」挑选新能力。遇见十二种小怪，收集探险家的称号。</p>
+ <p>${art('gem')} 打开第一个宝箱，看看天空中发光的小岛。点它去找隐藏宝藏，也能在图鉴中回来继续。</p>
+ <p>${art('bulb')} 点「星光魔法」暂停时间。算出小怪总数，清除当前路段的小怪，或在首领战恢复爱心并获得保护。</p>
+ <p>${art('bag')} 收集的星星能解锁背包里的新拖尾。点口诀图鉴可以自由练习。</p></div>
+ <p class="note">← → 移动，空格跳跃，J 攻击，K 换武器，数字 1、2、3 选答案。自动前进会帮你跳跃和战斗。</p>${btn('close', '知道啦', 'btn gold')}`,
+      back,
+      'help',
+    );
+  }
+  function report() {
+    flush();
+    const facts = Object.values(data.facts),
+      total = facts.reduce((s, p) => s + p.total, 0),
+      first = facts.reduce((s, p) => s + p.first, 0);
+    modal(
+      '六六的成长记录',
+      `<div class="row trophy">${art('cup')}<div>${cleared()} / 27 关<p>已获得 ${levelStars()} / 81 枚星章</p></div></div>
+ ${btn('history', `<span>今日总时长 <b data-today>${shortTime()}</b></span><span>解题与搭建 <b data-solved-today>${solveTime(StudyTime.day())}</b></span>${svg('right')}`, 'today-report', '查看冒险与练习总时长及解题与搭建时长')}
+ <div class="stats">${[
+   [total, '累计答题'],
+   [total ? Math.round((first / total) * 100) + '%' : '—', '独立答对率'],
+   [retained().length + '/45', '隔天还记得'],
+   [data.best, '最高连对'],
+ ]
+   .map(([v, t]) => `<div><b>${v}</b>${t}</div>`)
+   .join('')}</div>
+ ${btn('recall', '今天独立算对 ' + todayFacts().length + ' 句　·　隔天再练 ' + due().length + ' 句' + svg('right'), 'recall-link')}
+ <div class="review-list">${
+   weak().length
+     ? '建议复习　' +
+       weak()
+         .slice(0, 6)
+         .map((k) => k.replace('x', ' × '))
+         .join('、')
+     : '暂时没有需要复习的错题'
+ }</div>
+ ${btn(hasBuddy() ? 'buddyPage' : 'buddy', art('star') + (hasBuddy() ? '六六星 · ' + buddyNames[buddyRank()] + '　伙伴成长' : '用 6 × 6 唤醒六六星') + svg('right'), 'companion')}
+ ${cleared() === 27 ? btn('award', art('cup') + '六六的通关奖状', 'btn gold') : ''}
+ <div class="row">${btn('book', '口诀图鉴')}${weak().length ? btn('practice:weak', '复习错题', 'btn gold') : btn('practice:mixed', '练一练', 'btn gold')}</div>`,
+      clearModal,
+      'report',
+      'report',
+    );
+  }
+  function recallPage() {
+    const waiting = due();
+    const group = (name, ids, empty) => `<section><h3>${name} · ${ids.length} 句</h3>
+      <p>${ids.length ? ids.map((k) => k.replace('x', ' × ')).join('、') : empty}</p></section>`;
+    modal(
+      '六六记住了哪些口诀？',
+      '<div class="recall-list">' +
+        group('今天独立算对', todayFacts(), '今天还没有独立答对的口诀。') +
+        group('隔天还记得', retained(), '换一天，第一次就能自己答对，才会出现在这里。') +
+        group('今天借提示完成', todayFacts('assisted'), '今天还没用过提示。') +
+        group('今天算错后改对', todayFacts('missed'), '今天还没有算错的记录。') +
+        group('今天记错牌的位置', todayFacts('turned'), '翻错位置不算算错。') +
+        group('隔天再练', waiting, '今天没有到期的口诀。') +
+        '</div>' +
+        '<p class="note">每栏按口诀去重。翻错牌不算算错。隔天第一次独立答对才记为「隔天还记得」，以后需要帮助会再安排复习。</p>' +
+        '<div class="row">' +
+        btn('close', '返回') +
+        (data.warmup || waiting.length ? btn('practice:recall', warmLabel(), 'btn gold') : '') +
+        '</div>',
+      report,
+      'recall-sheet',
+      'recall',
+    );
+  }
+  function buddyPage() {
+    const rank = buddyRank();
+    const left = (rank === 1 ? 3 : 9) - data.buddyFacts.length;
+    modal(
+      '六六星的成长',
+      `<div class="orbit rank${rank}">${art('star')}${rank === 3 ? art('crown') : ''}</div>
+      <h3>${buddyNames[rank]} · 第 ${rank} 阶</h3>
+      <div class="buddy-track">${times(9, (i) => art('star', 'icon' + (i < data.buddyFacts.length ? '' : ' unlit')))}</div>
+      <p>${rank === 3 ? '六六星戴上皇冠啦！' : '再独立答对 ' + left + ' 句不同的口诀，就能点亮' + buddyNames[rank + 1] + '！'}</p>
+      <p class="note">从唤醒六六星开始收集。三句点亮光环，九句戴上皇冠。交换两个数算同一句。</p>
+      <div class="row">${btn('buddy', data.buddy ? '跟随已开启' : '跟随已关闭', 'btn small', '切换六六星跟随')}${btn('close', '知道了', 'btn gold')}</div>`,
+      report,
+      'buddy-sheet',
+      'buddyPage',
+    );
+  }
+  function pack() {
+    modal(
+      '我的背包',
+      `<div class="pack-top">${hero('fly')}<div><div class="row">${art('star')} ${data.stars} 颗星星</div><p>当前拖尾 · ${fxNames[data.fx]}</p></div></div>
+ ${btn('armory', art('gear' + data.gear) + '我的武器　' + data.owned.length + ' / 5　' + art('gold') + data.gold + svg('right'), 'armory-link')}
+ <div class="fx-list">${fxNames.map((name, i) => btn('fx:' + i, `<i class="fx fx${i}"></i>${name}<span>${data.fx === i ? svg('check') : cost[i] > data.stars ? art('star') + cost[i] : '可装备'}</span>`, 'fx-btn' + (data.fx === i ? ' chosen' : ''))).join('')}</div>
+ <p class="note">攒够星星自动解锁，换装不消耗星星。</p>
+ <div class="row role-picker">${btn('kid', '六六', 'btn small' + (!avatar && data.kid ? ' gold' : ''), '选择六六', `aria-pressed="${!avatar && data.kid}"`)}${btn('original', '小芽', 'btn small' + (!avatar && !data.kid ? ' gold' : ''), '选择小芽', `aria-pressed="${!avatar && !data.kid}"`)}${btn('upload', svg('upload') + '自定义角色', 'btn small' + (avatar ? ' gold' : ''))}</div>
+ <p class="note">选择本机角色图片，仅保存在本机。推荐透明背景 PNG。</p>`,
+      clearModal,
+      'pack',
+      'pack',
+    );
+  }
+  $('#photo').onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 12 * 1024 * 1024)
+      return toast('请选择小于 12 MB 的 PNG、JPG 或 WebP 图片');
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await load(url),
+        c = document.createElement('canvas'),
+        scale = 640 / Math.max(img.width, img.height);
+      c.width = Math.max(1, Math.round(img.width * scale));
+      c.height = Math.max(1, Math.round(img.height * scale));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const encoded = c.toDataURL('image/webp', 0.94);
+      if (panel !== 'pack') return;
+      avatar = encoded;
+      home();
+      pack();
+      S.play('transform');
+      try {
+        localStorage.setItem(photoKey, encoded);
+        toast('新伙伴，出发吧！');
+      } catch {
+        toast('本次可以使用，浏览器无法保存图片');
+      }
+    } catch {
+      toast('读不到这张图，换一张试试吧');
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  function map() {
+    const points = [
+      [15, 18],
+      [47, 14],
+      [81, 18],
+      [74, 50],
+      [41, 50],
+      [10, 51],
+      [19, 84],
+      [53, 82],
+      [86, 84],
+    ];
+    const path = points.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ');
+    goto(
+      'map',
+      art('field', 'sky') +
+        dust() +
+        header('冒险地图') +
+        `<div class="route">
+ <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" fill="none" stroke="#397d9b80" stroke-width="1.4" stroke-linecap="round"/><path d="${path}" fill="none" stroke="white" stroke-width=".85" stroke-dasharray=".75 1.65" stroke-linecap="round"/></svg>
+ ${points
+   .map(([x, y], i) => {
+     const completed = Math.max(0, Math.min(3, cleared() - i * 3)),
+       locked = i * 3 > cleared();
+     const active = !locked && i === islandOf(data.checkpoint?.n || nextLevel()) - 1;
+     return btn(
+       'island:' + (i + 1),
+       art('isle' + (i + 1), 'island-img') +
+         `<i>${locked ? svg('lock') : completed === 3 ? svg('check') : i + 1}</i><span>${islands[i]}</span>`,
+       'island' + (locked ? ' locked' : '') + (active ? ' current' : ''),
+       islands[i] + ' ' + (locked ? '尚未解锁' : completed + '/3关'),
+       `style="left:${x}%;top:${y}%"`,
+     );
+   })
+   .join('')}</div>`,
+    );
+  }
+  function showIsland(i) {
+    if (i * 3 - 3 > cleared()) return toast(`先完成${islands[i - 2]}的 3 关，就能来这里啦`);
+    modal(
+      islands[i - 1],
+      `<p>探索 ${i} 的乘法　·　首领 ${Math.ceil(i / 3)} 只　·　各 ${Math.ceil(i / 3) + 2} 格血</p>${art('isle' + i, 'island-large')}<div class="stack selection">${times(
+        3,
+        (j) => {
+          const n = (i - 1) * 3 + j + 1,
+            locked = n > nextLevel();
+          return btn(
+            'level:' + n,
+            `<b>${i}-${j + 1}　${stages[j]}</b><span>${locked ? svg('lock') : data.checkpoint?.n === n ? '继续' : data.levels[n] ? rating(data.levels[n]) : '出发 ' + svg('right')}</span>`,
+            'level' + (locked ? ' locked' : ''),
+            '',
+            locked ? 'disabled' : '',
+          );
+        },
+      )}</div><p class="advanced-lock">${svg('lock')} 进阶篇　19 × 19　尚未开放</p>`,
+      clearModal,
+      'stage-select',
+    );
+  }
+  const rating = (n) => times(3, (i) => art('star', 'icon' + (i >= n ? ' unlit' : '')));
+  let bookNum = 1,
+    bookTab = 0,
+    bookSel = 1;
+  function book(reset = true) {
+    if (reset) {
+      bookNum = data.bookState?.a || (cleared() ? islandOf(nextLevel()) : 2);
+      bookSel = data.bookState?.b || 3;
+      bookTab = 0;
+    }
+    goto(
+      'book',
+      art('field', 'sky') +
+        dust(12) +
+        header('口诀图鉴', 'home', btn('report', art('cup') + '记录', 'btn small')) +
+        `<div class="book-wrap"><section class="paper handbook">
+ <div class="tabs">${['九九表', '练习场', '错题本', '星星工坊'].map((t, i) => btn('tab:' + i, t, 'pill' + (bookTab === i ? ' current' : ''))).join('')}</div>
+ <div class="book-content"></div></section></div>`,
+    );
+    renderBook();
+  }
+  function dots(size, groups) {
+    return `<div class="dot-grid" role="img" aria-label="${groups} 组星星，每组 ${size} 颗" style="--max:${Math.max(size, groups)};--groups:${groups};--size:${size}">${times(groups, (i) => `<div class="dot-row">${times(size, (j) => art('star', 'dot'))}</div>`)}</div>`;
+  }
+  function renderBook() {
+    study.tick();
+    data.bookState = { a: bookNum, b: bookSel };
+    save();
+    const box = $('.book-content');
+    document.querySelectorAll('.tabs button').forEach((b, i) => b.classList.toggle('current', bookTab === i));
+    if (bookTab === 3) {
+      workshop();
+      return;
+    }
+    if (bookTab === 0) {
+      const a = bookNum,
+        b = bookSel;
+      box.innerHTML = `<div class="learn">
+   <div class="tables"><div class="nums">${times(9, (i) => btn('number:' + (i + 1), '' + (i + 1), 'number' + (a === i + 1 ? ' active' : '')))}</div>
+   <div class="facts">${times(9, (i) => {
+     const j = i + 1,
+       learnt = !!data.recalls[L.key(a, j)]?.retained;
+     return btn(
+       'fact:' + j,
+       `<span>${a} × ${j} = ${a * j}</span><span>${L.rhyme(a, j)}</span>${learnt ? art('star') : ''}`,
+       'fact' + (j === b ? ' selected' : ''),
+       learnt ? '隔天还记得 ' + L.rhyme(a, j) : L.rhyme(a, j),
+     );
+   })}</div></div>
+   <div class="visual"><h2>${L.rhyme(a, b)}${btn('speakFact', svg('sound'), 'read', '听口诀')}</h2>
+   <p>${b} 组，每组 ${a} 颗，一共 ${a * b} 颗</p>
+   ${dots(a, b)}
+   <div class="row">${btn('swap', svg('swap') + '交换', 'btn small')}${btn('practice:facts', '练习 ×' + a, 'btn small gold')}</div></div>
+  </div>`;
+    } else if (bookTab === 1) {
+      const modes = [
+        ['mixed', 'chest', '混合挑战', '试试不同的题型'],
+        ['memory', 'gem', '翻牌记忆', '记住答案在哪里'],
+        ['pattern', 'bulb', '找规律', '找出藏起来的数'],
+        ['missing', 'map', '乘法侦探', '猜猜少了几组'],
+      ];
+      box.innerHTML = `<div class="practice-menu"><h2>今天想练什么？</h2>
+  <div class="bridge-links">${btn('machines', art('isle3') + '九岛机关', 'btn small')}${btn('bridge', art('jump') + '星桥救援', 'btn gold small')}
+  ${btn('maker', art('kidjump') + '造桥考爸爸', 'btn gold small')}</div>
+  <div class="modes">${modes.map(([id, icon, title, sub]) => btn('practice:' + id, art(icon) + `<span>${title}<small>${sub}</small></span>`, 'btn mode')).join('')}</div>
+  ${data.drill ? btn('keepPractice', '继续上次练习 · 第 ' + (data.drill.idx + 1) + ' 题', 'btn gold small') : '<p class="note">每轮 5 题，没有倒计时。</p>'}</div>`;
+    } else {
+      const list = weak();
+      box.innerHTML = `<div class="review"><h2>${list.length ? '再练一练，点亮星星' : '错题本是空的！'}</h2>
+  ${list.length ? `<p>同一句口诀连续独立答对两次，就能移出错题本。</p><div class="weak-list">${list.map((key) => btn('review:' + key, key.replace('x', ' × '), 'pill')).join('')}</div>${btn('practice:weak', '复习错题', 'btn gold')}` : hero('jump') + `<p>遇到难题不用怕，它会在这里等你回来复习。</p>${btn('practice:mixed', '练一练', 'btn gold')}`}
+  </div>`;
+    }
+  }
+  // Two rectangles that differ only by rotation use the same multiplication fact.
+  const targets = [12, 4, 6, 8, 9, 16, 18, 24, 36];
+  const ways = (target) => allFacts.filter(([a, b]) => a * b === target).map(([a, b]) => L.key(a, b));
+  let project = targets.findIndex((n) => data.builds[n]?.length !== ways(n).length);
+  if (project === -1) project = 0;
+  let width = 2,
+    rows = 2;
+  function workshop(message = '') {
+    const target = targets[project],
+      solutions = ways(target),
+      found = data.builds[target] || [];
+    const done = found.length === solutions.length,
+      delta = target - width * rows;
+    const control = (name, value, caption) => `<div class="step"><span>${caption}</span>
+  ${btn('arrange:' + name + '-', '−', 'adjust', '减少' + caption, value <= 1 ? 'disabled' : '')}
+  <b>${value}</b>
+  ${btn('arrange:' + name + '+', '＋', 'adjust', '增加' + caption, value >= 9 ? 'disabled' : '')}
+ </div>`;
+    const path = found.map((k) => k.replace('x', ' × ')).join('　');
+    const status =
+      delta === 0
+        ? found.includes(L.key(width, rows))
+          ? '这种排法已经找到了'
+          : '正好！点「收下」试试'
+        : '还' + (delta > 0 ? '差 ' : '多了 ') + Math.abs(delta) + ' 颗';
+    $('.book-content').innerHTML = `<div class="workshop">
+  <div class="work-table">
+   <h2>摆出 ${target} 颗星星</h2>
+   ${dots(width, rows)}
+   <div class="work-count">${width} × ${rows} = ${width * rows}</div>
+  </div>
+  <div class="controls stack">
+   <div class="work-title">${btn('arrange:prev', svg('left'), 'adjust', '上一题')}<b>星星工坊　${project + 1} / ${targets.length}</b>${btn('arrange:next', svg('right'), 'adjust', '下一题')}</div>
+   <p>${done ? '两种排法都找到了！' : '试试两种排法，横竖交换只算一种。'}</p>
+   ${control('width', width, '每组颗数')}${control('rows', rows, '一共几组')}
+   <div class="work-status" aria-live="polite">${message || (done ? '太棒了！' : status)}</div>
+   <div class="row">${done ? btn('arrange:next', '下一题', 'btn gold') : btn('arrange:help', art('bulb') + '提示', 'btn') + btn('arrange:keep', '收下', 'btn gold')}</div>
+   <div class="found">${art('gem')} 已找到 ${found.length} / ${solutions.length}　${path}</div>
+  </div>
+ </div>`;
+  }
+  function arrange(step) {
+    const target = targets[project],
+      key = L.key(width, rows),
+      solutions = ways(target);
+    const found = (data.builds[target] ??= []);
+    const clamp = (n) => Math.min(9, Math.max(1, n));
+    const change = step.endsWith('+') ? 1 : -1;
+    let message = '';
+    if (step.startsWith('width')) width = clamp(width + change);
+    if (step.startsWith('rows')) rows = clamp(rows + change);
+    if (step === 'prev' || step === 'next') {
+      project = (project + (step === 'next' ? 1 : -1) + targets.length) % targets.length;
+      width = rows = 2;
+    } else if (step === 'keep') {
+      if (!solutions.includes(key))
+        message = width * rows < target ? '还不够，试着多摆几颗。' : '多了一些，试着拿掉几颗。';
+      else if (found.includes(key)) message = '交换位置算同一种，换个数看看。';
+      else {
+        const waking = key === '6x6' && !hasBuddy();
+        found.push(key);
+        data.stars += 2;
+        save();
+        celebrate(waking ? 72 : 24);
+        S.play(waking ? 'unlock' : 'correct');
+        message = '收下啦！获得 2 颗星星';
+        if (waking) {
+          message = '六六三十六！六六星会陪你冒险啦！';
+          toast('新伙伴「六六星」醒啦！');
+        }
+        speak(waking ? message : L.rhyme(width, rows));
+      }
+    } else if (step === 'help') {
+      const next = solutions.find((k) => !found.includes(k));
+      if (next) message = `试试每组 ${next[0]} 颗，要摆几组呢？`;
+    }
+    workshop(message);
+    $(`[data-do="arrange:${step}"]`)?.focus({ preventScroll: true });
+  }
+  function shuffled(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function starBridge(maker = false) {
+    const name = maker ? 'maker' : 'bridge';
+    goto(name, '', 'puzzle');
+    const module = maker ? window.BridgeMaker : window.StarBridge;
+    module.mount($('.' + name), {
+      tick: () => study.tick(),
+      touch: () => study.touch(),
+      draft: data.draft && { ...data.draft },
+      saveDraft(draft) {
+        data.draft = { ...draft };
+        save();
+      },
+      start: data.bridgeStage,
+      reduced: data.reduced,
+      muted: data.muted,
+      mute(value) {
+        data.muted = value;
+        sync();
+        save();
+      },
+      checkpoint(stage) {
+        data.bridgeStage = stage;
+        save();
+      },
+      speak,
+      exit: () => book(false),
+    });
+    study.touch();
+    // 交接给家长、过桥成功时仍在同一页面，重新采样状态以停下解题计时。
+    $('.' + name).addEventListener('click', () => study.tick());
+  }
+  // 自由试玩独立于闯关和普通练习。只有主线机关可以赢得岛屿印记。
+  function machineGallery() {
+    const cards = window.Machines.names.map((name,k) => {
+      const id = k + 1;
+      const solved = data.machines.includes(id);
+      const place = ['1-1','2-1','3-1','4-1','5-1','6-2','7-2','8-1','9-1'][k];
+      return btn('machine:' + id, art('isle' + id) +
+        '<span><b>' + name + '</b><small>' + (solved ? '主线已点亮' : ('第 ' + place + ' 关')) + '</small></span>' +
+        (solved ? art('star','earned-stamp') : ''), 'machine-tile');
+    });
+    modal('九岛机关', '<div class="island-gallery">' + cards.join('') + '</div>' +
+      '<p>选一座岛自由玩　·　主线已点亮 ' + data.machines.length + ' / 9</p>' +
+      btn('machine:3', art('jump')+'陪小芽玩三轮星桥','btn gold small'),
+      clearModal,'machine-guide','gallery');
+  }
+  function machineRoom(id = 0) {
+    const practice = !!id;
+    const exit = practice ? machineGallery : exitPuzzle;
+    modal('乘法机关', '<div class="machine-host"></div>', exit, 'machine-panel', practice ? 'machine' : 'puzzle');
+    const common = { art, speak, exit, sound:S, reduced:data.reduced };
+    const options = practice ? { id, tick: () => study.tick() } : {
+      run, puzzle, choose, save, controls:rewardControls,
+      prize: () => {
+        const gain = run.lastPrize ? '星星 +' + run.lastPrize : '已领取';
+        return gain + (run.healed ? ' · 爱心 +' + (run.healCount || 1) : '') +
+          (run.idx < 4 && run.idx !== 2 ? ' · ' + powerNames[run.nextPower] : '');
+      },
+    };
+    window.Machines.mount($('.machine-host'), {...common, ...options});
+    if (practice) {
+      study.touch();
+      $('.machine-host').addEventListener('click', () => study.tick());
+    }
+  }
+  function practice(mode) {
+    const short = mode === 'recall' || mode === 'bonus';
+    if (short && data.warmup) return resumeDrill('warmup');
+    if (data.drill?.mode === mode && (mode !== 'facts' || bookNum === data.drill.bookNum)) return resumeDrill();
+    const kinds = ['calc', 'story', 'array', 'missing', 'pattern'];
+    const pairs = mode === 'facts' ? Array.from({ length: 9 }, (_, i) => [bookNum, i + 1]) : allFacts;
+    const qs = short
+      ? review.warmup(data.recalls, StudyTime.day(), mode === 'bonus', data.facts)
+      : mode === 'weak'
+        ? review.practice(weak(), data.facts, data.recalls, StudyTime.day())
+        : shuffled(pairs)
+            .slice(0, 5)
+            .map(([a, b], i) => L.make(a, b, ['mixed', 'facts'].includes(mode) ? kinds[i] : mode));
+    if (!qs.length) return book(false);
+    const from = page === 'book' || run?.from === 'book' ? 'book' : 'home';
+    const slot = short ? 'warmup' : 'drill';
+    data[slot] = {
+      mode,
+      from,
+      qs,
+      bookNum,
+      bookSel,
+      bookTab,
+      idx: 0,
+      first: 0,
+      streak: 0,
+      coins: [],
+      assists: [],
+      wrong: [],
+      earned: 0,
+    };
+    resumeDrill(slot);
+  }
+  function resumeDrill(slot = 'drill') {
+    if (!data[slot]) return;
+    goto('practice', art('field', 'sky') + dust(), 'puzzle');
+    run = data[slot];
+    ({ bookNum, bookSel, bookTab } = run);
+    save();
+    showPuzzle();
+  }
+  function askLevel(n) {
+    if (n > nextLevel() || n < 1) return;
+    if (data.checkpoint && data.checkpoint.n !== n) {
+      return modal(
+        '切换关卡？',
+        `<p>会从新关卡开始，原来这关的宝箱进度会清空。收集的星星和学习记录都会保留。</p><div class="row">${btn('start', '继续原关卡')}${btn('switch:' + n, '切换关卡', 'btn gold')}</div>`,
+        clearModal,
+      );
+    }
+    launch(n);
+  }
+  function load(url) {
+    return new Promise((ok, fail) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = fail;
+      i.src = url;
+    });
+  }
+  const images = new Map();
+  function picture(key) {
+    if (!images.has(key))
+      images.set(
+        key,
+        load(src(key)).catch((e) => {
+          images.delete(key);
+          throw e;
+        }),
+      );
+    return images.get(key);
+  }
+  const { items, rank } = window.Charms;
+  function freshCombat(gear = data.gear) {
+    return { gear, hp: 3, defeated: [], picked: Array(5).fill(-1) };
+  }
+  function previousPayouts(cp) {
+    return Array.from({ length: 5 }, (_, i) =>
+      i < cp.idx + Number(!!cp.result) ? (cp.assists.includes(i) || cp.wrong.includes(i) ? 1 : 2) : 0,
+    );
+  }
+  const prices = [0, 20, 80, 220, 400];
+  let fromBag = false;
+  function armory() {
+    const inGame = page === 'field';
+    const tier = cleared(),
+      current = inGame ? run.battle.gear : data.gear;
+    modal(
+      inGame ? '切换武器' : '武器商店',
+      `<div class="kit-heading">${art('cup')} 第 ${tier + 1} 级 <span>${art('gold')} ${data.gold} 金币</span></div>
+      <div class="kit-list">${items
+        .map((it, i) => {
+          const owned = data.owned.includes(i);
+          const trial = !owned && inGame && run.battle.picked.includes(i);
+          const locked = !owned && !trial;
+          const detail = trial ? '本关拾取' : locked ? '' : rank(tier, i) + ' 阶';
+          const disabled = locked && (inGame || data.gold < prices[i]);
+          const price = `<strong>${art('gold')}${prices[i]}</strong>`;
+          return btn(
+            (locked ? 'buy:' : 'equip:') + i,
+            art(it.icon) +
+              `<span><b>${it.name}</b> <small>${detail}</small><em>${it.tip}</em></span>` +
+              (locked ? (inGame ? svg('lock') : price) : i === current ? svg('check') + '已装备' : '装备'),
+            'kit-item' + (i === current ? ' equipped' : ''),
+            '',
+            disabled
+              ? 'disabled'
+              : locked
+                ? 'aria-label="花 ' + prices[i] + ' 金币购买并装备' + it.name + '"'
+                : 'aria-pressed="' + (i === current) + '"',
+          );
+        })
+        .join('')}</div>
+      <p class="note">${inGame ? '捡到的武器可以用到本关结束。回家可以购买永久武器。' : '打败首领赚金币。点金色价格就能永久买下武器。'}<br>${tier ? '已强化 ' + tier + ' 次，路上施法的间隔缩短了 ' + tier + '%！' : '闯过新关卡，所有武器都会变得更快！'}</p>
+      ${btn('close', inGame ? '回到暂停画面' : fromBag ? '返回背包' : '返回', 'btn gold small')}`,
+      inGame ? showPause : fromBag ? pack : clearModal,
+      'armory',
+      'armory',
+    );
+  }
+  function buy(i) {
+    if (panel !== 'armory' || page === 'field' || !items[i] || data.owned.includes(i) || data.gold < prices[i])
+      return;
+    data.gold -= prices[i];
+    data.owned.push(i);
+    const wallet = $('.wallet');
+    if (wallet) wallet.textContent = data.gold;
+    equip(i);
+    S.play('unlock');
+    celebrate(26);
+    toast('永久获得' + items[i].name + '！');
+  }
+  function equip(i) {
+    const homePick = page !== 'field';
+    if (!items[i] || (!data.owned.includes(i) && (homePick || !run.battle.picked.includes(i)))) return;
+    if (data.owned.includes(i)) data.gear = i;
+    if (homePick) {
+      if (data.checkpoint?.battle) data.checkpoint.battle.gear = i;
+      S.play('equip');
+    } else field.equip(i);
+    save();
+    armory();
+  }
+  function cycle() {
+    if (page !== 'field' || !field || panel || run.lost) return;
+    if (!field.cycle()) toast('靠近发光的武器，捡起来就能切换啦！');
+  }
+  function combatHUD() {
+    const { hp, gear } = run.battle;
+    const life = $('.life-tray');
+    life.innerHTML = times(3, (i) => art('heart', i < hp ? 'icon' : 'icon empty-heart'));
+    life.setAttribute('aria-label', '还剩 ' + hp + ' 颗爱心');
+    const item = items[gear];
+    $('#gearName').textContent = item.name;
+    const meter = $('.equipped-art');
+    meter.innerHTML = art(item.icon);
+    const attack = $('[data-do="attack"]');
+    attack.querySelector('img').src = src(item.icon);
+    attack.style.setProperty('--aura', item.color);
+    attack.setAttribute('aria-label', '攻击，按住连发' + item.name);
+    $('.field').classList.toggle('low-life', hp === 1);
+  }
+  function combatChange(type, stats, detail) {
+    run.battle = stats;
+    if (type !== 'defeat') {
+      combatHUD();
+      if (type === 'hurt') {
+        run.scarred = true;
+        const el = $('.life-tray');
+        el.classList.remove('wobble');
+        void el.offsetWidth;
+        el.classList.add('wobble');
+      }
+      if (type === 'pickup' && !autoOn)
+        toast(
+          detail.gear === stats.gear
+            ? items[detail.gear].name + ' · ' + items[detail.gear].tip
+            : items[detail.gear].name + '可用，点武器名切换',
+        );
+      if (type === 'switch' && !panel) toast(items[stats.gear].name + ' · ' + items[stats.gear].tip);
+    }
+    save();
+  }
+  const waves = (n) => Math.ceil(n / 9);
+  const bossHealth = (n) => 2 + waves(n);
+  const guardians = [
+    ['rex', '熔岩龙王'],
+    ['drake', '寒冰翼龙'],
+    ['griffin', '金羽狮鹫'],
+  ];
+  function bossHUD() {
+    const [icon, title] = guardians[(run.n - 1 + run.wave) % 3];
+    const board = $('.boss-meter');
+    board.dataset.wave = String(run.wave + 1);
+    board.innerHTML =
+      art(icon) +
+      `<div><b>${title} <small>第 ${run.wave + 1} / ${waves(run.n)} 战</small></b>
+      <div class="boss-health">${times(bossHealth(run.n), (i) => '<i class="' + (i < run.remaining ? 'full' : '') + '"></i>')}</div></div>
+      <strong>${run.remaining}</strong>`;
+    board.setAttribute('aria-label', title + '，还需命中' + run.remaining + '次');
+  }
+  const moveNames = { charge: '冲撞', throw: '投掷', dive: '俯冲', quake: '震地' };
+  function speedHUD(enabled, active) {
+    const meter = $('.boss-meter');
+    if (enabled) meter.dataset.slow = active ? 'active' : 'ready';
+    else delete meter.dataset.slow;
+  }
+  function bossCue({ cue, phase, combo, move, nextMove, kind }) {
+    const meter = $('.boss-meter');
+    meter.dataset.state = cue;
+    meter.dataset.combo = String(combo || 0);
+    if (run.bridgeLight) meter.dataset.light = 'on';
+    else delete meter.dataset.light;
+    const call = $('.battle-call');
+    const label = (action) => action === 'throw' && kind === 'drake' ? '冰球' : moveNames[action];
+    const count = combo ? ' ' + combo + '/2' : '';
+    if (cue === 'open') call.innerHTML = '反击！<kbd>J</kbd>';
+    else if (cue === 'jump') call.innerHTML = svg('jump') + (combo === 2 ? '再跳！' : '跳！') + count + '<kbd>空格</kbd>';
+    else if (phase === 'rest' && combo === 1) call.textContent = '接着躲' + label(nextMove);
+    else if (phase === 'warn') call.textContent = (combo ? '连招' + count + ' · ' : '准备躲') + label(move);
+    else call.textContent = phase === 'attack' ? '出招中' : '护盾中';
+  }
+  function bossHit(remaining) {
+    run.remaining = remaining;
+    bossHUD();
+    if (!remaining) $('.battle-call').textContent = '打赢啦！';
+    save();
+  }
+  function won() {
+    // Credit a wave together with its checkpoint so a refresh cannot pay it twice.
+    const payout = data.levels[run.n] ? 5 : 20 + 5 * (waves(run.n) - 1);
+    data.gold += payout;
+    run.goldWon = (run.goldWon || 0) + payout;
+    if (run.wave + 1 === waves(run.n)) {
+      finish();
+      return;
+    }
+    run.wave++;
+    run.ward = 0;
+    run.fuel = 8;
+    delete run.battle.shieldSpent;
+    delete run.bossLosses;
+    delete run.missedAttack;
+    run.remaining = bossHealth(run.n);
+    run.battle.hp = 3;
+    run.battle.defeated = [];
+    save();
+    bossHUD();
+    combatHUD();
+    expeditionHUD();
+    S.play('heal');
+    toast('+' + payout + ' 金币，爱心已满！');
+    return {
+      combat: run.battle,
+      wave: run.wave,
+      remaining: run.remaining,
+      auto: autoOn,
+      form: X.active(data.expedition, run),
+      ward: 0,
+    };
+  }
+  function fallen(reason, detail) {
+    study.pause();
+    S.music('off');
+    quiet();
+    run.lost = reason;
+    run.scarred = true;
+    if (!autoOn) X.tune(data.expedition, false);
+    if (run.boss && detail?.boss) {
+      run.bossLosses = Math.min(2, (run.bossLosses || 0) + 1);
+      run.missedAttack = { move: detail.move, combo: detail.combo };
+    }
+    run.battle.hp = 0;
+    delete run.position;
+    pointers.clear();
+    document.querySelectorAll('.pressed').forEach((el) => el.classList.remove('pressed'));
+    $('#notice').classList.remove('show');
+    combatHUD();
+    save();
+  }
+  function gameOver(reason) {
+    const cliff = reason === 'fall';
+    const coach = canCoach(run);
+    const bossTip = '看到「跳！」就起跳，等「反击！」再攻击。<br>选小芽慢动作，躲招时会慢一点。';
+    const roadTip = (cliff ? '快到边缘再跳，空中还能再跳一次。' : '看到叹号就跳开，按住攻击键就能连续施法。') +
+      '<br>' + (X.aid(data.expedition) > 0 ? '小芽来帮忙，下一次会多留一点准备时间。' : '六六，收集的星星已经存好啦！');
+    modal(
+      cliff ? '掉下悬崖了！' : '爱心用完了！',
+      `<div class="fallen-art">${art('cloud')}${hero('idle')}${art('star')}${art('star')}</div>
+    <b>${label(run.n)}　·　${run.boss ? '首领战 ' + (run.wave + 1) + ' / ' + waves(run.n) : run.idx + ' / 5 个宝箱'}</b>
+    <p>${run.boss ? bossTip : roadTip}</p>
+    ${run.boss ? '<div class="boss-help">' + btn('retrySlow', art('idle') + '小芽慢动作', 'btn blue') +
+      (coach ? btn('dojo', art('jump') + '练一招', 'btn dojo-invite', '跟小芽练一招') : '') + '</div>' : ''}
+    <div class="retry-bar">${btn('home', '回家', 'btn small')}${run.boss ? btn('retryFlag', run.slow ? '原速再战' : '再战首领', 'btn gold') : (run.idx ? btn('retryFlag', '从旗子复活', 'btn small') : '') + btn('retryLevel', '本关重来', 'btn gold')}</div>`,
+      null,
+      'retry' + (run.boss ? ' boss-retry' : '') + (coach ? ' can-coach' : ''),
+      'retry',
+    );
+  }
+  function canCoach(cp) {
+    return cp?.boss && cp.lost && cp.bossLosses === 2 && window.BossDojo?.valid(cp.missedAttack);
+  }
+  function coach() {
+    if (panel !== 'retry' || !canCoach(run) || !field?.arenaArt) return;
+    window.BossDojo.open({
+      modal,
+      study,
+      art,
+      picture,
+      svg,
+      sound: S,
+      scene: field.arenaArt,
+      reduced: data.reduced,
+      island: islandOf(run.n),
+      stage: stageOf(run.n),
+      wave: run.wave,
+      attack: run.missedAttack,
+      back: () => gameOver(run.lost),
+      retry: () => launch(run.n, false, true),
+    });
+  }
+  function revive(cp, restart) {
+    if (restart && !cp.boss) {
+      // Keep coins and previously awarded answers. A retry never duplicates rewards.
+      return {
+        ...makeRun(cp.n),
+        qs: cp.qs,
+        coins: cp.coins.slice(),
+        earned: cp.earned,
+        paid: cp.paid.slice(),
+        discoveries: cp.discoveries,
+        newFriends: cp.newFriends,
+        single: cp.single,
+        scarred: true,
+        autoUsed: cp.autoUsed,
+        spells: cp.spells,
+        autoOn: cp.autoOn,
+      };
+    }
+    const battle = { ...cp.battle, hp: 3, defeated: [] };
+    const fresh = { ...cp, battle, fuel: 8, ward: 0 };
+    delete battle.shieldSpent;
+    if (fresh.boss) fresh.remaining = bossHealth(cp.n);
+    delete fresh.position;
+    delete fresh.lost;
+    return fresh;
+  }
+  function makeRun(n) {
+    const qs = review.campaign(islandOf(n), stageOf(n), data.recalls, StudyTime.day(), weak());
+    if (n === 7) {
+      qs[3].options = shuffled([7, 9, 12]);
+      qs[4].options = shuffled([13, 15, 16]);
+    }
+    return {
+      n,
+      qs,
+      idx: 0,
+      first: 0,
+      streak: 0,
+      coins: [],
+      assists: [],
+      wrong: [],
+      earned: 0,
+      battle: freshCombat(),
+      paid: [0, 0, 0, 0, 0],
+      power: '',
+      atGate: false,
+    };
+  }
+  async function launch(n, restart = false, retryNow = false) {
+    // 刷新或导入后仍能选择陪练，只有明确再战才重新开始这一只首领。
+    const offer = !retryNow && data.checkpoint?.n === n && data.checkpoint.boss && data.checkpoint.lost;
+    const retry = !!(!offer && data.checkpoint?.n === n && data.checkpoint.lost);
+    S.play(retry ? 'revive' : 'start');
+    const island = islandOf(n),
+      stage = stageOf(n);
+    const returning = data.checkpoint?.n === n;
+    const checkpoint = retry ? revive(data.checkpoint, restart) : returning ? data.checkpoint : makeRun(n);
+    X.normalize(checkpoint);
+    checkpoint.battle ??= freshCombat();
+    checkpoint.paid ??= previousPayouts(checkpoint);
+    const tutorial = n === 1 && !data.levels[1] && !checkpoint.idx && !checkpoint.paid[0] && !checkpoint.atGate;
+    goto(
+      'field',
+      art(window.SproutWorlds.sky(island, stage, !!checkpoint.boss), 'sky scene' + island) +
+        `<div class="tint tint${island}"></div><canvas id="world" aria-label="向右移动，收集星星，寻找五个宝箱"></canvas>
+ <div class="top"><div class="adventure-stats">
+ <div class="level-info glass"><b>${label(n)}</b><div class="gems"></div></div>
+ <div class="life-board"><span>Lv.${cleared() + 1}</span><div class="life-tray" role="img"></div></div></div>
+ <div class="tools">${btn('collected', art('star') + '<b id="count">0</b>', 'starcounter cream', '本关收集的星星')}${soundBtn()}${round('pause', 'pause', '暂停')}</div></div>
+ <div class="buffs">${btn('cycle', '<span class="equipped-art"></span><span id="gearName"></span>· 换', 'gear-cycle', '切换武器（K）')}<div id="ability"></div></div>
+ <div class="magic-dock"></div><div class="secret-door"></div>
+ ${checkpoint.boss ? '<div class="boss-meter" role="img"></div>' : ''}
+ <div class="control-bar">
+ <div class="move">${btn('left', svg('left'), 'round hold', '向左走')}${btn('right', svg('right'), 'round hold', '向右走')}</div>
+ ${rotateTip('field')}
+ <div class="guide">${checkpoint.boss ? '<div class="battle-call" role="status"></div>' : '<div class="how">← → 移动　空格跳跃　J 攻击　K 换武器</div>'}${btn('auto', '自动前进', 'btn small')}</div>
+ <div class="actions">${btn('attack', art('gear0') + '<span>攻击</span>', 'round hold', '攻击')}${btn('jump', svg('jump'), 'round hold', '跳跃')}</div>
+ </div>`,
+      'field',
+    );
+    const canvas = $('#world'),
+      sky = $('.field .sky');
+    run = checkpoint;
+    if (run.boss) {
+      $('.field').classList.add('arena');
+      canvas.setAttribute('aria-label', '首领战，按住 J 键攻击，空格跳跃躲避');
+      bossHUD();
+    }
+    autoOn = run.autoOn ?? data.auto;
+    refreshHUD();
+    const assets = {};
+    try {
+      const list = [
+        'idle',
+        'run',
+        'jump',
+        'fly',
+        'ground',
+        'meadow',
+        'cloud',
+        'star',
+        'chest',
+        'gem',
+        'heart',
+        'crown',
+        'isle' + island,
+        ...window.Charms.assets,
+        ...(data.kid && !avatar ? window.SproutMotion.assets : []),
+      ];
+      await Promise.all(
+        list.map(async (k) => {
+          const name = data.kid && !avatar && ['idle', 'run', 'jump', 'fly'].includes(k) ? 'kid' + k : k;
+          assets[k.startsWith('isle') ? 'isle' : k] = await picture(name);
+        }),
+      );
+      const custom = avatar ? await load(avatar) : null;
+      const [bunnyIdle, bunnyJump] = tutorial ? await Promise.all([picture('idle'), picture('jump')]) : [];
+      if (canvas !== $('#world')) return;
+      data.checkpoint = run;
+      save();
+      // 只在站稳且没有危险时介绍新伙伴。错过的发现仍可从本关手记查看。
+      let safe = false, upcoming;
+      const waiting = [];
+      function invite() {
+        clearTimeout(upcoming);
+        if (!safe || !waiting.length || !canvas.isConnected || checkpoint !== run || run.atGate || panel) return;
+        upcoming = setTimeout(() => {
+          if (!safe || checkpoint !== run || !canvas.isConnected || panel || run.atGate || run.lost) return;
+          if ($('#notice.show') || $('.encounter')) return invite();
+          const kind = waiting.shift();
+          const title = Object.keys(data.expedition.seen).length === X.creatures.length
+            ? '获得称号 · 浮岛探险家'
+            : '发现 ' + X.creatures.find(c => c.id === kind).name;
+          S.play('discover');
+          canvas.parentElement.insertAdjacentHTML('beforeend',
+            '<div class="encounter" role="status">' + art(kind) + title + '</div>');
+          const el = $('.encounter');
+          setTimeout(() => { el.remove(); invite(); }, 2000);
+        }, 300);
+      }
+      field = window.createField(canvas, {
+        giftStep: n === 1 && !data.levels[1] ? step => {
+          const screen = canvas.parentElement;
+          if (!screen?.dataset.gift || screen.dataset.gift === step) return;
+          screen.dataset.gift = step;
+          const notice = $('#notice');
+          if (notice.textContent === '星星会自己飞过来！') notice.classList.remove('show');
+        } : null,
+        safeSpot(value) {
+          safe = value;
+          if (!safe) canvas.parentElement?.querySelector('.encounter')?.remove();
+          invite();
+        },
+        island,
+        stage,
+        assets,
+        custom,
+        kid: data.kid && !avatar,
+        tutorial,
+        bunnyIdle,
+        bunnyJump,
+        coach(step) {
+          const screen = canvas.parentElement;
+          const how = screen.querySelector('.guide .how');
+          const touch = matchMedia('(any-pointer: coarse)').matches;
+          const cues = {
+            right: '按住 → 向右走',
+            jump: touch ? '向右走，点 ↑ 跳' : '向右走，按空格跳',
+            rescue: touch ? '跟小芽跳！点 ↑' : '跟小芽跳！按空格',
+            attack: touch ? '按住红色攻击键' : '按住 J 攻击',
+            go: '真棒！向右找宝箱',
+          };
+          if (step) screen.dataset.coach = step;
+          else delete screen.dataset.coach;
+          how.setAttribute('role', 'status');
+          how.textContent = cues[step] || '← → 移动　空格跳跃　J 攻击　K 换武器';
+        },
+        combat: run.battle,
+        boss: run.boss,
+        wave: run.wave,
+        remaining: run.remaining,
+        owned: data.owned,
+        bossHit,
+        bossCue,
+        speedHUD,
+        slow: run.slow === true,
+        bridgeLight: n === 7 && run.boss && run.bridgeLight === true,
+        lightSpent() {
+          delete run.bridgeLight;
+          save();
+        },
+        won,
+        tier: cleared(),
+        combatChange,
+        fallen,
+        gameOver,
+        fx: data.fx,
+        reduced: data.reduced,
+        buddy: data.buddy && hasBuddy(),
+        buddyRank: buddyRank(),
+        form: X.active(data.expedition, run),
+        companion: data.expedition.pet,
+        hat: data.expedition.hat,
+        aid: X.aid(data.expedition),
+        ward: run.ward,
+        protection(left) {
+          const changed = Math.ceil(run.ward) !== Math.ceil(left);
+          run.ward = left;
+          if (changed) {
+            dirty = true;
+            expeditionHUD();
+          }
+        },
+        drain(dt) {
+          const before = Math.ceil(run.fuel);
+          run.fuel = Math.max(0, run.fuel - dt);
+          if (Math.ceil(run.fuel) !== before) {
+            dirty = true;
+            expeditionHUD();
+          }
+          return !run.fuel;
+        },
+        spotted(kind, id) {
+          const e = data.expedition;
+          if (X.record(e, run, island, kind, id)) {
+            if (e.seen[kind].count === 1) {
+              (run.newFriends ??= []).push(kind);
+              waiting.push(kind);
+              invite();
+            }
+            if (run.idx === 1 && !run.boss && !$('.nova-btn') && !run.spells) expeditionHUD();
+            save();
+          }
+        },
+        route: run.route,
+        position: run.position,
+        atGate: run.atGate,
+        start: run.idx,
+        collected: run.coins,
+        power: run.power,
+        scroll: (f) => {
+          sky.style.objectPosition = `${f * 100}% 50%`;
+        },
+        sound: (name) => S.play(name),
+        tip: toast,
+        pickup(id) {
+          study.touch();
+          if (!run.coins.includes(id)) {
+            run.coins.push(id);
+            data.stars++;
+            run.earned++;
+            $('#count').textContent = run.coins.length;
+            $('#count').parentElement.classList.remove('pop');
+            void $('#count').offsetWidth;
+            $('#count').parentElement.classList.add('pop');
+            save();
+          }
+        },
+        gate(idx) {
+          if (idx !== run.idx) return;
+          study.tick();
+          run.atGate = true;
+          delete run.position;
+          save();
+          showPuzzle();
+        },
+      });
+      if (offer) {
+        field.pause(true);
+        S.music('off');
+        gameOver(run.lost);
+      } else if (panel === 'pause') field.pause(true);
+      else if (run.atGate) showPuzzle();
+      else {
+        study.touch();
+        toggleAuto(autoOn);
+        if (run.bridgeLight && run.boss) {
+          S.play('starlight');
+          toast('星桥照亮落点！看到「跳！」就跳');
+        } else if (retry) toast(run.slow ? '小芽帮你放慢躲招！' : '满血复活！六六，再来一次吧！');
+        else if (run.boss && run.remaining > 0) toast('点亮起的按钮！');
+        else if (returning) toast('欢迎回来，六六！从上次的地方继续吧。');
+        else {
+          const greeting = tutorial
+            ? '六六，带小芽去开宝箱吧！'
+            : stage === 1
+              ? stories[island - 1]
+              : stage === 2
+                ? '六六，记住卡牌上的数字哦！'
+                : '六六，试着找出数字的规律吧！';
+          toast(greeting);
+          speak(greeting);
+        }
+      }
+    } catch (e) {
+      if (canvas !== $('#world')) return;
+      console.error(e);
+      modal('云路还没铺好', '<p>没能加载关卡，重试一次吧。</p>' + btn('level:' + n, '再试一次', 'btn gold'), home);
+    }
+  }
+  function expeditionHUD() {
+    if (!run?.n || !$('.magic-dock')) return;
+    const e = data.expedition,
+      site = X.secrets[islandOf(run.n) - 1];
+    const magic = run.boss || run.idx > 1 || (run.idx === 1 && run.discoveries.some(slot => slot >= 8));
+    const screen = $('.field');
+    if (run.idx !== 1) delete screen.dataset.gift;
+    const f = X.forms.find((x) => x.id === e.form);
+    const caption = f
+      ? f.id === 'rainbow'
+        ? run.fuel > 0
+          ? '彩虹 ' + Math.ceil(run.fuel) + ' 秒'
+          : '彩虹充能中'
+        : f.name.slice(0, 2)
+      : '变身';
+    const charged = !(run.spells & X.spellsBit(run));
+    $('.magic-dock').innerHTML =
+      btn('atlas', art('crown') + caption, 'suit-chip', '变身图鉴（V）') +
+      (magic && charged
+        ? btn('nova', art('gem') + '星光魔法', 'nova-btn', '星光魔法（M）')
+        : run.ward > 0
+          ? '<span class="nova-btn">' + art('gem') + '保护 ' + Math.ceil(run.ward) + ' 秒</span>'
+          : '');
+    $('.secret-door').innerHTML =
+      !run.boss && run.idx >= 1 && e.gates[site.id] !== 3
+        ? btn(
+            'secret',
+            art('isle' + site.id) + '<span>' + site.door + '秘境</span>',
+            'door-btn',
+            '发现隐藏地图（E）',
+          )
+        : '';
+  }
+  function expeditionChange() {
+    save();
+    if (page === 'field' && field) {
+      const e = data.expedition;
+      field.dress(X.active(e, run), e.pet, e.hat, X.aid(e));
+      expeditionHUD();
+    }
+  }
+  function holdField() {
+    if (!field || run?.lost || run?.atGate || run?.remaining === 0 || panel) return false;
+    study.pause();
+    field.pause(true);
+    pointers.clear();
+    document.querySelectorAll('.pressed').forEach((el) => el.classList.remove('pressed'));
+    flush();
+    return true;
+  }
+  function challenge() {
+    const e = data.expedition;
+    const back = page === 'field' ? showPause : settings;
+    const tips = [
+      '连续失败会放慢预警，连续两关无伤会加快',
+      '多留一点准备时间，开箱最多恢复两颗心',
+      '按关卡逐步变难',
+      '小怪和首领更快出招，后九关留意俯冲后的三个落点',
+    ];
+    modal(
+      '动作难度',
+      '<div class="difficulty-list">' +
+        X.difficulty
+          .map(
+            (title, i) =>
+              '<button data-difficulty="' +
+              i +
+              '" aria-pressed="' +
+              (i === e.mode) +
+              '"><b>' +
+              title +
+              '</b><small>' +
+              tips[i] +
+              '</small>' +
+              (i === e.mode ? svg('check') : '') +
+              '</button>',
+          )
+          .join('') +
+        '</div><p class="note">只调整手动冒险，乘法仍在九九表内。</p>' +
+        btn('close', '知道啦', 'btn gold small'),
+      back,
+      'difficulty-panel',
+      'difficulty',
+    );
+    $('.difficulty-list').onclick = (ev) => {
+      const b = ev.target.closest('[data-difficulty]');
+      if (!b) return;
+      e.mode = +b.dataset.difficulty;
+      S.play('click');
+      expeditionChange();
+      back();
+    };
+  }
+  function openAtlas(initial, exit) {
+    if (!exit) {
+      if (page === 'field' && panel !== 'pause') {
+        if (!holdField()) return;
+        exit = resume;
+      } else exit = page === 'field' ? showPause : clearModal;
+    }
+    const e = data.expedition;
+    window.SproutAtlas.open({
+      art,
+      svg,
+      btn,
+      modal,
+      e,
+      levels: cleared(),
+      exit,
+      character: data.kid && !avatar,
+      sound: S,
+      islands,
+      initial,
+      save: expeditionChange,
+      enter: (id, back) => vaultRoom(false, id, back, exit),
+    });
+  }
+  function enterVault(nova) {
+    if (page !== 'field' || !run?.n || run.lost || panel) return;
+    if (nova && run.spells & X.spellsBit(run)) return toast('星光魔法已经用过啦！');
+    if (!nova && (run.boss || run.idx < 1)) return toast('第一个宝箱后，留意天空里的小岛！');
+    if (nova && !run.boss && !run.idx) return toast('打开第一个宝箱后获得魔法！');
+    if (nova && !run.boss && run.idx === 1 && !run.discoveries.some(slot => slot >= 8))
+      return toast('看到小怪时，魔法就会亮起来！');
+    if (nova && !run.boss && !field?.targets()) return toast('这段路上的小怪已经走啦！');
+    if (!holdField()) return;
+    vaultRoom(nova, islandOf(run.n), resume, resume);
+  }
+  function vaultRoom(nova, id, back, exit) {
+    const fromAtlas = panel === 'atlas';
+    const e = data.expedition,
+      site = X.secrets[id - 1];
+    if (!nova && !Object.hasOwn(e.gates, id)) {
+      e.gates[id] = 0;
+      save();
+    }
+    const restore = (fn) => () => {
+      S.music(page === 'field' ? 'field' : page === 'victory' ? 'end' : 'home');
+      fn();
+    };
+    S.play('portal');
+    S.music('puzzle');
+    window.SproutVault.open({
+      modal,
+      art,
+      svg,
+      sound: S,
+      study,
+      speak,
+      celebrate,
+      id,
+      nova,
+      fromAtlas,
+      level: run?.n || 1,
+      boss: !!run?.boss,
+      wave: run?.wave || 0,
+      stage: e.gates[id] || 0,
+      actor: data.kid ? 'kidjump' : 'jump',
+      back: restore(back),
+      goAtlas: restore(() => openAtlas(String(id), exit)),
+      complete(n) {
+        if (nova) {
+          run.spells |= X.spellsBit(run);
+          if (run.boss) run.ward = 5;
+          field.starMagic();
+          if (run.boss) S.play('starlight');
+        } else if (n > (e.gates[id] || 0)) {
+          e.gates[id] = n;
+          if (n === 3) {
+            data.gold += site.gold;
+            if (page === 'victory' && run?.n && islandOf(run.n) === id) $('.detour')?.remove();
+            const wallet = $('.home-nav .wallet');
+            if (wallet) wallet.textContent = data.gold;
+          }
+        }
+        save();
+        expeditionHUD();
+      },
+    });
+  }
+  function refreshHUD() {
+    combatHUD();
+    expeditionHUD();
+    const count = run.boss ? 5 : run.idx;
+    $('.gems').innerHTML = times(5, (i) => art('gem', 'icon' + (i < count ? '' : ' unlit'))) + `<b>${count}/5</b>`;
+    $('#count').textContent = run.coins.length;
+    $('#ability').innerHTML = run.power
+      ? art(run.power === 'magnet' ? 'star' : run.power === 'wing' ? 'heart' : 'gem') + powerNames[run.power]
+      : '';
+    if (!run.boss) $('.guide .how').style.visibility = run.idx > 0 ? 'hidden' : 'visible';
+  }
+  function toggleAuto(value) {
+    autoOn = value;
+    if (run?.n && value) run.autoUsed = true;
+    if (run?.n && run.autoOn !== value) {
+      run.autoOn = value;
+      save();
+    }
+    field?.key('auto', autoOn);
+    const b = $('[data-do="auto"]');
+    if (!b) return;
+    b.classList.toggle('blue', autoOn);
+    b.textContent = autoOn ? '停止自动' : run.boss ? '自动战斗' : '自动前进';
+    b.setAttribute('aria-pressed', String(autoOn));
+  }
+  function pause() {
+    if (panel || !field || run?.lost) return;
+    study.pause();
+    flush();
+    field.pause(true);
+    S.play('pause');
+    S.music('off');
+    document.querySelectorAll('.pressed').forEach((b) => b.classList.remove('pressed'));
+    showPause();
+  }
+  function showPause() {
+    modal(
+      '冒险暂停',
+      `<p>${label(run.n)} · ${run.boss ? '首领战 ' + (run.wave + 1) + ' / ' + waves(run.n) : '已打开 ' + run.idx + ' / 5 个宝箱'}</p>
+ <div class="pause-atlas">${btn('atlas', art('dragon') + '变身图鉴', 'btn small')}${btn('challenge', '动作 · ' + X.paceName(X.aid(data.expedition)), 'btn small')}${fullButton()}</div>
+ ${run.boss ? btn('slow', art('idle') + '小芽慢动作 · ' + (run.slow ? '开' : '关') +
+   (autoOn ? '（手动战斗时生效）' : ''), 'btn small slow-toggle' + (run.slow ? ' blue' : ''), '', 'aria-pressed="' + !!run.slow + '"') : ''}
+ <div class="stack">${btn('resume', '继续冒险', 'btn gold')}<div class="row">${btn('armory', art('gear' + run.battle.gear) + '武器库', 'btn small')}${btn('map', '冒险地图', 'btn small')}${btn('home', '保存并回家', 'btn small')}</div></div>
+ <p class="note">今日活动 ${duration(today())} · 解题与搭建 ${solveTime(StudyTime.day())} · ${run.boss ? '首领战进度已保存' : '已记住最近的落脚点'}</p>`,
+      resume,
+      'pause',
+      'pause',
+    );
+  }
+  function resume() {
+    clearModal();
+    field?.pause(false);
+    study.touch();
+    toggleAuto(autoOn);
+    S.music('field');
+  }
+
+  const kindNames = {
+    calc: '口算挑战',
+    story: '生活小侦探',
+    array: '数一数',
+    missing: '乘法侦探',
+    pattern: '找规律',
+    memory: '翻牌记忆',
+  };
+  const bridgeQuest = () => run?.n === 7 && run.idx === 3 && run.qs[3].a === 3 && run.qs[3].b === 4;
+  const machineQuest = () => run?.n ? window.Machines.match(run) : 0;
+  const starQuest = () => run?.n === 17 && run.idx === 0 && run.qs[0].key === '6x6';
+  function questionPrompt(q) {
+    if (starQuest()) return run.filled ? '六排星星，一共多少颗？' : '五排有 30 颗。六六，帮我补上最后一排！';
+    if (bridgeQuest()) return '每块桥板要 3 颗星，4 块要几颗？';
+    return q.kind === 'memory' && run.faceUp ? '牌翻开啦，再算一次。' : q.prompt;
+  }
+  const questionText = (q) =>
+    questionPrompt(q) + (['calc', 'pattern', 'memory'].includes(q.kind) ? q.equation : '');
+  function showPuzzle() {
+    document.querySelectorAll('.pressed').forEach((b) => b.classList.remove('pressed'));
+    const q = run.qs[run.idx],
+      memory = q.kind === 'memory';
+    $('#notice').classList.remove('show');
+    puzzle = {
+      q,
+      hidden: !memory || !!run.flipped,
+      seen: run.seen || [],
+      assisted: run.assists.includes(run.idx),
+      missed: run.wrong.includes(run.idx),
+    };
+    S.music('puzzle');
+    renderPuzzle();
+    if (!run.result && !bridgeQuest() && !machineQuest())
+      speak(!puzzle.hidden ? '记住三张牌上的数字，准备好就翻面。' : questionText(q));
+  }
+  function mainBridge() {
+    modal('星桥救援', '<div class="bridge-quest"></div>', exitPuzzle, 'quest-panel', 'puzzle');
+    window.StarBridge.mount($('.bridge-quest'), {
+      mission: {
+        solved: !!run.result,
+        options: puzzle.q.options,
+        seen: puzzle.seen,
+        amount: run.planks || 0,
+        choose(i, amount) {
+          run.planks = amount;
+          choose(i);
+        },
+        count(amount) {
+          run.planks = amount;
+          if (!puzzle.assisted) run.assists.push(run.idx);
+          puzzle.assisted = true;
+          save();
+        },
+        prize() {
+          return (run.lastPrize ? '星星 +' + run.lastPrize : '已领取') + ' · ' + powerNames[run.nextPower];
+        },
+      },
+      reduced: data.reduced,
+      muted: data.muted,
+      mute(value) {
+        data.muted = value;
+        sync();
+        save();
+      },
+      exit: exitPuzzle,
+      speak,
+    });
+  }
+  function sixthRow() {
+    return `<div class="constellation ${run.filled ? 'filled' : ''}">
+      <div class="star-square" role="img" aria-label="${run.filled ? '六排星星' : '五排星星，空着最后一排'}，每排六颗">
+      ${times(36, (i) => art('star', i >= 30 ? 'final-row' : ''))}</div>
+      <div class="star-request">${art(hasBuddy() ? 'jump' : 'idle')}<b>30 ＋ 6 = ?</b>
+      ${run.filled ? '' : btn('lastRow', '补上 6 颗星', 'btn gold')}</div></div>`;
+  }
+  function rewardControls() {
+    if (run.n === 1 && run.idx === 1 && run.first === 2 && !run.paid[2])
+      return '<div class="pair-offer">' + btn('continue', '继续冒险', 'btn gold') +
+        btn('pairUp', art('star') + '试试两颗一组', 'btn') + '</div>';
+    if (run.n && run.idx === 2)
+      return `<div class="fork" role="group" aria-label="选一条路继续">
+      ${btn('continue', art('star') + '<span>星星花园<small>磁力自动吸星</small></span>', 'trail-pick garden')}
+      ${btn('cloudPath', art('cloud') + '<span>飞翼云路<small>连续跳过长沟</small></span>', 'trail-pick skyway')}</div>`;
+    return btn(
+      'continue',
+      (run.idx + 1 === run.qs.length ? (run.n ? '挑战首领' : '查看成果') : run.n ? '继续冒险' : '下一题') + svg('right'),
+      'btn gold next',
+    );
+  }
+  function renderPuzzle() {
+    const { q, hidden, seen, assisted, missed } = puzzle,
+      memory = q.kind === 'memory',
+      preview = memory && !hidden;
+    const done = run.result;
+    const hasHint = assisted || missed;
+    if (bridgeQuest()) return mainBridge();
+    if (machineQuest()) return machineRoom();
+    const title = starQuest() ? '六六星的约定' : kindNames[q.kind];
+    const body = done
+      ? `<div class="reward">
+  <h3>${run.waking ? '六六星醒啦！' : run.buddyUp ? buddyNames[buddyRank()] + '长大啦！' : starQuest() ? '六六星来庆祝啦！' : run.firstTry ? ['六六，答对啦！', '真棒，一次答对！', '好眼力！', '又解开一题！', '全都解开啦！'][run.idx] : '解开啦！'}</h3>
+  <div class="equation">${q.a} × ${q.b} = <strong>${q.a * q.b}</strong></div>
+  <div class="rhyme">${L.rhyme(q.a, q.b)} ${btn('read', svg('sound'), 'read', '听口诀')}</div>
+  ${starQuest() ? '<p class="star-party">' + art('star') + '五六三十，再添一排，30 ＋ 6 = 36！' + art('star') + '</p>' : '<p>' + (run.waking ? '六六三十六，这是你的专属口诀！六六星来陪你冒险啦。' : q.explain) + '</p>'}
+  <div class="prize">${art('star')} ${run.lastPrize === 0 ? '已领取' : '+' + (run.lastPrize ?? (run.firstTry ? 2 : 1))} ${run.healed ? art('heart') + ' +' + (run.healCount || 1) : ''}${run.n && run.idx === 2 ? '　选一条路继续' : run.n && run.idx < 4 ? '　获得' + powerNames[run.nextPower] : ''}</div>
+  ${rewardControls()}
+ </div>`
+      : `<div class="problem">
+ <div class="ask">${preview ? '记住数字的位置，准备好就翻面。' : questionPrompt(q)}${btn('read', svg('sound'), 'read', '听题目')}</div>
+ ${run.n === 1 && run.idx === 2 && run.single && !run.paid[2] ? btn('singleAgain', '换回一颗一组', 'hint-btn switch-back') : ''}
+ ${q.kind === 'array' ? dots(q.size, q.groups) : ''}
+ ${starQuest() ? sixthRow() : preview ? '' : q.kind === 'story' && !hasHint ? `<div class="story-art">${hero('idle')}${art('bulb')}</div>` : `<div class="equation ${q.kind === 'pattern' ? 'sequence' : ''}">${q.equation.replace('□', '<strong>?</strong>')}</div>`}
+ <div class="answers ${memory ? 'memory' : ''}">${q.options
+   .map((v, i) => {
+     const wrong = seen.includes(i),
+       facedown = memory && hidden && !run.faceUp && !wrong;
+     return btn(
+       'answer:' + i,
+       `<small>${i + 1}</small><b>${facedown ? '?' : v}</b>`,
+       'choice' + (facedown ? ' back' : '') + (wrong ? ' tried' : ''),
+       facedown ? '第' + (i + 1) + '张牌' : '选择 ' + v,
+       preview || wrong ? 'disabled' : '',
+     );
+   })
+   .join('')}</div>
+ ${
+   preview
+     ? btn('flip', '记住了，翻面！', 'btn gold')
+     : `<div class="hint-area">${hasHint ? `<p aria-live="polite">${missed ? '再想一想。' : ''}${q.hint}</p>` : btn('hint', art('bulb') + '看提示', 'hint-btn')}${memory && !run.faceUp ? btn('peek', '再看一次', 'hint-btn') : ''}</div>`
+ }
+ </div>`;
+    modal(
+      title,
+      `<div class="q-progress">${art(run.n ? 'chest' : 'book')}<span>${run.idx + 1} / ${run.qs.length}</span></div>${body}`,
+      exitPuzzle,
+      'quiz' +
+        (done ? ' correct' : '') +
+        (starQuest() && !done ? ' constellation-panel' + (run.filled ? '' : ' pending-stars') : ''),
+      'puzzle',
+    );
+  }
+  function readPuzzle() {
+    const q = puzzle.q;
+    speak(
+      run.result
+        ? L.rhyme(q.a, q.b) + '。' + q.explain
+        : q.kind === 'memory' && !puzzle.hidden
+          ? '记住数字的位置，准备好就翻面。'
+          : questionText(q),
+      true,
+    );
+  }
+  function assist() {
+    if (!puzzle.assisted) {
+      run.assists.push(run.idx);
+      puzzle.assisted = true;
+      save();
+    }
+    S.play('hint');
+    renderPuzzle();
+    speak(puzzle.q.hint);
+  }
+  function choose(i) {
+    if (panel !== 'puzzle' || run.result || !puzzle.hidden || puzzle.seen.includes(i)) return;
+    if (machineQuest() && !$('.machine-host [data-do="answer:' + i + '"]:not(:disabled)')) return;
+    if (!machineQuest() && starQuest() && !run.filled) return;
+    const { q } = puzzle;
+    quiet();
+    if (q.options[i] !== q.answer) {
+      // 牌的位置和口诀分开判断。亮牌后从三个完整选项重选，算错才记入错题。
+      if (q.kind === 'memory' && !run.faceUp) {
+        run.faceUp = true;
+        save();
+        S.play('flip');
+        renderPuzzle();
+        if (!machineQuest()) speak(questionText(q));
+        return;
+      }
+      if (!puzzle.missed) {
+        run.wrong.push(run.idx);
+        puzzle.missed = true;
+      }
+      puzzle.seen.push(i);
+      run.seen = puzzle.seen;
+      save();
+      if (bridgeQuest()) return;
+      S.play('retry');
+      renderPuzzle();
+      const el = $(`[data-do="answer:${i}"]`);
+      el?.classList.add('wobble');
+      if (!machineQuest()) speak('再想一想。' + q.hint);
+      return;
+    }
+    const firstTry = !puzzle.assisted && !puzzle.missed;
+    study.tick();
+    run.waking = q.key === '6x6' && !hasBuddy();
+    const oldRank = buddyRank();
+    // 本关重来会保留原题和选项。重复打开同一只宝箱只结算本次表现和星星差额。
+    const repeated = run.n && run.paid[run.idx] > 0;
+    if (!repeated) {
+      const record = progress(q.key);
+      record.total++;
+      if (firstTry) {
+        record.first++;
+        record.streak++;
+      } else {
+        record.streak = 0;
+        record.miss++;
+      }
+      data.facts[q.key] = record;
+      const day = StudyTime.day(), previous = data.recalls[q.key];
+      if (run === data.warmup && firstTry && previous?.day < day) {
+        (run.remembered ??= []).push(q.key);
+        if (run.qs.length === 1) {
+          const yesterday = new Date();
+          yesterday.setDate(yesterday.getDate() - 1);
+          run.yesterday = previous.day === StudyTime.day(yesterday);
+        }
+      }
+      review.record(data.recalls, q, firstTry, day, {
+        assisted: puzzle.assisted,
+        missed: puzzle.missed,
+        turned: q.kind === 'memory' && run.faceUp,
+      });
+      if (firstTry && hasBuddy() && data.buddyFacts.length < 9 && !data.buddyFacts.includes(q.key))
+        data.buddyFacts.push(q.key);
+    }
+    run.buddyUp = oldRank > 0 && buddyRank() > oldRank;
+    if (firstTry) {
+      run.first++;
+      run.streak++;
+    } else {
+      run.streak = 0;
+    }
+    data.best = Math.max(data.best, run.streak);
+    const reward = firstTry ? 2 : 1;
+    const stars = run.n ? Math.max(0, reward - run.paid[run.idx]) : reward;
+    run.lastPrize = stars;
+    if (run.n) {
+      run.paid[run.idx] += stars;
+      run.healed = run.battle.hp < 3;
+      if (run.healed) {
+        run.healCount = Math.min(3 - run.battle.hp, X.aid(data.expedition) > 0 ? 2 : 1);
+        run.battle.hp += run.healCount;
+        S.play('heal');
+      }
+    }
+    data.stars += stars;
+    run.earned += stars;
+    run.firstTry = firstTry;
+    run.result = true;
+    const badge = machineQuest();
+    if (badge && !data.machines.includes(badge)) data.machines.push(badge);
+    run.nextPower = powers[(run.idx + (run.n ? stageOf(run.n) - 1 : 0)) % 3];
+    if (run.n && run.idx === 3 && stageOf(run.n) === 1) run.nextPower = 'rainbow';
+    save();
+    S.play(run.waking || run.buddyUp ? 'unlock' : 'correct');
+    if (!bridgeQuest()) renderPuzzle();
+    celebrate(run.waking || run.buddyUp ? 72 : 18);
+    speak((run.idx === 0 ? '六六，答对啦！' : '') + L.rhyme(q.a, q.b));
+  }
+  function forward(route = 'magnet') {
+    if (panel !== 'puzzle' || !run.result) return;
+    if (machineQuest() === 3) run.bridgeLight = true;
+    delete run.machine;
+    if (run.idx === 2) delete run.single;
+    if (run.n && run.idx === 2) run.route = run.nextPower = route;
+    else delete run.route;
+    delete run.planks;
+    delete run.filled;
+    run.idx++;
+    run.atGate = false;
+    run.result = false;
+    delete run.flipped;
+    delete run.faceUp;
+    delete run.seen;
+    if (run.idx === run.qs.length) {
+      if (!run.n) return finish();
+      Object.assign(run, { idx: 4, boss: true, wave: 0, remaining: bossHealth(run.n), power: '' });
+      run.battle.hp = 3;
+      run.fuel = 8;
+      delete run.battle.shieldSpent;
+      run.battle.defeated = [];
+      delete run.position;
+      save();
+      launch(run.n);
+      return;
+    }
+    if (run.n) {
+      run.power = run.nextPower;
+      run.fuel = 8;
+      delete run.battle.shieldSpent;
+      run.battle.defeated = [];
+      save();
+      clearModal();
+      puzzle = null;
+      if (run.n === 1 && run.idx === 1 && !data.levels[1]) $('.field').dataset.gift = 'magnet';
+      refreshHUD();
+      S.music('field');
+      field.advance(run.power, data.buddy && hasBuddy(), run.battle, run.route, buddyRank());
+      if (data.expedition.form === 'rainbow') field.dress('rainbow');
+      study.touch();
+      toggleAuto(autoOn);
+      toast(
+        run.n === 7 && run.idx === 4 ? '带上 12 颗星，去灯塔接小芽！' :
+        { magnet: '星星会自己飞过来！', wing: '连续按跳跃，可以一直飞！', rainbow: '加速、吸星、连续跳跃！' }[
+          run.power
+        ],
+      );
+    } else {
+      save();
+      showPuzzle();
+    }
+  }
+  function exitPuzzle() {
+    modal(
+      '想休息一下吗？',
+      `<p>${run.n ? '已经保存进度，下次就从这里继续。' : run === data.warmup ? '进度已保存，首页点「' + warmLabel() + '」就能继续。' : '练习已保存，下次点「继续练习」就能回来。'}</p><div class="row">${btn('close', '继续答题', 'btn gold')}${btn(run.n ? 'home' : 'leavePractice', run.n ? '保存并回家' : '退出练习')}</div>`,
+      renderPuzzle,
+      'confirm',
+    );
+  }
+  function leavePractice() {
+    if (run === data.warmup || run?.mode === 'recall' || run?.mode === 'bonus') return home();
+    if (run?.from === 'book') book(false);
+    else home();
+  }
+  function finishWarmup() {
+    const memory = run.remembered || [], single = run.qs.length === 1;
+    const title = run.mode === 'bonus' ? '加练完成！' : '隔天挑战完成！';
+    const rhyme = (key) => L.rhyme(Number(key[0]), Number(key[2]));
+    const message = memory.length
+      ? single && data.recalls[memory[0]]?.day === StudyTime.day()
+        ? `${run.yesterday ? '昨天' : '上次'}的${rhyme(memory[0])}，今天你自己想起来啦！`
+        : '你又自己想起了 ' + memory.length + ' 句！' + memory.map(rhyme).join('、') + '。'
+      : run.first === run.qs.length
+        ? '这次全是你自己解开的！'
+        : '认真想，试一试，你把每题都解开了！';
+    const resume = data.drill ? btn('keepPractice', '接着做第 ' + (data.drill.idx + 1) + ' 题', 'btn gold') : '';
+    const fx = fxNames.filter((_, i) => cost[i] > data.stars - run.earned && cost[i] <= data.stars);
+    data.warmup = null;
+    data.practice++;
+    save();
+    view.innerHTML = `<div class="screen victory">${art('field', 'sky')}${dust(28)}<div class="beam"></div>
+      <div class="paper result recall-result">
+        <h2>${title}</h2>
+        <div class="souvenir">${art('photo', 'real-photo', '六六的通关照片')}${art('kidjump', 'celebrant', '卡通六六')}${art('star', 'badge-star')}</div>
+        <p class="recall-message">${message}</p>
+        ${fx.length ? '<p>新拖尾「' + fx.join('、') + '」已解锁！</p>' : ''}
+        ${btn('report', art('star') + ' +' + run.earned + '　独立答对 ' + run.first + ' / ' + run.qs.length + ' 题　·　成长记录' + svg('right'), 'recall-score')}
+        <div class="row">${btn('leavePractice', '今天到这儿', resume ? 'btn' : 'btn gold')}${resume}${btn('practice:bonus', '再练一句')}</div>
+      </div></div>`;
+    page = 'victory';
+    celebrate(48);
+    speak(message);
+  }
+  function finish() {
+    clearTimeout(toastTimer);
+    $('#notice').classList.remove('show');
+    clearModal();
+    field?.destroy();
+    field = null;
+    puzzle = null;
+    S.music('end');
+    S.play('win');
+    if (run === data.warmup) return finishWarmup();
+    const n = run.n,
+      coins = run.coins.length;
+    const score = 1 + (run.first >= 3) + (coins >= 15);
+    const perfect = run.first === 5;
+    const firstClear = n && !data.levels[n];
+    const newForm = firstClear && X.forms.find((f) => f.level === n && !X.unlocked(data.expedition, cleared(), f));
+    const gold = run.goldWon || 0;
+    if (n) {
+      if (!run.autoUsed) X.tune(data.expedition, true, !run.scarred);
+      data.levels[n] = Math.max(data.levels[n] || 0, score);
+      data.checkpoint = null;
+      if (firstClear) S.play('levelup');
+    } else {
+      data.practice++;
+      data.drill = null;
+    }
+    const newFX = fxNames.filter((_, i) => cost[i] > data.stars - run.earned && cost[i] <= data.stars);
+    save();
+    const final = n === 27,
+      headline = final
+        ? '六六点亮了九座浮岛！'
+        : n
+          ? '六六，闯关成功！'
+          : perfect
+            ? '六六，五题全对！'
+            : '练习完成！';
+    const action = n
+      ? final
+        ? btn('map', '冒险地图', 'btn gold')
+        : btn('level:' + (n + 1), stageOf(n) === 3 ? '下一座岛' : '下一关', 'btn gold')
+      : run.mode === 'weak' && !weak().length
+        ? btn('report', '看看成长记录', 'btn gold')
+        : btn('practice:' + run.mode, '再练一次', 'btn gold');
+    const levelup = n
+      ? `<div class="boss-prize">${art('gold')}<span><b>首领奖励　+${gold} 金币</b>${firstClear ? `<small class="level-reward">升到 ${cleared() + 1} 级！武器施法更快啦</small>` : '<small>再接再厉！</small>'}</span>${btn('shop', '买武器', 'btn gold small')}</div>`
+      : '';
+    const souvenir = `<div class="souvenir">${art('photo', 'real-photo', '六六的通关照片')}${art('kidjump', 'celebrant', '卡通六六')}${art('star', 'badge-star')}</div>`;
+    const badges = [
+      ['过关', true, '首领已过'],
+      ['收集', coins >= 15, coins + ' / 25 颗'],
+      ['独立解题', run.first >= 3, run.first + ' / 5 题'],
+    ].map(([title, lit, hint]) => '<div class="medal-slot">' + art('star', 'icon' + (lit ? '' : ' unlit'), lit ? '已点亮' : '还在努力') +
+      '<b>' + title + '</b><small>' + hint + '</small></div>').join('');
+    const miss = run.qs.find((q,i) => run.wrong.includes(i) || run.assists.includes(i));
+    const nextHint = miss ? '你把五题都做完了！明天试试 ' + miss.a + ' × ' + miss.b : '五题都靠自己，真棒！';
+    const site = n && X.secrets[islandOf(n)-1];
+    const unlocked = newForm ? btn('atlas:' + newForm.id, art('crown') + '解锁' + newForm.name + ' · 去变身 ' + svg('right'), 'new-form')
+      : newFX.length ? '新拖尾「' + newFX.join('、') + '」' : final ? '九座岛都点亮啦！'
+      : firstClear && stageOf(n) === 3 ? '新地图「' + islands[islandOf(n)] + '」已开启！' : '';
+    view.innerHTML = `<div class="screen victory">${art(final ? 'night' : 'field', 'sky')}${dust(40)}<div class="beam"></div><div class="paper result ${firstClear ? 'upgraded' : ''} ${n ? 'journal-result' : ''}">
+   <h2>${headline}</h2>
+   ${n ? `<div class="journey-photo">${souvenir}<div class="earned-total">${art('star')} 星星 +${run.earned}</div></div>
+   <div class="medals">${badges}</div><p class="next-hint">${nextHint}</p>
+   ${levelup}
+   <div class="discoveries">${unlocked}
+    ${btn('journal', art('book') + '本关手记', 'mini-link')}
+    ${data.expedition.gates[site.id] !== 3 ? btn('detour',art('isle' + site.id) + site.door + '秘境','mini-link detour') : ''}
+   </div>` : `${souvenir}
+   <div class="row prize-row">${art('star')} +${run.earned} <span>独立答对 ${run.first} / 5 题</span></div>
+   <p>${unlocked || (perfect ? '五题都靠自己，真棒！' : '需要练习的口诀已记到错题本。')}</p>`}
+   <div class="row">${btn(n ? 'home' : 'leavePractice', n ? '回家' : '返回')}${final ? btn('award', '领取奖状', 'btn gold') : n ? btn('level:' + n, '再玩一次') : ''}${action}</div>
+ </div></div>`;
+    page = 'victory';
+    celebrate(88);
+    speak(headline);
+  }
+  function journal() {
+    const friends = X.creatures.filter(c => run.newFriends?.includes(c.id));
+    const row = run.qs.map((q,i) => {
+      const note = run.wrong.includes(i) ? '改对啦' : run.assists.includes(i) ? '借提示完成' : '自己想出来';
+      return btn('chant:' + i, '<b>' + q.a + ' × ' + q.b + ' = ' + (q.a*q.b) + '</b><span>' +
+        L.rhyme(q.a,q.b) + '</span><small>' + note + '</small>' + svg('sound'), 'story-line');
+    });
+    modal('六六的本关手记', '<div class="story-list">' + row.join('') + '</div>' +
+      '<p>集满 15 颗星，点亮收集章。独立答对 3 题，点亮解题章。</p>' +
+      (friends.length ? btn('lookFriends', friends.map(c=>art(c.id)).join('') + '新发现 · 看图鉴', 'btn small') : '') +
+      btn('close','收好手记','btn gold small'),clearModal,'journal-sheet');
+  }
+  function award() {
+    if (cleared() !== 27) return;
+    const fromReport = !!panel;
+    modal(
+      '九九乘法冒险家',
+      `<article class="diploma">
+  <div class="seal">${art('photo', 'real-photo', '六六的照片')}${art('cup')}</div>
+  <h3>九九乘法冒险家</h3>
+  <h4>授予　<b>六六</b></h4>
+  <p>你穿过 9 座浮岛，打开了 135 个宝箱，<br>用 45 句乘法口诀点亮了星辉城堡。</p>
+  <div class="postmarks">${times(9, (i) => art('isle' + (i + 1)))}</div>
+  <p>遇到难题时，你愿意停下来想一想，再试一次。<br>这就是冒险家最了不起的本领！</p>
+  <div class="sign">${hero('jump')} 星芽奇旅 · 星辉城堡</div>
+ </article>
+ <div class="row">${btn('close', '返回')}${btn('print', '打印奖状', 'btn gold')}</div>`,
+      fromReport ? report : clearModal,
+      'award',
+      'award',
+    );
+    S.play('unlock');
+    celebrate(46);
+  }
+  function backup() {
+    modal(
+      '本地存档',
+      `<p>备份冒险、普通练习和隔天挑战进度，以及星星、金币、武器、活动与解题时长、设置等。备份里不包含照片。</p><div class="stack">${btn('export', '下载存档', 'btn gold')}${btn('import', '读取存档')}${btn('reset', '重新开始', 'btn small')}</div><p class="note">读取存档会替换当前进度，建议先下载备份。</p>`,
+      settings,
+      'backup',
+    );
+  }
+  function download() {
+    flush();
+    const a = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    a.href = url;
+    a.download = '星芽奇旅-六六的冒险存档.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+  // Rebuild questions from known templates on import. Never render strings from a file.
+  function decode(raw) {
+    const num = (x, max = 1e8) => {
+      if (!Number.isInteger(x) || x < 0 || x > max) throw Error();
+      return x;
+    };
+    const d = defaults();
+    d.voiceStyle = narrator.profile(raw.voiceStyle).id;
+    for (const target of targets) {
+      const valid = ways(target);
+      if (Array.isArray(raw.builds?.[target]))
+        d.builds[target] = valid.filter((k) => raw.builds[target].includes(k));
+    }
+    if (raw.v !== 1 || !raw.facts || !raw.levels) throw Error();
+    d.days = StudyTime.clean(raw.days);
+    d.solveDays = StudyTime.cleanSolving(raw.solveDays, d.days);
+    for (const k of Object.keys(d)) if (typeof d[k] === 'boolean' && typeof raw[k] === 'boolean') d[k] = raw[k];
+    if (raw.bookState) d.bookState = { a: num(raw.bookState.a, 9) || 2, b: num(raw.bookState.b, 9) || 3 };
+    if (raw.bridgeStage != null) d.bridgeStage = num(raw.bridgeStage, 2);
+    if (raw.draft)
+      d.draft = {
+        count: num(raw.draft.count, 9) || 1,
+        size: num(raw.draft.size, 9) || 1,
+        scene: num(raw.draft.scene, 2),
+        mode: num(raw.draft.mode, 2),
+      };
+    for (const k of ['stars', 'practice', 'best']) d[k] = num(raw[k]);
+    d.fx = num(raw.fx, 5);
+    for (let i = 1; i <= 27 && raw.levels[i]; i++) d.levels[i] = num(raw.levels[i], 3);
+    d.expedition = X.clean(raw.expedition, Object.keys(d.levels).length);
+    d.machines = machineBadges(raw.machines);
+    d.gold = num(raw.gold ?? 0);
+    d.owned = Array.from(new Set([0, ...(raw.owned ?? []).map((x) => num(x, 4))]));
+    d.gear = num(raw.gear ?? 0, 4);
+    if (!d.owned.includes(d.gear)) throw Error();
+    for (const [a, b] of allFacts) {
+      const k = L.key(a, b),
+        f = raw.facts[k];
+      if (f)
+        d.facts[k] = {
+          total: num(f.total),
+          first: num(f.first, f.total),
+          streak: num(f.streak, f.total),
+          miss: num(f.miss, f.total),
+        };
+    }
+    d.recalls = review.clean(raw.recalls, d.facts);
+    d.buddyFacts = [...new Set(Array.isArray(raw.buddyFacts) ? raw.buddyFacts : [])]
+      .filter((k) => typeof k === 'string' && /^[1-9]x[1-9]$/.test(k) && d.facts[k]?.first)
+      .slice(0, 9);
+    for (const name of ['checkpoint', 'drill', 'warmup']) {
+      const c = raw[name];
+      if (!c) continue;
+      const n = name === 'checkpoint' ? num(c.n, Math.min(Object.keys(d.levels).length + 1, 27)) : null;
+      if ((name === 'checkpoint' && !n) || !Array.isArray(c.qs)) throw Error();
+      const count = c.qs.length;
+      if (name === 'warmup') {
+        if (count < 1 || count > 5 || (c.mode !== 'recall' && !(c.mode === 'bonus' && count === 1))) throw Error();
+      } else if (count !== 5 || (name === 'drill' && c.mode === 'recall' && raw.warmup)) throw Error();
+      const ids = (arr, limit) => [...new Set(arr.map((i) => num(i, limit)))];
+      const power = (p) => (powers.includes(p) ? p : '');
+      const qs = c.qs.map((q) => {
+        const item = L.make(q.a, q.b, q.kind, q.storyId, q.difficulty);
+        if (
+          Array.isArray(q.options) &&
+          q.options.length === 3 &&
+          new Set(q.options).size === 3 &&
+          q.options.includes(item.answer) &&
+          q.options.every((x) => Number.isInteger(x) && x >= 1 && x <= 81)
+        )
+          item.options = q.options;
+        return item;
+      });
+      const saved = (d[name] = {
+        qs,
+        idx: num(c.idx, count - 1),
+        coins: ids(c.coins, 24),
+        assists: ids(c.assists, count - 1),
+        wrong: ids(c.wrong, count - 1),
+        first: num(c.first, count),
+        streak: num(c.streak, count),
+        earned: num(c.earned, 35),
+        power: power(c.power),
+        nextPower: power(c.nextPower),
+        atGate: !!c.atGate,
+        result: !!((!n || c.atGate) && c.result),
+        firstTry: !!c.firstTry,
+        waking: !!c.waking,
+        buddyUp: !!c.buddyUp,
+        flipped: !!c.flipped,
+        seen: ids(c.seen || [], 2).filter((i) => qs[c.idx].options[i] !== qs[c.idx].answer),
+      });
+      if (c.faceUp === true && saved.flipped && qs[saved.idx].kind === 'memory') saved.faceUp = true;
+      if (n === 17 && !saved.idx && c.filled) saved.filled = true;
+      if (n === 7 && saved.idx === 3 && c.planks != null) saved.planks = num(c.planks, 12);
+      if (n && saved.idx === 3 && ['magnet', 'wing'].includes(c.route) && saved.power === c.route)
+        saved.route = c.route;
+      if (n) {
+        saved.n = n;
+        saved.newFriends = X.creatures.map(m => m.id).filter(id => Array.isArray(c.newFriends) && c.newFriends.includes(id));
+        if (n === 1 && saved.idx === 2 && qs[2].key === '2x3' && c.single?.a === 1 && c.single.b === 3) {
+          saved.single = L.make(1,3,c.single.kind,c.single.storyId);
+          if (Array.isArray(c.single.options) && c.single.options.length === 3 &&
+              c.single.options.every(v=>Number.isInteger(v) && v>=1 && v<=81) && c.single.options.includes(3))
+            saved.single.options = c.single.options;
+        }
+        if (saved.atGate && c.machine && window.Machines.match(saved)) saved.machine = window.Machines.clean(c.machine);
+        for (const key of ['discoveries', 'scarred', 'autoUsed', 'spells', 'fuel', 'ward']) saved[key] = c[key];
+        X.normalize(saved);
+        if (c.boss) {
+          if (saved.idx !== 4 || saved.atGate || saved.result) throw Error();
+          saved.boss = true;
+          if (c.slow === true) saved.slow = true;
+          if (n === 7 && c.bridgeLight === true) saved.bridgeLight = true;
+          saved.wave = num(c.wave, waves(n) - 1);
+          saved.remaining = num(c.remaining, bossHealth(n));
+          saved.goldWon = num(c.goldWon ?? 0, 90);
+          if (c.bossLosses && window.BossDojo?.valid(c.missedAttack)) {
+            saved.bossLosses = num(c.bossLosses, 2);
+            saved.missedAttack = { move: c.missedAttack.move, combo: c.missedAttack.combo };
+          }
+        }
+        saved.paid =
+          Array.isArray(c.paid) && c.paid.length === 5 ? c.paid.map((x) => num(x, 2)) : previousPayouts(saved);
+        saved.healed = !!c.healed;
+        if (saved.healed) saved.healCount = c.healCount === 2 ? 2 : 1;
+        if (c.lost === 'hurt' || c.lost === 'fall') saved.lost = c.lost;
+        const stats = c.battle;
+        saved.battle = freshCombat(d.gear);
+        if (stats) {
+          const picked = saved.battle.picked.map((_, i) =>
+            i > saved.idx || stats.picked[i] === -1 ? -1 : num(stats.picked[i], 4),
+          );
+          const gear = num(stats.gear, 4);
+          if (!d.owned.includes(gear) && !picked.includes(gear)) throw Error();
+          saved.battle = {
+            ...(stats.shieldSpent === true ? { shieldSpent: true } : {}),
+            gear,
+            picked,
+            hp: saved.lost ? 0 : Math.max(1, num(stats.hp, 3)),
+            defeated: ids(stats.defeated, 3),
+          };
+        }
+        if (typeof c.autoOn === 'boolean') saved.autoOn = c.autoOn;
+        const p = c.position;
+        if (p && [p.island, p.stage, p.index, p.tile, p.x].every(Number.isFinite)) {
+          saved.position = { island: p.island, stage: p.stage, index: p.index, tile: p.tile, x: p.x };
+        }
+      } else {
+        if (name !== 'warmup' && !['mixed', 'weak', 'recall', 'memory', 'facts', 'pattern', 'missing'].includes(c.mode)) throw Error();
+        if (name === 'warmup' && Array.isArray(c.remembered)) {
+          saved.remembered = [...new Set(c.remembered)].filter((k) => qs.some((q) => q.key === k));
+          saved.yesterday = !!c.yesterday;
+        }
+        Object.assign(saved, {
+          mode: c.mode,
+          from: c.from === 'book' ? 'book' : 'home',
+          bookNum: num(c.bookNum, 9) || 2,
+          bookSel: num(c.bookSel, 9) || 3,
+          bookTab: num(c.bookTab, 3),
+        });
+      }
+      if (c.lastPrize !== undefined) saved.lastPrize = num(c.lastPrize, 2);
+    }
+    splitPractice(d);
+    return d;
+  }
+  function replaceData(replacement, reset = false) {
+    modal(
+      reset ? '从头开始？' : '读取这份存档？',
+      `<p>${reset ? '星星、金币、武器、关卡、每日时长和学习记录都会清空。' : '将恢复 ' + Object.keys(replacement.levels).length + ' 个已通关关卡、' + replacement.gold + ' 枚金币和 ' + replacement.stars + ' 颗星星。'}</p><p>当前进度将被替换。</p>
+ <div class="row">${btn('close', '取消')}<button type="button" class="btn gold" id="confirm">${reset ? '确认清空' : '确认读取'}</button></div>`,
+      backup,
+      'confirm',
+    );
+    $('#confirm').onclick = () => {
+      study.destroy();
+      data = replacement;
+      startClock();
+      bookNum = data.bookState?.a || 1;
+      bookSel = data.bookState?.b || 1;
+      bookTab = 0;
+      project = Math.max(
+        0,
+        targets.findIndex((n) => data.builds[n]?.length !== ways(n).length),
+      );
+      width = rows = 2;
+      save();
+      sync();
+      home();
+      toast(reset ? '新的旅程开始啦' : '读取成功！');
+    };
+  }
+  function uploadSave() {
+    const input = $('#progressFile');
+    input.value = '';
+    input.onchange = async () => {
+      try {
+        const f = input.files[0];
+        if (!f || f.size > 300000) throw Error();
+        const d = decode(JSON.parse(await f.text()));
+        if (panel) replaceData(d);
+      } catch {
+        toast('这份存档读不出来，请检查文件');
+      }
+    };
+    input.click();
+  }
+
+  function action(id, el) {
+    if (opening) {
+      if (id === 'skipIntro') opening();
+      return;
+    }
+    const [name, arg] = id.split(':'),
+      i = Number(arg);
+    if (data.autoFull && ['start', 'level', 'switch', 'warmup', 'keepPractice', 'practice', 'machine', 'bridge', 'maker'].includes(name))
+      display.enter();
+    if (
+      ![
+        'answer',
+        'sound',
+        'hint',
+        'read',
+        'speakFact',
+        'flip',
+        'continue',
+        'start',
+        'pause',
+        'attack',
+        'cycle',
+        'retryLevel',
+        'retryFlag',
+        'jump',
+        'right',
+        'left',
+      ].includes(name)
+    )
+      S.play(name === 'close' || name === 'home' ? 'back' : 'click');
+    switch (name) {
+      case 'atlas':
+        openAtlas(arg);
+        break;
+      case 'challenge':
+        challenge();
+        break;
+      case 'secret':
+        enterVault(false);
+        break;
+      case 'nova':
+        enterVault(true);
+        break;
+      case 'dismissRotate':
+        $('#app').classList.add('rotate-muted');
+        break;
+      case 'start':
+        askLevel(data.checkpoint?.n || nextLevel());
+        break;
+      case 'sound':
+        if (!data.music && !data.sfx && !data.read) {
+          data.music = data.sfx = true;
+          data.muted = false;
+        } else data.muted = !data.muted;
+        sync();
+        save();
+        el.innerHTML = svg(data.muted ? 'mute' : 'sound');
+        S.play('click');
+        break;
+      case 'full':
+        display.toggle(exiting => {
+          if (!el.isConnected || el.closest('[inert]')) return;
+          if (exiting) toast('请用浏览器的退出全屏按钮');
+          else fullscreenGuide();
+        });
+        break;
+      case 'settings':
+        settings();
+        break;
+      case 'voices':
+        voices();
+        break;
+      case 'theme':
+        data.cheerful = arg === 'new';
+        for (const b of document.querySelectorAll('.theme-option')) b.setAttribute('aria-pressed', String(b === el));
+        sync();
+        save();
+        if (data.muted || !data.music) toast(data.muted ? '已选好，打开首页声音就能听到' : '已选好，打开背景音乐就能听到');
+        break;
+      case 'voice':
+        data.voiceStyle = narrator.profile(arg).id;
+        for (const b of document.querySelectorAll('.voice-option')) b.setAttribute('aria-pressed', String(b === el));
+        save();
+        speak(narrator.preview, true);
+        break;
+      case 'replayIntro':
+        clearModal();
+        welcome(true);
+        break;
+      case 'days':
+      case 'history':
+        history(i || 0);
+        break;
+      case 'keepPractice':
+        resumeDrill();
+        break;
+      case 'toggle':
+        data[arg] = !data[arg];
+        if (arg === 'autoFull' && data.autoFull) display.reset();
+        if (arg === 'auto' && data.checkpoint) data.checkpoint.autoOn = data.auto;
+        if (data[arg] && ['music', 'sfx', 'read'].includes(arg)) data.muted = false;
+        sync();
+        save();
+        el.setAttribute('aria-checked', String(data[arg]));
+        if (arg === 'read' && data.read) speak('你好，一起来冒险吧。', true);
+        $('[data-do="sound"]').innerHTML = svg(
+          data.muted || (!data.music && !data.sfx && !data.read) ? 'mute' : 'sound',
+        );
+        break;
+      case 'close':
+        modalBack?.();
+        break;
+      case 'help':
+        help();
+        break;
+      case 'backup':
+        backup();
+        break;
+      case 'export':
+        download();
+        break;
+      case 'import':
+        uploadSave();
+        break;
+      case 'reset':
+        replaceData(defaults(), true);
+        break;
+      case 'report':
+        report();
+        break;
+      case 'recall':
+        recallPage();
+        break;
+      case 'warmup':
+        practice('recall');
+        break;
+      case 'buddyPage':
+        buddyPage();
+        break;
+      case 'award':
+        award();
+        break;
+      case 'print':
+        window.print();
+        break;
+      case 'buddy':
+        if (hasBuddy()) {
+          data.buddy = !data.buddy;
+          save();
+          buddyPage();
+          break;
+        }
+        project = targets.indexOf(36);
+        width = rows = 2;
+        bookTab = 3;
+        book(false);
+        toast('六六，把两个数都调到 6，再点「收下」！');
+        break;
+      case 'pack':
+        pack();
+        break;
+      case 'armory':
+      case 'shop':
+        fromBag = panel === 'pack';
+        armory();
+        break;
+      case 'buy':
+        buy(i);
+        break;
+      case 'equip':
+        equip(i);
+        break;
+      case 'cycle':
+        cycle();
+        break;
+      case 'dojo':
+        coach();
+        break;
+      case 'slow':
+        if (panel === 'pause' && run?.boss) {
+          if (run.slow) delete run.slow;
+          else run.slow = true;
+          field.slowMotion(run.slow);
+          save();
+          showPause();
+          $('[data-do="slow"]').focus({ preventScroll: true });
+        }
+        break;
+      case 'retrySlow':
+      case 'retryLevel':
+      case 'retryFlag':
+        if (panel === 'retry' && run?.lost) {
+          if (name === 'retrySlow' && run.boss) run.slow = true;
+          else delete run.slow;
+          launch(run.n, name === 'retryLevel', true);
+        }
+        break;
+      case 'upload':
+        $('#photo').click();
+        break;
+      case 'kid':
+      case 'original':
+        data.kid = name === 'kid';
+        save();
+        avatar = '';
+        try {
+          localStorage.removeItem(photoKey);
+        } catch {}
+        home();
+        pack();
+        break;
+      case 'fx':
+        if (data.stars < cost[i]) return toast('再收集 ' + (cost[i] - data.stars) + ' 颗星星就能解锁');
+        data.fx = i;
+        save();
+        pack();
+        S.play('transform');
+        break;
+      case 'home':
+        home();
+        break;
+      case 'map':
+        map();
+        break;
+      case 'island':
+        showIsland(i);
+        break;
+      case 'level':
+        askLevel(i);
+        break;
+      case 'switch':
+        launch(i);
+        break;
+      case 'book':
+        book();
+        break;
+      case 'tab':
+        bookTab = i;
+        renderBook();
+        break;
+      case 'arrange':
+        arrange(arg);
+        break;
+      case 'number':
+        bookNum = i;
+        renderBook();
+        break;
+      case 'fact':
+        bookSel = i;
+        renderBook();
+        speak(L.rhyme(bookNum, bookSel));
+        break;
+      case 'speakFact':
+        speak(L.rhyme(bookNum, bookSel), true);
+        break;
+      case 'swap':
+        [bookSel, bookNum] = [bookNum, bookSel];
+        renderBook();
+        break;
+      case 'review':
+        [bookNum, bookSel] = arg.split('x').map(Number);
+        bookTab = 0;
+        renderBook();
+        break;
+      case 'bridge':
+        starBridge();
+        break;
+      case 'maker':
+        starBridge(true);
+        break;
+      case 'machines':
+        machineGallery();
+        break;
+      case 'journal':
+        journal();
+        break;
+      case 'lookFriends':
+        openAtlas('monsters',journal);
+        break;
+      case 'chant': {
+        const q = run.qs[i];
+        speak(L.rhyme(q.a,q.b),true);
+        break;
+      }
+      case 'detour': {
+        const id = islandOf(run.n);
+        vaultRoom(false,id,clearModal,clearModal);
+        break;
+      }
+      case 'machine':
+        if (i >= 1 && i <= 9) machineRoom(i);
+        break;
+      case 'pairUp':
+        if (run?.n === 1 && run.idx === 1 && run.result && run.first === 2 && !run.paid[2]) {
+          run.single = run.qs[2];
+          run.qs[2] = L.make(2, 3, 'array');
+          forward();
+        }
+        break;
+      case 'singleAgain':
+        if (run?.single && run.idx === 2 && !run.result && !run.paid[2]) {
+          run.qs[2] = run.single;
+          delete run.single;
+          delete run.seen;
+          run.assists = run.assists.filter(idx => idx !== 2);
+          run.wrong = run.wrong.filter(idx => idx !== 2);
+          save();
+          showPuzzle();
+        }
+        break;
+      case 'practice':
+        practice(arg);
+        break;
+      case 'leavePractice':
+        leavePractice();
+        break;
+      case 'pause':
+        pause();
+        break;
+      case 'resume':
+        resume();
+        break;
+      case 'auto':
+        toggleAuto(!autoOn);
+        break;
+      case 'collected':
+        toast(`本关拾取 ${run.coins.length} / 25 颗星星，收集 15 颗能多得一枚星章`);
+        break;
+      case 'read':
+        readPuzzle();
+        break;
+      case 'hint':
+        assist();
+        break;
+      case 'peek':
+        puzzle.hidden = false;
+        run.flipped = false;
+        save();
+        S.play('flip');
+        renderPuzzle();
+        if (!machineQuest()) speak('记住数字的位置，准备好就翻面。');
+        break;
+      case 'flip':
+        puzzle.hidden = true;
+        run.flipped = true;
+        save();
+        S.play('flip');
+        renderPuzzle();
+        if (!machineQuest()) speak(questionText(puzzle.q));
+        break;
+      case 'answer':
+        choose(i);
+        break;
+      case 'lastRow':
+        if (panel === 'puzzle' && starQuest() && !run.result && !run.filled) {
+          run.filled = true;
+          save();
+          S.play('transform');
+          renderPuzzle();
+          speak(questionPrompt(puzzle.q));
+        }
+        break;
+      case 'cloudPath':
+        if (run?.idx === 2 && run.n) forward('wing');
+        break;
+      case 'continue':
+        forward();
+        break;
+    }
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-do]');
+    if (b?.dataset.do === 'attack' && e.detail === 0) {
+      movement('attack', true);
+      movement('attack', false);
+      return;
+    }
+    if (b && !b.disabled) action(b.dataset.do, b);
+  });
+  function syncFullscreen() {
+    for (const b of document.querySelectorAll('[data-do="full"]')) {
+      b.innerHTML = svg(display.active() ? 'shrink' : 'full');
+      b.title = display.active() ? '退出全屏' : '进入全屏';
+      b.setAttribute('aria-label', b.title);
+    }
+  }
+  document.addEventListener('fullscreenchange', syncFullscreen);
+  document.addEventListener('webkitfullscreenchange', syncFullscreen);
+  const keyMap = {
+    ArrowLeft: 'left',
+    KeyA: 'left',
+    ArrowRight: 'right',
+    KeyD: 'right',
+    ArrowUp: 'jump',
+    KeyW: 'jump',
+    Space: 'jump',
+    KeyJ: 'attack',
+  };
+  const pointers = new Map();
+  function movement(code, down) {
+    if (!field || panel || run?.lost) return;
+    if (down && (code === 'right' || code === 'left') && autoOn) toggleAuto(false);
+    field.key(code, down);
+    $(`[data-do="${code}"]`)?.classList.toggle('pressed', down);
+  }
+  document.addEventListener('pointerdown', (e) => {
+    S.unlock();
+    if (!field || panel || run?.lost) return;
+    const b = e.target.closest('.hold');
+    if (b) {
+      e.preventDefault();
+      b.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, b.dataset.do);
+      movement(b.dataset.do, true);
+    }
+    if (e.target.id === 'world') {
+      if (autoOn) toggleAuto(false);
+      field.walkTo(e.clientX / e.target.clientWidth);
+    }
+  });
+  for (const evt of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    document.addEventListener(evt, (e) => {
+      const code = pointers.get(e.pointerId);
+      pointers.delete(e.pointerId);
+      if (code && ![...pointers.values()].includes(code)) movement(code, false);
+    });
+  document.addEventListener('keydown', (e) => {
+    S.unlock();
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (opening) {
+      if (['Escape', 'Enter', ' '].includes(e.key)) {
+        e.preventDefault();
+        opening();
+      }
+      return;
+    }
+    if (panel === 'retry' && e.key === 'Enter' && !e.target.closest('button')) {
+      e.preventDefault();
+      if (!e.repeat) action('retryLevel');
+      return;
+    }
+    if (page === 'field' && !panel && run?.lost) return;
+    if (e.key === 'Escape') {
+      if (e.repeat) return;
+      if (modalBack) modalBack();
+      else if (page === 'field') pause();
+      else if (page === 'bridge' || page === 'maker') book(false);
+      else if (page !== 'home') home();
+      return;
+    }
+    if (panel === 'puzzle') {
+      if (e.repeat) return;
+      if (/^[123]$/.test(e.key)) {
+        const i = Number(e.key) - 1;
+        if (!run.result && bridgeQuest()) $('.bridge-quest [data-bridge="pick' + i + '"]')?.click();
+        else if (!run.result && machineQuest()) $('.machine-host [data-mx-key="' + i + '"]')?.click();
+        else if (run.result && run.idx === 2 && run.n && i < 2) forward(i ? 'wing' : 'magnet');
+        else choose(i);
+      } else if (['Enter', ' '].includes(e.key) && !e.target.closest('button')) {
+        e.preventDefault();
+        if (run.result) forward();
+        else if (!machineQuest() && starQuest() && !run.filled) action('lastRow');
+        else if (!puzzle.hidden) action('flip');
+      }
+      return;
+    }
+    if (panel) {
+      if (panel === 'machine' && /^[123]$/.test(e.key) && !e.repeat)
+        $('.machine-host [data-mx-key="' + (Number(e.key) - 1) + '"]')?.click();
+      if (['secret', 'nova'].includes(panel) && /^[123]$/.test(e.key) && !e.repeat)
+        $('.vault [data-solve="' + (Number(e.key) - 1) + '"]')?.click();
+      return;
+    }
+    if (page === 'field' && !e.repeat && ['KeyM', 'KeyE', 'KeyV'].includes(e.code)) {
+      e.preventDefault();
+      if (e.code === 'KeyV') openAtlas();
+      else enterVault(e.code === 'KeyM');
+      return;
+    }
+    if (page === 'field' && e.code === 'KeyK') {
+      e.preventDefault();
+      if (!e.repeat) cycle();
+      return;
+    }
+    if (page === 'field' && keyMap[e.code]) {
+      e.preventDefault();
+      if (!e.repeat) movement(keyMap[e.code], true);
+      return;
+    }
+    if (e.repeat || e.target.closest('button')) return;
+    if (page === 'home' && e.key === 'Enter') action('start');
+    if (page === 'field' && e.key.toLowerCase() === 'p') pause();
+  });
+  document.addEventListener('keyup', (e) => {
+    if (keyMap[e.code]) movement(keyMap[e.code], false);
+  });
+  window.addEventListener('blur', () => {
+    for (const k of ['left', 'right', 'jump', 'attack']) movement(k, false);
+    pointers.clear();
+    flush();
+  });
+  // All meaningful changes are saved immediately. Closing an idle tab must not overwrite newer progress.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      flush();
+      quiet();
+      if (page === 'field' && !panel) pause();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    quiet();
+    flush();
+  });
+  $('#confetti').addEventListener('animationend', (e) => {
+    if (e.target.tagName === 'I') e.target.remove();
+  });
+  let opening = null;
+  function welcome(replay = false) {
+    const key = saveKey + '.intro',
+      date = StudyTime.day();
+    if (!replay) {
+      try {
+        if (localStorage.getItem(key) === date) return;
+      } catch {}
+    }
+    const n = data.checkpoint?.n || nextLevel();
+    const prompt =
+      cleared() === 27
+        ? '九座岛都亮了，今天去哪里看看？'
+        : data.checkpoint || cleared()
+          ? `接着探索${islands[islandOf(n) - 1]}吧！`
+          : '跟小芽一起，点亮九座浮岛！';
+    view.inert = true;
+    opening = window.playOpening({
+      art,
+      btn,
+      rotate: rotateTip('intro'),
+      container: $('#app'),
+      reduced: data.reduced,
+      prompt,
+      back: !!(data.checkpoint || cleared() || data.drill || data.warmup),
+      finish: () => {
+        view.inert = false;
+        opening = null;
+        try {
+          localStorage.setItem(key, date);
+        } catch {}
+      },
+    });
+    if (replay) {
+      S.play('start');
+      speak('欢迎你，六六！' + prompt);
+    }
+  }
+  startClock();
+  sync();
+  home();
+  welcome();
+  setInterval(() => {
+    if (document.hidden) return;
+    updatePosition();
+    if (dirty && Math.abs(Date.now() - lastWrite) >= 3000) save();
+    // 设备停在首页过夜时，同样显示新一天到期的口诀。
+    if (page === 'home' && !panel && !opening && homeDate !== StudyTime.day()) home();
+    if (page === 'home' || panel === 'report') showTime();
+  }, 1000);
+  if (!canSave) toast('浏览器限制了存档，可以在设置里备份进度');
+})();
