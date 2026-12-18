@@ -224,6 +224,7 @@ async function test(page) {
   console.log('通过五个宝箱、手动首领战、逐次扣血、首领战续玩与通关奖励');
 
   await click('shop');
+  await click('forge:classic');
   await click('buy:1');
   const purchased = await read();
   assert.ok(purchased.gold >= 0 && purchased.gold < result.gold);
@@ -247,6 +248,7 @@ async function test(page) {
   await page.reload();
   assert.equal((await read()).gold, replay.gold);
   await click('shop');
+  await click('forge:classic');
   assert.ok((await read()).owned.includes(1));
   assert.equal(await page.locator('[data-do="equip:1"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('[data-do="buy:2"]').isDisabled(), true);

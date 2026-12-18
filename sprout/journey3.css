@@ -1,7 +1,7 @@
-/* 六个落点沿着封面左下角的云层排开。 */
+/* 七个落点沿着封面左下角的云层排开。 */
 .home .home-nav {
   display: grid;
-  grid-template-columns: repeat(6,minmax(0,1fr));
+  grid-template-columns: repeat(7,minmax(0,1fr));
   gap: 0;
   width: min(45vw,34.8em);
   font-size: min(1.36vw,2.62vh);
@@ -10,18 +10,18 @@
 .home-nav [data-do="machines"] .icon { width:4em; height:3.6em; }
 .home-nav [data-do="machines"]::after { top:-.48em; right:.01em; }
 @media (orientation:portrait) {
-  .home .home-nav { width:min(98vw,54vh); font-size:min(3.2vw,1.73vh); }
+  .home .home-nav { width:min(98vw,54vh); font-size:min(3.08vw,1.64vh); }
   .home-nav .icon { height:3.35em; }
 }
 @media (orientation:landscape) and (max-aspect-ratio:14/10) {
-  .home .home-nav { width:45vw; font-size:1.59vw; }
+  .home .home-nav { width:46vw; font-size:1.4vw; }
 }
 @media (max-height:550px) and (orientation:landscape){
-  .home .home-nav { width:min(46vw,104vh); font-size:min(1.62vw,3.06vh); transform:translateX(1%); }
+  .home .home-nav { width:min(48vw,108vh); font-size:min(1.48vw,3.06vh); transform:translateX(1%); }
   .home-nav span {letter-spacing:0;}
 }
 @media(max-height:355px) and (orientation:landscape){
-  .home .home-nav {font-size:min(1.62vw,3.12vh);}
+  .home .home-nav {font-size:min(1.48vw,3.12vh);}
   .home .home-body {top:53.5%}
   .home .home-body .logo {max-width:58vh}
 }

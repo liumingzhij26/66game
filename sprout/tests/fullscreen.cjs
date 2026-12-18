@@ -147,7 +147,7 @@ async function sample(browser, mode) {
   console.log(mode,'OK');
 }
 (async () => {
-  const browser = engine ? await webkit.launch({executablePath:engine}) : await chromium.launch({channel:'chrome'});
+  const browser = engine ? await webkit.launch({executablePath:engine}) : await chromium.launch({channel:process.env.SPROUT_CHANNEL || 'chrome'});
   try {
     if (!engine) {
       await sample(browser,'native');

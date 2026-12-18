@@ -9,14 +9,16 @@ window.SproutKingdom = (() => {
   const valid = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
   const route = b => valid(b, 10, 19) ? routes[b - 10] : null;
   const unlocked = levels => Array.from({ length: 27 }, (_, i) => i + 1).every(n => valid(levels?.[n], 1, 3));
-  const blank = () => ({ cleared: 0, seen: [], companion: false });
+  const blank = () => ({ cleared: 0, seen: [], companion: false, princePaid: 0 });
   const code = (a, b) => b * 10 + a;
   const validCode = key => valid(key, 101, 199) && key % 10 !== 0;
   function clean(raw, levels) {
     if (!unlocked(levels) || !raw) return blank();
     const cleared = valid(raw.cleared, 0, 10) ? raw.cleared : 0;
     const seen = Array.isArray(raw.seen) ? [...new Set(raw.seen.filter(validCode))] : [];
-    return { cleared, seen, companion: cleared === 10 && raw.companion === true };
+    // 只有当前最新一关可能已击败王子、尚未击败狮王。
+    const princePaid = valid(raw.princePaid, 16, 19) && raw.princePaid === cleared + 10 ? raw.princePaid : 0;
+    return { cleared, seen, companion: cleared === 10 && raw.companion === true, princePaid };
   }
   const next = k => Math.min(19, k.cleared + 10);
   const available = (data, b) => unlocked(data.levels) && !!route(b) && b <= next(data.kingdom);
@@ -26,12 +28,17 @@ window.SproutKingdom = (() => {
   const icon = (role, cls = 'icon') => '<img class="' + cls + '" src="' + window.SproutRoyals.icon(role) +
     '" alt="' + name(role) + '" draggable="false">';
   const cleared = (k, b) => b < k.cleared + 10;
-  const payout = (k, b) => cleared(k, b) ? 5 : 30 + 5 * Math.floor((b - 10) / 3);
+  function reward(k, b, wave) {
+    if (cleared(k, b) || (!wave && k.princePaid === b)) return 5;
+    if (!wave && waves(b) === 2) k.princePaid = b;
+    if (wave && k.princePaid === b) k.princePaid = 0;
+    return 30 + 5 * Math.floor((b - 10) / 3);
+  }
   function factor(k, b) {
     const start = route(b).a;
     // 先展示推荐例子，重玩优先补没看过的组合。
     for (let j = 0; j < 9; j++) {
-      const a = (start - 1 + j) % 9 + 1;
+      const a = (start - 1 + (start === 9 ? 9 - j : j)) % 9 + 1;
       if (!k.seen.includes(code(a, b))) return a;
     }
     return start;
@@ -74,10 +81,12 @@ window.SproutKingdom = (() => {
     const role = royal({ chapter: b });
     const go = current ? '继续冒险' : cleared(k, b) ? '再闯一次' : '出发';
     const a = current ? data.voyage.factor : factor(k, b);
+    const hint = current && data.voyage.boss ? '继续第 ' + (data.voyage.wave + 1) + ' 战' :
+      current && data.voyage.watched ? '星阵已经点亮' : '每关看一次，不用答题';
     return '<div class="orbit-portrait' + (pair ? ' duo' : '') + '">' + icon(pair ? 'king' : role, 'sun-lion') +
       (pair ? icon('cub', 'little-lion') : '') + '<b>' + (pair ? '星狮父子接力' : name(role)) +
       '</b></div><div class="orbit-trip"><h2>' + track.title + '</h2><p>' + art('star') + '看动画　' + a +
-      ' × ' + b + '</p><small>每关看一次，不用答题</small>' +
+      ' × ' + b + '</p><small>' + hint + '</small>' +
       btn('voyage:' + b, svg('play') + go, 'btn gold orbit-go') + '</div>';
   }
 
@@ -98,5 +107,5 @@ window.SproutKingdom = (() => {
       films + '</div></div></section>';
   }
   return { routes, route, unlocked, blank, clean, code, validCode, next, available, waves, royal, name, icon,
-    cleared, payout, factor, record, chart, detail, library };
+    cleared, reward, factor, record, chart, detail, library };
 })();

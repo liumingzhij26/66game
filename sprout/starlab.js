@@ -54,7 +54,10 @@
           <div class="lab-notes">
             <strong class="lab-product">${expression}</strong>
             <div class="lab-math">${guide}${steps}</div>
+            <div class="lab-choices" role="group" aria-label="选一选"></div>
             <div class="lab-actions">
+              <button type="button" data-lab="try">我来试试</button>
+              <button type="button" data-lab="watch">继续看演示</button>
               <button type="button" data-lab="skip">跳到结果 ${icon('skip')}</button>
               <button type="button" data-lab="replay">${icon('replay')} 重播</button>
               <button type="button" data-lab="continue"><span></span> ${icon('continue')}</button>
@@ -74,17 +77,55 @@
     if (extra) phases.push(['ones', `剩下 ${extra} 列，有 ${ones} 颗。`]);
     phases.push(['result', extra ? `${tens} 加 ${ones}，一共 ${total} 颗星！` : `${a} 个十，就是 ${total} 颗星！`]);
     const last = phases.length - 1;
-    let timer, closed = false;
-    function show(index) {
+    let timer, closed = false, paused = false, step = 0;
+    // 切到后台就停在当前步骤。回到游戏后重新给足这一段的观看时间。
+    // 自愿挑战复用同一星阵，选错可直接回到演示。无倒计时，不另发星星。
+    const guessing = () => lab.dataset.phase === 'try';
+    function tell(message) {
+      find('.lab-coach span').textContent = message;
+      speak?.(message);
+    }
+    function challenge() {
+      clearTimeout(timer);
+      lab.dataset.phase = 'try';
+      const offsets = b === 10 ? [1, 2] : b === 19 ? [-1, -2] : [-1, 1];
+      const options = offsets.map(offset => a * (b + offset));
+      if (Math.random() < .5) options.reverse();
+      options.splice(Math.floor(Math.random() * 3), 0, total);
+      find('.lab-choices').innerHTML = options.map(n =>
+        '<button type="button" data-lab="pick" value="' + n + '">' + n + '</button>').join('');
+      find('.lab-product').textContent = expression + ' = ?';
+      questionLabel();
+      tell('每列 ' + a + ' 颗，' + b + ' 列一共多少颗？');
+      find('[data-lab="pick"]').focus({ preventScroll: true });
+    }
+    function questionLabel() {
+      const button = find('.pet-call');
+      if (button && button.title !== '免费重看') {
+        const label = guessing() ? '灵宠作答' : '换个解法';
+        button.querySelector('b').textContent = label;
+        button.title = label + '，3 颗星';
+        button.setAttribute('aria-label', button.title);
+      }
+    }
+    function presence() {
+      clearTimeout(timer);
+      if (!paused && !document.hidden && step !== last && !guessing()) show(step);
+    }
+    function show(index, correct = false) {
       clearTimeout(timer);
       if (closed) return;
-      const [phase, message] = phases[index];
+      step = index;
+      const [phase, line] = phases[index];
+      const message = correct ? '答对啦！' + line : line;
       const final = index === last;
       const focused = lab.contains(document.activeElement);
       lab.dataset.phase = phase;
+      questionLabel();
       find('.lab-coach span').textContent = message;
       find('.lab-product').textContent = final ? `${expression} = ${total}` : expression;
       if (focused) find(final ? '[data-lab="continue"]' : '[data-lab="skip"]').focus({ preventScroll: true });
+      if (document.hidden) return;
       if (!final) timer = setTimeout(() => show(index + 1), speak ? 3200 : 2200);
       if (index) sound?.(final ? 'starlight' : 'star');
       speak?.(message);
@@ -93,12 +134,26 @@
       closed = true;
       clearTimeout(timer);
       lab.removeEventListener('click', click);
+      document.removeEventListener('visibilitychange', presence);
       lab.remove();
     }
     function click(event) {
       event.stopPropagation();
       const action = event.target.closest('[data-lab]')?.dataset.lab;
-      if (closed || !action) return;
+      if (closed || paused || !action) return;
+      if (action === 'try' && !guessing()) return challenge();
+      if (guessing()) {
+        if (action === 'watch') return show(0);
+        if (action !== 'pick') return;
+        const button = event.target.closest('[data-lab]');
+        const choice = Number(button.value);
+        if (choice === total) return show(last, true);
+        button.disabled = true;
+        sound?.('retry');
+        const difference = Math.abs(total - choice) / a;
+        tell((choice < total ? '少了 ' : '多了 ') + difference + ' 列，每列 ' + a + ' 颗。');
+        return;
+      }
       if (lab.dataset.phase !== 'result') {
         if (action === 'skip') show(last);
       } else if (action === 'replay') show(0);
@@ -107,10 +162,23 @@
         done();
       }
     }
+    document.addEventListener('visibilitychange', presence);
     lab.addEventListener('click', click);
     show(0);
     find('[data-lab="skip"]').focus({ preventScroll: true });
-    return { destroy };
+    return {
+      destroy,
+      pause(value) {
+        paused = value;
+        if (paused) clearTimeout(timer);
+        else if (!closed && !guessing()) show(step);
+      },
+      complete() {
+        if (closed) return;
+        destroy();
+        done();
+      },
+    };
   }
   window.SproutStarLab = { open };
 })();

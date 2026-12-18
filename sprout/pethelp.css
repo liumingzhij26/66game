@@ -1,0 +1,78 @@
+.pet-call,.pet-entry{
+  color:#503576;background:linear-gradient(#fff7ff,#eee4ff);border:.12em solid white;
+  box-shadow:0 .15em #976cbe,0 .25em .55em #43326636;
+}
+.pet-entry{margin-bottom:.18em}
+.pet-call{font-size:.93em;height:2.64em;padding:.1em .8em .12em .19em;border-radius:2em;gap:.24em;white-space:nowrap}
+.pet-call img.icon{width:2.32em;height:2.32em;object-fit:contain;filter:none;animation:none;margin:0}
+.quiz .q-progress:has(.pet-call){top:1.13em;left:1em;gap:.5em}
+.quiz .q-progress .pet-call{font-size:.9em}
+.lab-coach .pet-call {margin-left:1em;font-size:1.05em}
+.lab-coach .pet-call img {margin-right:0}
+.vault-path .pet-call{font-size:1.1em}
+.mx-header .pet-call {font-size:.89em}
+.pet-overlay {position:absolute;inset:0;z-index:10;isolation:isolate}
+.pet-overlay .shade{background:#06264bb8}
+.sheet.pet-confirm{width:min(95vw,28em);gap:1em;padding:1.4em 1.7em 1.6em}
+.pet-confirm h2{font-size:1.58em}
+.pet-confirm .pet-wallet{display:flex;align-items:center;gap:.25em;color:#8c5011;border-radius:2em;background:#fff1bf;padding:.16em .62em .18em .32em;position:absolute;top:1.45em;right:1.1em}
+.pet-wallet img{width:1.5em;height:1.5em}
+.pet-chat{display:flex;align-items:center;justify-content:center;gap:.5em;color:#6a3195}
+.pet-chat>img{width:6.7em;height:6.7em;filter:drop-shadow(0 .25em .22em #48276a33)}
+.pet-chat>div{padding:1em;border-radius:1.4em;background:linear-gradient(125deg,#f2e8ff,#ebe7ff);text-align:left}
+.pet-chat strong{font-size:1.22em}
+.sheet .pet-chat p{font-size:1em;line-height:1.4;color:#403165}
+.pet-confirm>b{color:#84531b}
+.pet-guests{display:flex;gap:.33em}
+.pet-guests button{width:3.36em;height:3.36em;border:.14em solid #a2d6ec;border-radius:50%;background:#f0faff}
+.pet-guests button[aria-pressed=true]{background:#fff1a1;border-color:#ffac11;box-shadow:0 .18em #e78900}
+.pet-guests img{width:90%;height:90%}
+.pet-confirm .row{gap:.8em}
+.pet-confirm .row .btn{min-width:7em}
+.pet-confirm .btn:disabled{filter:grayscale(1)}
+.pet-pause img{width:1.7em;height:1.7em}
+.pause:has(.pet-pause) .stack .row{gap:.56em}
+.pause:has(.pet-pause) .stack .row .btn{padding-inline:.8em}
+@media (max-height:550px) and (orientation:landscape){
+  .quiz .q-progress:has(.pet-call){top:.41em}
+  .sheet.pet-confirm{font-size:min(4.4dvh,19px);gap:.56em;padding:.83em 1em 1.22em}
+  .pet-confirm .pet-wallet{top:.85em}
+  .pet-chat>img{height:5.2em;width:5.2em}
+  .pet-chat>div{padding:.6em 1em}
+  .vault-path:has(.pet-call){gap:.48em}
+}
+@media (max-width:660px) {
+  .mx-header .pet-call{padding:0 .43em .1em .15em;gap:.08em}
+  .mx-header .pet-call img.icon{height:2.04em;width:2.04em}
+  .mx-header .pet-call b,.br-head .pet-call b{font-size:0}
+  .mx-header .pet-call b:after,.br-head .pet-call b:after{content:'帮忙';font-size:12px}
+  .sheet.pet-confirm{font-size:min(3.69vw,4.4dvh,17px);padding-inline:1em}
+  .pet-confirm h2{font-size:1.43em;align-self:flex-start;margin-left:1em}
+  .pet-confirm .pet-wallet{right:.7em}
+}
+@media (max-width:480px) {
+  .pet-call{padding:.15em .55em .15em .15em}
+  .quiz .q-progress:has(.pet-call){top:1.39em;left:.55em;gap:.36em}
+  .quiz .q-progress .pet-call{font-size:1.03em}
+  .quiz .pet-call b{font-size:0}
+  .quiz .pet-call b:after{font-size:12px;content:'帮忙'}
+  .quiz .pet-call[title="免费重看"] b:after{content:'重看'}
+  .mx-header:has(.pet-call) strong{font-size:.9em}
+  .mx-header:has(.pet-call) .mx-button.mx-small{padding:.33em .42em}
+  .mx-header:has(.pet-call) .mx-tip img{display:none}
+  .mx-header .pet-call b:after,.br-head .pet-call b:after{content:''}
+  .mx-header .pet-call,.br-head .pet-call{padding:0;width:35px; height:35px}
+  .mx-header .pet-call img.icon,.br-head .pet-call img.icon{width:92%;height:92%}
+  .pause:has(.pet-pause) .stack .row {display:grid;grid-template-columns:1fr 1fr}
+  .vault-path:has(.pet-call){gap:.28em}
+  .vault-path:has(.pet-call) .vault-route {height:6.4em}
+}
+@container (max-aspect-ratio:6/5) {
+  .lab-coach{display:grid;grid-template-columns:3.7em 1fr 4em}
+  .lab-coach>img{width:4.1em;height:4.1em}
+  .lab-coach .pet-call{margin:0 0 0 .28em;gap:.1em;flex-direction:column;font-size:.83em;border-radius:1.35em;padding:0;height:4em}
+  .lab-coach span{font-size:1.06em;white-space:normal;line-height:1.35;padding-inline:.66em}
+  .lab-coach .pet-call img.icon{height:2em;width:2em}
+}
+.home-nav [data-do="petHome"] img.icon {width:4em;height:3.62em}
+.home-nav [data-do="shop"] img.icon {width:3.55em;height:3.48em;margin-block:0}

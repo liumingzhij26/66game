@@ -1,0 +1,339 @@
+/* 灵宠星图课堂。外层按可用游戏区域排版，星图再按自己的宽和高决定每颗星的大小。 */
+.spiritlab {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  padding: max(1vh, env(safe-area-inset-top)) max(2vw, env(safe-area-inset-right))
+    max(1.4vh, env(safe-area-inset-bottom)) max(2vw, env(safe-area-inset-left));
+  overflow: hidden;
+  background: #09395f;
+  color: #104776;
+  text-align: center;
+  font-weight: 900;
+  line-height: 1.25;
+  --sp-cream: #fff6cf;
+  --sp-honey: #ffca38;
+}
+.sp-night {
+  position: absolute;
+  z-index: -2;
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.spiritlab::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 65%, #002557a0, #123c7850);
+}
+.sp-lesson {
+  font-size: min(2.04cqw, 4cqh);
+  width: min(100%, 48em);
+  height: min(98%, 26.2em);
+  display: grid;
+  grid-template-rows: 5.3em minmax(0, 1fr) max(49px, 3.85em);
+  animation: sp-rise .35s ease both;
+}
+.sp-guide, .sp-progress div, .sp-controls, .sp-track, .sp-space, .sp-lesson button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sp-guide { padding-bottom: .48em; }
+.sp-pet {
+  position: relative;
+  z-index: 1;
+  width: 6.25em;
+  height: 100%;
+  margin-right: -.92em;
+  align-self: start;
+}
+.sp-pet img {
+  position: absolute;
+  inset: -.06em 0 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 .14em .05em #072d5599);
+  animation: sp-hover 3.25s infinite ease-in-out;
+}
+.sp-pet b {
+  position: absolute;
+  bottom: -.1em;
+  left: 50%;
+  transform: translateX(-50%) rotate(-3deg);
+  color: #653200;
+  border: .1em solid white;
+  background: linear-gradient(#fff78d, #ffb836);
+  box-shadow: 0 .11em #c36b1f;
+  border-radius: .6em;
+  padding: .05em .58em .14em;
+  white-space: nowrap;
+}
+.sp-message {
+  flex: 1;
+  min-width: 0;
+  max-width: 27em;
+  border: .14em solid white;
+  box-shadow: inset 0 -.11em #ffd477, 0 .17em #c98b3d;
+  border-radius: 1.5em;
+  background: linear-gradient(white, #fff7d7);
+  padding: .54em .76em .59em 1.06em;
+  font-size: 1.3em;
+  text-wrap: balance;
+}
+.sp-progress {
+  color: white;
+  padding: 0 .28em 0 1em;
+  text-shadow: 0 .11em #033660;
+}
+.sp-progress b { font-size: 1.25em; }
+.sp-progress div { gap: .24em; margin-top: .4em; }
+.sp-progress i {
+  width: .62em;
+  height: .62em;
+  border-radius: 50%;
+  border: .1em solid white;
+  background: #134372;
+}
+.sp-progress .sp-on { background: #ffe16a; box-shadow: 0 0 .44em #ffbd30; }
+.sp-book {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18.5em;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  border: .2em solid white;
+  border-radius: 1.7em;
+  padding: .32em;
+  background:
+    radial-gradient(circle, #e9a65327 1px, transparent 1.3px) 0 0 / .74em .74em,
+    linear-gradient(#fffef5, #ffefbe);
+  box-shadow: 0 .2em #dd9133, inset 0 0 0 .11em #ffdc80, 0 .55em 1em #001a4c8a;
+}
+.sp-scene {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  min-width: 0;
+  padding: .46em .58em .4em;
+  border-radius: 1.28em;
+  color: white;
+  background:
+    radial-gradient(circle, #b7edff22 .05em, transparent .06em) .2em .11em / 1em 1em,
+    radial-gradient(ellipse at 50% 120%, #199bbd, transparent 92%),
+    linear-gradient(#12376b, #164e81);
+  border: .12em solid #ffca40;
+  box-shadow: inset 0 .15em .52em #0a2156b8;
+}
+.sp-track { gap: .62em; padding: .06em .2em .58em; }
+.sp-track:empty { padding: 0; }
+.sp-track b {
+  width: 2.3em;
+  padding: .08em .18em .16em;
+  color: #f5fcff;
+  background: #0a275e;
+  border: .09em solid #5ac1e1;
+  border-radius: .46em;
+  font-size: 1.44em;
+  line-height: 1.15;
+  box-shadow: 0 .1em #071d45ab;
+  transition: background .4s, color .4s, transform .4s;
+}
+.sp-track .sp-mark { background: #045e78; border-color: #61fff3; }
+.sp-track .sp-correct {
+  color: #673700;
+  background: linear-gradient(#fff6a6, #ffcb2c);
+  border-color: white;
+  animation: sp-answer .54s ease;
+}
+.sp-cards b { width: 3.2em; }
+.sp-cards b::before {
+  content: attr(data-place);
+  display: inline-block;
+  min-width: 1.38em;
+  margin-right: .45em;
+  font-size: .58em;
+  vertical-align: .18em;
+  padding: .12em;
+  border-radius: 50%;
+  color: #104677;
+  background: #fffcec;
+}
+.sp-space {
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  container-type: size;
+}
+.sp-column {
+  --sp-w: min(3em, (100cqw - 1.6em) / var(--sp-cols), 141cqh / var(--sp-size));
+  --sp-h: min(1.14 * var(--sp-w), (100cqh - .25em) / var(--sp-size));
+  width: var(--sp-w);
+  position: relative;
+  border-radius: .5em;
+  background: linear-gradient(#f5d57130, #ffe59619);
+  background-clip: content-box;
+  padding-inline: calc(.043 * var(--sp-w));
+  transition: margin .5s, opacity .36s, transform .48s ease, background-color .35s ease;
+}
+.spiritlab[data-phase="intro"] .sp-column { animation: sp-rise .38s ease calc(.04s * var(--sp-index)) backwards; }
+.sp-column.sp-split { margin-left: .78em; }
+.sp-column.sp-teal { background-color: #37e2f14a; }
+.sp-column.sp-teal .sp-star { filter: hue-rotate(122deg) brightness(1.15); }
+.sp-column.sp-leave { transform: translateY(-.25em); background-color: #ff7c75a8; }
+.sp-column.sp-leave .sp-star { filter: hue-rotate(-46deg) saturate(1.4); }
+.sp-column.sp-faint { opacity: .48; }
+.sp-column.sp-gone { transform: translateY(.3em) scale(.9); opacity: .18; background: #6fb8ce; }
+.sp-gone .sp-star { opacity: 0; transform: translateY(-.5em) scale(.35); }
+.sp-star {
+  display: block;
+  height: var(--sp-h);
+  background: var(--sp-star) no-repeat center / min(99%, .96 * var(--sp-h)) auto;
+  transition: opacity .4s, transform .45s ease;
+}
+.sp-column.sp-light { animation: sp-gleam .65s ease calc(.105s * var(--sp-index)) both; }
+.sp-loose .sp-column { background: transparent; }
+/* 一排花和一层灯横着数；城堡多出的两层在最上面。 */
+.sp-rows { flex-direction: column; }
+.sp-layers { flex-direction: column-reverse; }
+.sp-rows .sp-column {
+  --sp-h: min(2.65em, (100cqh - .9em) / var(--sp-cols), 115cqw / var(--sp-size));
+  --sp-w: min(3em, 1.6 * var(--sp-h), 96cqw / var(--sp-size));
+  display: flex;
+  width: auto;
+  height: var(--sp-h);
+  padding: calc(.04 * var(--sp-h)) 0;
+}
+.sp-rows .sp-split { margin: .48em 0 0; }
+.sp-layers .sp-split { margin: 0 0 .48em; }
+.sp-rows .sp-star { width: var(--sp-w); height: 100%; }
+.sp-column small { display: none; }
+.sp-sums { margin-bottom: 1.16em; }
+.sp-sums .sp-column:not(.sp-gone) small {
+  display: block;
+  position: absolute;
+  font-size: .94em;
+  width: 100%;
+  left: 0;
+  color: #ffed98;
+  animation: sp-rise .35s ease calc(.18s * var(--sp-index)) both;
+}
+.sp-lesson [data-spirit="count"] {
+  min-height: max(32px, 2.36em);
+  gap: .75em;
+  color: #fff6b6;
+  white-space: nowrap;
+  text-shadow: 0 .1em #023d62;
+}
+.sp-lesson [data-spirit="count"] b { font-size: 1.12em; }
+.sp-lesson [data-spirit="count"] span {
+  color: white;
+  font-size: .96em;
+  padding: .16em .54em .22em;
+  border-radius: 2em;
+  border: .08em solid #80e1f8;
+  background: #103e65;
+}
+.sp-notes {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: .4em;
+  padding: .42em .6em .52em .88em;
+}
+.sp-title { font-size: 1.98em; line-height: 1.24; white-space: nowrap; }
+.sp-title mark {
+  display: inline-block;
+  color: #804000;
+  border-radius: .42em;
+  padding: 0 .2em;
+  background: #ffdc56;
+  animation: sp-answer .52s ease;
+}
+.sp-question { font-size: 1.04em; text-wrap: balance; color: #37647a; }
+.sp-work {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  gap: .22em;
+  text-wrap: nowrap;
+  font-size: 1.34em;
+}
+.sp-work b {
+  padding: .14em 0 .19em;
+  border: .065em solid #f2c568;
+  border-radius: .52em;
+  color: #844311;
+  background: #fff1b8;
+}
+.sp-work b:last-child {
+  color: #04616b;
+  background: #acf7e9;
+  border-color: #50d6c6;
+  animation: sp-rise .35s ease;
+}
+.sp-controls { gap: .66em; padding-top: .5em; }
+.sp-controls button {
+  padding: .44em .85em .56em;
+  gap: .27em;
+  border-radius: 2em;
+  min-width: max(40px, 3em);
+  min-height: max(40px, 2.55em);
+  font-size: 1.1em;
+  white-space: nowrap;
+  color: #0f5379;
+  background: linear-gradient(white, #cbf0ff);
+  border: .12em solid white;
+  box-shadow: 0 .13em #21638e, inset 0 -.16em #71c6ec;
+}
+.sp-controls button[hidden] { display: none; }
+.sp-controls button:disabled { opacity: .52; }
+.sp-controls button svg { width: 1.25em; height: 1.25em; }
+.sp-controls [data-spirit="continue"], .sp-controls [data-spirit="skip"] {
+  flex-direction: row-reverse;
+  color: #713200;
+  background: linear-gradient(#fff889, #ffb42c);
+  box-shadow: 0 .13em #b35411, inset 0 -.16em #f78826;
+}
+.sp-controls [data-spirit="next"] { flex-direction: row-reverse; }
+.sp-lesson button:focus-visible { outline: .14em solid #fff67e; outline-offset: .13em; }
+@container (max-aspect-ratio: 6/5) {
+  .sp-lesson {
+    font-size: min(4.05cqw, 2.4cqh);
+    width: min(100%, 30em);
+    height: min(98%, 41em);
+    grid-template-rows: 5.65em minmax(0,1fr) max(50px, 3.95em);
+  }
+  .sp-pet { width: 5.5em; }
+  .sp-pet b { font-size: .9em; }
+  .sp-message { font-size: 1.1em; }
+  .sp-progress { padding: 0 .1em 0 .51em; }
+  .sp-progress b { font-size: 1.02em; }
+  .sp-progress div { gap: .15em; }
+  .sp-progress i { width: .47em; height: .47em; }
+  .sp-book { grid-template: minmax(0,1fr) 13.9em / minmax(0,1fr); }
+  .sp-notes { width: min(100%, 22em); justify-self: center; gap: .38em; }
+  .sp-work { font-size: 1.28em; }
+  .sp-controls { gap: .38em; }
+  .sp-controls button { padding-inline: .51em; font-size: 1em; }
+  .sp-controls button:is([data-spirit="prev"],[data-spirit="pause"],[data-spirit="next"],[data-spirit="replay"]) span {
+    display: none;
+  }
+  .sp-controls button svg { width: 1.44em; height: 1.44em; }
+}
+@keyframes sp-rise { from { opacity: 0; transform: translateY(.62em); } }
+@keyframes sp-hover { 55% { transform: translateY(-.17em) rotate(-4deg); } }
+@keyframes sp-gleam { 40% { box-shadow: 0 0 .65em #ffe085; background-color: #ffe56c88; } }
+@keyframes sp-answer { 45% { transform: scale(1.13) rotate(-4deg); } }
+.spiritlab.sp-paused .sp-pet img { animation-play-state: paused; }
+.spiritlab.sp-still * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .spiritlab * { animation: none !important; transition: none !important; }
+}

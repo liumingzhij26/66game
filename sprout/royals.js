@@ -508,9 +508,9 @@
     c.save();
     c.translate(-13 * strike - 3 * step, -13 * strike - 4 * max(0, step));
     pivot(103, 137, 0.28 * strike);
-    place('paw', paw, 56, 124, 70, 70);
+    place('paw', paw, 56, 124, 70, 71);
     c.restore();
-    c.translate(3 * wind - 4 * strike, 1.4 * breath + 4 * wind - 1 * strike);
+    c.translate(3 * wind - 4 * strike, 1.4 * breath + 4 * wind - strike);
     pivot(74, 121, -0.023 * breath - 0.056 * wind + 0.052 * strike);
     if (!cub) {
       c.save();
@@ -573,18 +573,54 @@
     c.restore();
   }
 
+  function pennant({path, linear, star, jewel, oval}, cub) {
+    const colors = cub ? ['#124c9d','#299adc','#2f53bd','#302573'] : ['#971434','#fd6546','#d01c3b','#7e1636'];
+    path('M-46 0 H46 V163 L0 209 L-46 163Z', linear(0,203,colors), '#522654',4);
+    path('M-42 3 H42 V161 L0 203 L-42 161Z',null,linear(0,200,gold),5);
+    path('M-32 0 V139 L0 177 L32 139 V0', null, '#ffde838c',2);
+    path('M-48 0 H48 V32 L0 55 L-48 32Z',linear(1,50,gold),ink,2);
+    path('M-43 0 H43 V26 L0 45 L-43 26Z',linear(0,43,colors));
+    path('M-58 1 H58 V11 H-58Z',linear(1,11,gold),ink,2);
+    jewel(0,31,13,cub ? ocean : fire);
+    const center = linear(60,143,gold);
+    if (cub) star(0,104,32,center,'#7e492e',2);
+    else {
+      oval(0,104,19,19,center,umber,2);
+      for (let i=0;i<8;i++) {
+        const a = i * PI / 4;
+        star(27 * sin(a),104 - 27 * cos(a),5,center,null);
+      }
+    }
+    path('M-6 151 L0 142 L6 151 L0 161Z', center);
+  }
+  function court(c, role, time, camera, width, lift) {
+    const cub = role === 'cub';
+    const banner = layer('banner',pennant,-60,-2,120,215,cub);
+    const scale = min(1.22,width/1280);
+    // 旗帜挂在赛场的两侧，角色跳起和画面升高时稍有视差。
+    for (const side of [-1,1]) {
+      c.save();
+      c.globalAlpha = .84;
+      c.translate(camera + width * (.5 + side * .269), 8 - lift);
+      c.scale(scale,scale);
+      c.rotate(.046 * sin(time * 2.1 + side));
+      c.drawImage(banner,-60,-20,120,215);
+      c.restore();
+    }
+  }
+
   function icon(role) {
     if (!icons.has(role)) {
       const canvas = document.createElement('canvas');
       canvas.width = 525;
       canvas.height = 485;
       const c = canvas.getContext('2d');
-      c.scale(2.5, 2.5);
-      c.translate(105, 97);
+      c.translate(canvas.width / 2, canvas.height / 2);
+      c.scale(2.47, 2.47);
       draw(c, role);
       icons.set(role, canvas.toDataURL('image/png'));
     }
     return icons.get(role);
   }
-  window.SproutRoyals = { draw, icon };
+  window.SproutRoyals = { draw, icon, court };
 })();

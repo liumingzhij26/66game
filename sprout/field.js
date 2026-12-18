@@ -306,6 +306,7 @@
         training: cfg.training,
         tier: cfg.tier,
         owned: cfg.owned,
+        trialGear: cfg.trials?.[index],
         form: cfg.form || '',
         aid: cfg.aid || 0,
         ward: cfg.ward || 0,
@@ -371,9 +372,11 @@
             chain: 'spark',
             parry: 'spark',
             nova: 'starlight',
+            sleep: 'heal',
+            burst: 'burst',
           }[type];
           if (cue) cfg.sound(cue);
-          if (['pickup', 'switch', 'defeat', 'hurt', 'block'].includes(type)) {
+          if (['pickup', 'switch', 'defeat', 'hurt', 'block', 'sleep', 'burst'].includes(type)) {
             cfg.combatChange?.(type, battle.save(), event);
           }
         },
@@ -1038,14 +1041,17 @@
       const p = hero;
       if (cfg.companion && art[cfg.companion] && !lost) {
         const x = p.x - (cfg.buddy ? 143 : 92) * p.dir;
-        const y = p.y - 67 + sin(time * 3) * 10;
+        const prince = cfg.companion === 'prince';
+        const y = p.y - 67 + (reduced ? 0 : sin(time * 3) * 10);
         ctx.save();
         glow(x, y, 40, '#fef6aa99');
         ctx.translate(x, y);
-        ctx.scale(-p.dir, 1);
-        const pet = art[cfg.companion];
-        icon(pet, 0, 0, 53, (53 * pet.height) / pet.width);
-        icon(art.heart || art.star, -3, -29, 18, 18);
+        ctx.scale(prince ? p.dir : -p.dir, 1);
+        const pet = prince && !reduced && art.princeWink && (time % 4 < .23 || hero.bounce > .35)
+          ? art.princeWink : art[cfg.companion];
+        const size = prince ? 78 : ['rex','drake','griffin','king','cub'].includes(cfg.companion) ? 69 : 53;
+        icon(pet, 0, 0, size, (size * pet.height) / pet.width);
+        icon(art.heart || art.star, -3, -size * .55, 18, 18);
         ctx.restore();
       }
       if (cfg.buddy && !lost) {
@@ -1236,6 +1242,7 @@
       else scenery(time);
       if (!arena && island === 3 && stage === 1 && index === 4) distantBridge(time);
       if (arena) {
+        if (cfg.royal) window.SproutRoyals.court(ctx, cfg.royal, time, camera, tw, lift);
         for (let i = -2; i <= 3; i++) {
           const x = i * 496;
           tileArt({ x, end: x + 500, kind: i % 2 ? 'ground' : 'meadow', y: 505 });

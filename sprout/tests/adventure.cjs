@@ -70,6 +70,9 @@ async function play(page) {
   assert.equal(await save(), null);
   await click('settings');
   await click('toggle:auto');
+  // 保留传统五宝箱模式下 135 道题的逐题、计分和续关核对。默认彩虹门另见 rainbow.cjs。
+  await click('toggle:rainbow');
+  assert.equal((await save()).rainbow, false);
   await click('close');
   const expected = {};
   let flips = 0,

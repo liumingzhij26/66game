@@ -48,6 +48,17 @@
     [69, 0, 66, 0, 0, 0, 62, 0],
     [67, 0, 0, 0, 0, 0, 0, 0],
   ];
+  // 《追着太阳跑》十六小节。木琴先问，笛子在下一小节回答，给起跳的提示音留出空拍。
+  const royal = [
+    [67, 71, 74, 0, 71, 0, 67, 0], [69, 0, 66, 0, 62, 0, 0, 0],
+    [64, 67, 71, 0, 74, 0, 76, 0], [74, 0, 71, 0, 66, 0, 0, 0],
+    [67, 72, 76, 0, 79, 0, 76, 0], [74, 0, 71, 0, 67, 0, 0, 0],
+    [69, 72, 76, 0, 72, 0, 69, 0], [66, 0, 69, 0, 74, 0, 0, 0],
+    [76, 0, 72, 76, 79, 0, 0, 76], [74, 0, 71, 0, 66, 0, 0, 0],
+    [72, 0, 69, 72, 76, 0, 0, 72], [69, 0, 66, 0, 62, 0, 0, 0],
+    [67, 71, 74, 0, 79, 0, 74, 0], [76, 0, 72, 0, 67, 0, 0, 0],
+    [69, 72, 74, 0, 69, 0, 66, 0], [67, 0, 0, 0, 0, 0, 62, 0],
+  ];
   // Leave room for the reward jingle in the opening measure.
   const end = [
     [0, 0, 0, 0, 74, 0, 71, 0],
@@ -63,10 +74,11 @@
   const scenes = {
     home: [87, 0.085, 0.33],
     field: [110, 0.125, 0.32],
+    royal: [124, 0.06, 0.29],
     puzzle: [72, 0, 0.23],
     end: [98, 0.07, 0.31],
   };
-  const cursor = { home: 0, field: 0, puzzle: 0, end: 0 };
+  const cursor = { home: 0, field: 0, royal: 0, puzzle: 0, end: 0 };
   let ctx, main, waves, brush, track, effects, timer, nextTime;
   let scene = 'home',
     musicOn = true,
@@ -153,7 +165,8 @@
       return;
     }
 
-    const walking = name === 'field';
+    const duel = name === 'royal';
+    const walking = name === 'field' || duel;
     if (!i || i === 4) tone('bass', i ? chord[1] - 12 : chord[0], 3.9, i ? 0.13 : 0.21);
     if (walking) {
       if (i === 2 || i === 6) {
@@ -172,10 +185,10 @@
       const part = [1, 0, 2, 3, 0, 4, 2, 0][i];
       if (part) tone('felt', chord[part], 4.6, 0.115);
     }
-    const row = (walking ? field : name === 'end' ? end : home)[bar],
+    const row = (duel ? royal : walking ? field : name === 'end' ? end : home)[bar],
       key = row[i];
     if (key) {
-      const short = row[i + 1] || walking;
+      const short = duel ? !(bar % 2) : row[i + 1] || walking;
       tone(short ? 'mallet' : 'flute', key, short ? 2.8 : 2.6, short ? 0.18 : 0.112, 0, short ? 0.008 : 0.058);
       if (name === 'end' && !i) tone('round', key + 12, 3, 0.053, 0.038);
     }
@@ -357,7 +370,7 @@
   }
 
   // Rapid input and multiple enemies can produce several events on one frame.
-  // Share the casting interval across all five spells, even during a swap.
+  // Share the casting interval across all weapons, even during a swap.
   const cooldown = {
     star: 0.045,
     cast: 0.17,
@@ -375,7 +388,7 @@
   };
   function play(name) {
     if (!effects || away) return;
-    const group = /^cast[0-4]$/.test(name) ? 'cast' : name;
+    const group = /^cast\d+$/.test(name) ? 'cast' : name;
     const now = ctx.currentTime,
       gap = now - (last[group] ?? -100);
     if (gap < (cooldown[group] ?? 0.075)) return;
@@ -384,6 +397,56 @@
       note(effects, 'round', key, now + offset, length, volume, to, 0.006);
     const chime = (keys, spacing = 0.09, length = 0.52, volume = 0.21, voice = 'mallet', offset = 0) =>
       keys.forEach((key, i) => note(effects, voice, key, now + offset + i * spacing, length, volume));
+    // 进化后保留家族的音色，每阶把尾音向上抬一点。
+    const weapon = group === 'cast' && window.SproutForge?.get(Number(name.slice(4)));
+    if (weapon) {
+      const up = 2 * weapon.stage;
+      switch (weapon.route) {
+        case 0:
+          breeze(now, 0.76, 2.1, 0.45);
+          chime([76 + up], 0, 0.21, 0.095);
+          break;
+        case 1:
+          note(effects, 'bass', 57, now, 0.23, 0.2, 34, 0.005);
+          pop(55, 63 + up, 0.14, 0.105, 0.055);
+          break;
+        case 2:
+          pop(82 + up, 56, 0.13, 0.106);
+          break;
+        case 3:
+          breeze(now, 1.2, 0.38, 0.5);
+          pop(50, 65 + up, 0.22, 0.13);
+          break;
+        case 4:
+          chime([78, 85 + up], 0.048, 0.32, 0.076);
+          break;
+        case 5:
+          pop(75, 56, 0.13, 0.098);
+          pop(56, 75 + up, 0.13, 0.085, 0.086);
+          break;
+        case 6:
+          pop(52, 40, 0.22, 0.166);
+          breeze(now + 0.09, 1.3, 0.36, 0.58);
+          break;
+        case 7:
+          breeze(now, 0.42, 1.62, 0.56);
+          note(effects, 'flute', 60, now, 0.31, 0.067, 76 + up, 0.03);
+          break;
+        case 8:
+          for (let i = 0; i < 3; i++) pop(51 + 3 * i, 63 + up, 0.12, 0.078, i * 0.039);
+          break;
+        case 9:
+          chime([81 + up, 74, 78], 0.023, 0.14, 0.077);
+          break;
+        case 10:
+          pop(59, 78 + up, 0.19, 0.123);
+          break;
+        case 11:
+          chime([69, 74 + up], 0.079, 0.33, 0.087, 'felt');
+          break;
+      }
+      return;
+    }
     switch (name) {
       case 'click':
         pop(72, 78, 0.092, 0.14);
@@ -501,6 +564,14 @@
       case 'win':
         chime([55, 59, 62, 67], 0.052, 1.05, 0.135, 'felt');
         chime([67, 71, 74, 79, 76, 79], 0.128, 0.78, 0.19);
+        break;
+      case 'burst':
+        breeze(now, 1.8, 0.23, 0.68);
+        chime([67, 74, 79, 83], 0.05, 0.54, 0.112, 'felt');
+        break;
+      case 'evolve':
+        chime([62, 67, 71, 74, 79], 0.082, 0.58, 0.17);
+        chime([74, 83, 86], 0.055, 0.73, 0.125, 'felt', 0.41);
         break;
       case 'unlock':
         chime([59, 62, 67, 74, 71], 0.102, 0.72, 0.2);

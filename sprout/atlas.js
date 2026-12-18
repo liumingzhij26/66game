@@ -6,7 +6,7 @@
   const set = [X.forms, X.creatures, X.secrets];
   const petName = (key) => ({ bee: '蜜糖小蜂', ghost: '星光幽灵', dragon: '红宝小龙' })[key];
   const reward = (key) => X.hats[key] || petName(key) || X.forms.find((f) => f.id === key).name;
-  function open({ art, svg, modal, btn, e, levels, exit, save, enter, islands, sound, initial, character }) {
+  function open({ art, svg, modal, btn, e, levels, exit, save, enter, companion = () => e.pet, islands, sound, initial, character }) {
     let tab = 0;
     let cursors = [
       Math.max(
@@ -126,7 +126,7 @@
           complete = e.gates[s.id] === 3;
         const isPet = !!petName(k),
           isHat = !!X.hats[k];
-        const wearing = isPet ? e.pet === k : isHat ? e.hat === k : e.form === k;
+        const wearing = isPet ? companion() === k : isHat ? e.hat === k : e.form === k;
         const pic = complete
           ? isPet
             ? art(k)
@@ -146,10 +146,10 @@
           complete
             ? '<div class="atlas-prize">' +
                 key(wearing ? '收起' : isPet ? '带上伙伴' : isHat ? '戴上' : '变身', 'prize', wearing) +
-                key('重玩', 'travel', true) +
+                (enter ? key('重玩', 'travel', true) : '') +
                 '</div>'
             : found
-              ? key('进入秘境 · ' + (e.gates[s.id] || 0) + ' / 3', 'travel')
+              ? enter ? key('进入秘境 · ' + (e.gates[s.id] || 0) + ' / 3', 'travel') : locked('回到首页后可挑战')
               : locked('第 ' + s.id + ' 岛探险时开启'),
           '#db842d',
         );
@@ -213,14 +213,14 @@
         else if (b.hasAttribute('data-tile')) cursors[tab] = +b.dataset.tile;
         else if (b.dataset.use === 'travel') {
           const id = cursors[2] + 1;
-          return enter(id, mount);
+          return enter?.(id, mount);
         } else if (b.dataset.use) {
           const f = set[tab][cursors[tab]];
           const k = tab === 0 ? f.id : f.prize;
           const property = petName(k) ? 'pet' : X.hats[k] ? 'hat' : 'form';
           if ((tab === 0 && !X.unlocked(e, levels, f)) || (tab === 2 && e.gates[f.id] !== 3)) return;
-          e[property] = e[property] === k ? '' : k;
-          save();
+          e[property] = (property === 'pet' ? companion() : e[property]) === k ? '' : k;
+          save(property);
           sound.play('transform');
           render();
           return;

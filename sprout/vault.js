@@ -20,6 +20,7 @@
     goAtlas,
     stage,
     complete,
+    guide,
     fromAtlas,
   }) {
     const site = X.secrets[id - 1];
@@ -116,6 +117,9 @@
       );
       const el = document.querySelector('.sheet.vault');
       el.dataset.active = 'true';
+      guide?.(el, nova ? { ...q, special: 'nova' } : q, () => {
+        if (!answered) el.querySelector('[data-solve="' + q.options.indexOf(q.answer) + '"]')?.click();
+      });
       study.touch();
       const voice = () => q.prompt + (array ? '' : q.equation.replace('□', '几'));
       speak(voice());
@@ -147,6 +151,7 @@
         answered = true;
         study.tick();
         el.dataset.active = 'false';
+        el.querySelector('.pet-call')?.remove();
         const last = nova || i === 2;
         const line = Lessons.rhyme(q.a, q.b);
         text.textContent = q.a + ' × ' + q.b + ' = ' + q.a * q.b + '　' + line;

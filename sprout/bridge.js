@@ -113,6 +113,8 @@
     function cross() {
       tick?.();
       solved = true;
+      // 普通作答时，收起本轮求助按钮。已解锁的讲解可以免费回看。
+      if (mission) el('.br-head .pet-call:not([data-known])')?.remove();
       amount = task.choices ? task.size * task.count : task.size;
       renderTiles();
       if (!mission) sound.play(stage === 2 ? 'win' : 'correct');

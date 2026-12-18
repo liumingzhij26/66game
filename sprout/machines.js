@@ -229,7 +229,7 @@
   }
   function mount(host, {
     run, puzzle, art, speak, exit, save, tick, sound, controls, prize,
-    id = 3, round = 0,
+    id = 3, round = 0, help,
   }) {
     const mission = !!run;
     if (mission) id = match(run);
@@ -314,6 +314,7 @@
       const action = done ? success() : model.choices || numbers();
       const tools = button('back', '‹ 返回', null, 'mx-small') +
         '<strong>' + names[id - 1] + ' <span>' + counter + '</span></strong><div>' +
+        (mission ? help?.() || '' : '') +
         (!done ? button('hint', art('bulb') + '提示', null, 'mx-small mx-tip') : '') +
         button('read', done ? '听口诀' : '听一听', null, 'mx-small') + '</div>';
       const prizeText = done && mission && prize ? '<span class="mx-prize">' + prize() + '</span>' : '';

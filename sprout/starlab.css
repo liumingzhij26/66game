@@ -258,3 +258,21 @@
 @media (prefers-reduced-motion: reduce) {
   .starlab * { animation: none !important; transition: none !important; }
 }
+
+/* 不强制做题。进入挑战后，始终可以一键回到小芽的免费演示。 */
+.starlab:not([data-phase="try"]) :is(.lab-choices,[data-lab="watch"]),
+.starlab[data-phase="try"] :is(.lab-math,[data-lab="try"],[data-lab="skip"]) {display:none}
+.lab-actions [data-lab="try"] {
+  background:linear-gradient(#72f8c8,#29c8b4);color:#054e50;
+  box-shadow:inset 0 -.16em #12a799,0 .15em #087e82,0 .21em .36em #164f7a47;
+}
+.starlab[data-phase="result"] .lab-actions {gap:.33em}
+.starlab[data-phase="result"] .lab-actions button {font-size:1em;padding-inline:.65em}
+.starlab[data-phase="result"] .lab-actions svg{display:none}
+.lab-choices {display:flex;align-items:center;justify-content:center;gap:.55em}
+.lab-choices button {
+  font-size:1.65em;color:#10588b;background:linear-gradient(#fff,#d6f6ff);
+  border:.11em solid #fff;border-radius:.62em;width:2.9em;height:2.56em;
+  box-shadow:inset 0 -.12em #9fe7f8,0 .14em #158dc4,0 0 0 .06em #239bd9;
+}
+.lab-choices button:disabled{opacity:.5;filter:grayscale(1)}

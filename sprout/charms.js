@@ -3,13 +3,14 @@
   'use strict';
   const { PI, min, max, cos, sin, abs } = Math,
     tau = PI * 2;
-  const items = [
+  const classics = [
     ['星光魔杖', '快速连发小星星', '#ffd44a'],
     ['翡翠风刃', '月牙风刃能穿过小怪', '#35ecb7'],
     ['回旋飞星', '飞出去再飞回来，能打两次', '#ed86ff'],
     ['烈焰火球', '炸开一圈火花，击中附近的小怪', '#ff8b2d'],
     ['冰晶球', '冻住小怪，趁机通过', '#56e2ff'],
   ].map(([name, tip, color], id) => ({ name, tip, color, icon: 'gear' + id }));
+  const items = classics.concat(window.SproutForge?.items || []);
   const assets = [
     'hedgehog',
     'hedgehog2',
@@ -31,9 +32,9 @@
     'drake',
     'griffin',
     'gold',
-    ...items.map((i) => i.icon),
+    ...classics.map((i) => i.icon),
   ];
-  const rank = (tier, id) => 1 + max(0, Math.floor((tier - id) / 5));
+  const rank = (tier, id) => 1 + max(0, Math.floor((tier - (id < classics.length ? id : 0)) / 5));
   const glints = {
     fire: ['#fff36a', '#ff8f37'],
     ice: ['#bdffff', '#63e5ff'],
@@ -109,6 +110,7 @@
       c.fillStyle = color;
       c.fillText(value, x, y);
     }
+    const fx = window.SproutWeaponFX?.({ c, art, items, reduced, stamp, ellipse, halo, ray, diamond, text });
     function drop(p, t) {
       const { x, y, gear } = p,
         col = items[gear].color;
@@ -156,7 +158,7 @@
       ellipse(x, y, 94, 14, null, '#d12532', 4);
       if (windup) ellipse(x, y, 92 * m.progress, 13 * m.progress, '#ff872299', '#ffe770', 3);
       if (flare > 0) {
-        const hue = { rex: '#ff5924', drake: '#178dfa', griffin: '#f8a222' }[m.kind];
+        const hue = m.royal ? '#ffa222' : { rex: '#ff5924', drake: '#178dfa', griffin: '#f8a222' }[m.kind];
         halo(x, y - 44, 148 * flare, hue);
         for (let i = -2; i <= 2; i++) {
           const height = (115 - abs(i) * 17) * flare;
@@ -294,10 +296,54 @@
         text(String(m.sequence[i]), x, y + 1, lit ? 24 : 20, '#fff', lit ? '#864715' : '#062951');
       }
     }
+    function acorn(r, t) {
+      c.rotate(t * 7);
+      ellipse(0, 2, r * 0.73, r, '#e69226', '#773215', 3);
+      ellipse(0, -r * 0.55, r * 0.93, r * 0.54, '#9c4f1b', '#702a0c', 3);
+      ray(0, -r, 6, -1, '#713615', 4);
+      ellipse(-r * 0.27, 3, 2.4, r * 0.34, '#ffef96');
+    }
+    // 小怪的远程攻击都有橙红外圈；中心用松果、冰晶、泡泡等图案区分。
+    function bolt(kind, r, t) {
+      ellipse(0, 0, r + 2, r + 2, '#ff9c29', '#9e291b', 6);
+      ellipse(0, 0, r + 2, r + 2, null, '#fff9c9', 3);
+      if (kind === 'squirrel') return acorn(r * 0.85, t);
+      if (kind === 'dragon' || kind === 'snowman') {
+        stamp(kind === 'dragon' ? 'gear3' : 'gear4', 0, 0, r * 1.8);
+      } else if (kind === 'frog' || kind === 'crab' || kind === 'turtle') {
+        ellipse(0, 0, r * 0.82, r * 0.82, '#15bed6', '#106080', 2);
+        ellipse(-r * 0.35, -r * 0.3, r * 0.23, r * 0.15, '#fff', null, 0, -0.85);
+        ellipse(r * 0.33, r * 0.32, r * 0.1, r * 0.1, '#caffff');
+      } else {
+        c.rotate(t * 3);
+        diamond(0, 0, r, kind === 'bee' ? '#a55313' : '#b53045');
+        diamond(0, 0, r * 0.67, '#ffffa8');
+      }
+    }
+    function trajectory(m, t) {
+      const { x, y, vx, vy, gravity, life, r } = m.bolt;
+      const locked = m.progress >= 0.5;
+      const steps = Math.ceil(Math.abs(m.aimX - x) / 26);
+      for (let i = 1; i < steps; i++) {
+        const sec = (i / steps) * life;
+        const px = x + vx * sec,
+          py = y + (vy + gravity * sec * 0.5) * sec;
+        ellipse(px, py, 4, 4, locked ? '#ffe225' : '#fff7df', '#a53820', 3);
+      }
+      const floor = m.aimY + 56;
+      ellipse(m.aimX, floor, 42, 10, locked ? '#ff6c1bd6' : '#ff893773', '#a33815', 7);
+      ellipse(m.aimX, floor, 42, 10, null, '#fffad7', 3);
+      c.save();
+      c.translate(x, y);
+      const scale = 0.52 + m.progress * 0.48;
+      c.scale(scale, scale);
+      bolt(m.kind, r, t);
+      c.restore();
+    }
     function critter(m, time) {
       const { x, y, r, phase, kind, dir, progress: p, boss } = m;
       const airborne = m.flying || (boss && m.move === 'dive' && ['warn', 'attack'].includes(phase)),
-        roll = kind === 'hedgehog' && phase === 'attack';
+        roll = !m.bolt && kind === 'hedgehog' && phase === 'attack';
       const act = phase === 'attack',
         warn = phase === 'warn',
         cold = m.frozen > 0;
@@ -306,8 +352,8 @@
         h = r * 2.26;
       const under = m.tile.y + 2;
       if (m.move === 'quake' && (act || warn)) quake(m);
-      if (kind === 'snowman' && !cold && (warn || act)) icePatch(m, t);
-      if (kind === 'dragon' && !cold && (warn || act)) breath(m, t);
+      if (!m.bolt && kind === 'snowman' && !cold && (warn || act)) icePatch(m, t);
+      if (!m.bolt && kind === 'dragon' && !cold && (warn || act)) breath(m, t);
       if (!airborne || abs(x - m.home) < 165) ellipse(x, under, r * 1.02, r * 0.218, '#35202040');
       if (m.swarm) {
         for (const b of m.swarm) {
@@ -341,7 +387,7 @@
         else c.rotate(sin(t * 5 + m.id) * 0.042);
       }
       if (m.flash > 0 && !reduced) c.translate(sin(65 * m.flash) * 5, 0);
-      if (!cold && !reduced && act && !['snowman', 'dragon', 'squirrel'].includes(kind)) {
+      if (!cold && !reduced && !m.bolt && act && !['snowman', 'dragon', 'squirrel'].includes(kind)) {
         for (let i = 0; i < 3; i++)
           ray(0.7 * r, (i - 1) * 18, r * (0.85 + 0.48 * sin(i + 12 * t)), 0, '#fffbe6ae', i === 1 ? 7 : 4);
       }
@@ -351,11 +397,16 @@
       const size = min(ww / art[key].width, hh / art[key].height);
       const feet = airborne ? 0 : r + 6 - wind * 6 - art[key].height * size * 0.5;
       if (m.armored) shell(r, p);
-      else stamp(key, 0, feet, ww, hh);
+      else if (boss && m.royal && window.SproutRoyals) {
+        c.translate(0, airborne ? 0 : r + 6 - wind * 6 - hh / 2);
+        c.scale(ww / 210, hh / 194);
+        window.SproutRoyals.draw(c, m.royal, t, phase, p);
+      } else stamp(key, 0, feet, ww, hh);
       c.restore();
+      if (m.bolt && warn && !cold) trajectory(m, t);
       if (m.shy) text('…', x, y - 49, 28, '#fff', '#592b89');
-      if (kind === 'robot' && (warn || act)) sequence(m);
-      if (kind === 'frog' && (warn || act)) {
+      if (!m.bolt && kind === 'robot' && (warn || act)) sequence(m);
+      if (!m.bolt && kind === 'frog' && (warn || act)) {
         for (const side of [-1, 1]) {
           const lit = act && (p < 0.5 ? -1 : 1) === side;
           ellipse(x + side * 11, y + r + 17, lit ? 8 : 6, lit ? 8 : 6, lit ? '#ffd11a' : '#269c66', '#fff', 3);
@@ -403,7 +454,7 @@
       if (warn && !cold) {
         const ay = lifeY - (m.hp < m.maxHp || m.elite || boss ? 32 : 17);
         if (boss) {
-          const volley = m.kind === 'drake' ? '冰球' : '投掷';
+          const volley = !m.royal && m.kind === 'drake' ? '冰球' : '投掷';
           const label = {
             charge: '冲撞',
             throw: volley + ' × ' + m.landingXs.length,
@@ -424,10 +475,11 @@
     function shot(b, t) {
       c.save();
       c.translate(b.x, b.y);
-      const icy = b.enemy && b.source.kind === 'drake';
+      const icy = b.enemy && !b.source.royal && b.source.kind === 'drake';
       const col = icy ? '#80eaff' : b.enemy ? '#ff7350' : items[b.gear].color,
         r = b.r;
-      if (!reduced) {
+      const forged = !b.enemy && b.gear >= classics.length;
+      if (!reduced && !forged) {
         c.save();
         c.rotate(Math.atan2(b.vy, b.vx));
         const len = min(96, b.age * 780);
@@ -443,11 +495,18 @@
         c.rotate(t * 5);
         stamp('gear4', 0, 0, 2 * r);
       } else if (b.enemy) {
-        c.rotate(t * 7);
-        ellipse(0, 2, r * 0.73, r, '#e69226', '#773215', 3);
-        ellipse(0, -r * 0.55, r * 0.93, r * 0.54, '#9c4f1b', '#702a0c', 3);
-        ray(0, -r, 6, -1, '#713615', 4);
-        ellipse(-r * 0.27, 3, 2.4, r * 0.34, '#ffef96');
+        if (b.source.royal) {
+          c.rotate(t * 5);
+          // 危险的日轮有橘红外圈和白尖芒，和沿途的金色收集星区分。
+          for (let i = 0; i < 8; i++) {
+            diamond(0, -r * .94, r * .53, '#fff8ae');
+            c.rotate(PI / 4);
+          }
+          ellipse(0, 0, r, r, '#ed4522', '#fff3b2', 3);
+          ellipse(0, 0, r * .71, r * .71, '#ffbf2b', '#b42124', 2);
+          diamond(0, 0, r * .7, '#fffcde');
+        } else if (b.source.boss) acorn(r, t);
+        else bolt(b.source.kind, r, t);
       } else {
         const angle = Math.atan2(b.vy, b.vx);
         const hues = glints[b.form];
@@ -457,22 +516,29 @@
             diamond(1.3 * r * cos(a), 1.3 * r * sin(a), r * 0.5, hues[j], a);
           }
         }
-        c.rotate([t * 9, angle + PI, t * 15, angle + 1.18, -t * 2][b.gear]);
-        stamp(b.gear ? 'gear' + b.gear : 'star', 0, 0, r * (b.gear === 1 ? 2.45 : 2.28));
+        if (forged && fx) fx.projectile(b, t);
+        else {
+          if (!forged) c.rotate([t * 9, angle + PI, t * 15, angle + 1.18, -t * 2][b.gear]);
+          stamp(b.gear ? 'gear' + b.gear : 'star', 0, 0, r * (b.gear === 1 ? 2.45 : 2.28));
+        }
       }
       c.restore();
     }
     function event(type, e) {
+      if (type === 'cast' && fx && e.gear >= classics.length) return;
       const life = {
         switch: 0.36,
         cast: 0.16,
         pickup: 0.87,
         hit: 0.21,
         defeat: 0.56,
-        blast: 0.33,
+        blast: e.gear >= classics.length ? 0.42 : 0.33,
+        burst: 0.71,
+        sleep: 1.05,
         hurt: 0.44,
         freeze: 0.37,
         block: 0.57,
+        parry: 0.43,
         nova: 0.64,
         chain: 0.26,
         shell: 0.35,
@@ -480,7 +546,7 @@
       }[type];
       if (
         life &&
-        (!reduced || ['pickup', 'hurt', 'defeat', 'freeze', 'block', 'chain', 'shell', 'split'].includes(type))
+        (!reduced || ['pickup', 'hurt', 'defeat', 'freeze', 'block', 'parry', 'chain', 'shell', 'split', 'sleep', 'burst'].includes(type))
       )
         events.push({ ...e, age: 0, type, life });
     }
@@ -491,6 +557,8 @@
     }
     function world(state, time, camera, tw) {
       c.save();
+      // 大范围冲击波在角色和落点预告后面，留出躲闪提示。
+      if (fx) for (const a of events) if (a.radius && a.gear >= classics.length) fx.wave(a);
       if (state.pickup) drop(state.pickup, time);
       for (const m of state.monsters) if (m.x > camera - 130 && m.x < camera + tw + 130) critter(m, time);
       c.restore();
@@ -525,6 +593,9 @@
         const repeat = leader.twinDive && leader.combo === 2;
         text(repeat ? '再跳！' : '跳！', hero.x + 9, hero.y - (s.form ? 208 : 168), 39, '#fff98b', '#9d3519');
       }
+      if (hero.on && s.shots.some((b) => b.enemy && !b.source.boss)) {
+        text('跳或打！', hero.x, hero.y - (s.form ? 194 : 156), 32, '#fff98b', '#9d3519');
+      }
       if (s.chill > 0) {
         for (let i = -2; i <= 2; i++) {
           const x = hero.x + i * 19,
@@ -533,15 +604,19 @@
           diamond(x, y, 12, '#56c8ff');
         }
       }
-      if (s.cast / 0.24 > (hero.on && abs(hero.dx) > 25 ? 0.54 : 0.18)) {
+      const forged = fx && s.gear >= classics.length;
+      if (!forged && s.cast / 0.24 > (hero.on && abs(hero.dx) > 25 ? 0.54 : 0.18)) {
         let ax = hero.x + s.dir * 54,
           ay = hero.y - 79;
         const col = items[s.gear].color;
         halo(ax, ay, 33, col);
         diamond(ax, ay, 16, '#fffff1', t * 3);
       }
+      if (fx) fx.status(s, hero, t);
       for (const b of s.shots) shot(b, t);
+      if (forged) fx.hand(s, hero, t);
       for (const a of events) {
+        if (fx && a.radius && a.gear >= classics.length) continue;
         const u = a.age / a.life,
           f = 1 - (1 - u) ** 2;
         const { x, y, type, gear } = a,
@@ -552,10 +627,15 @@
           const py = y - 96 - f * 33;
           if (type === 'pickup') text(items[gear].name, x, py, 26, '#fffad0', '#734213');
           ellipse(x, y, 40 + f * 54, 40 + f * 54, null, '#fff8c6', 4 * (1 - u));
+        } else if (type === 'sleep' && fx) {
+          fx.sleep(a, hero, f);
         } else if (type === 'hurt') {
           text('−1', x, y - 80 - f * 44, 36, '#fff8d8', '#bd3547');
         } else if (type === 'chain') {
           lightning(a);
+        } else if (type === 'parry') {
+          ellipse(x, y, 18 + f * 44, 18 + f * 44, null, '#fff9aa', 7 * (1 - u));
+          text('击落！', x, y - 36 - 28 * f, 28, '#fffac0', '#03668c');
         } else if (type === 'block' || type === 'shell') {
           const shield = type === 'block';
           const radius = (shield ? 72 : 34) + f * 35;
