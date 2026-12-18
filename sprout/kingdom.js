@@ -1,0 +1,102 @@
+// 星狮王国只借用九岛的地形和战斗节奏，不写入九九表的答题、错题或星章。
+window.SproutKingdom = (() => {
+  'use strict';
+  const routes = [
+    [2, 2, '晨风丘陵'], [5, 3, '花雨小径'], [8, 4, '潮汐码头'],
+    [10, 5, '流光溪谷'], [14, 6, '晚霞集市'], [17, 2, '蘑菇灯林'],
+    [20, 7, '极光雪原'], [23, 8, '繁星矿脉'], [26, 9, '金色城门'], [27, 9, '日耀王座'],
+  ].map(([n, a, title], i) => ({ n, a, title, b: 10 + i, island: Math.ceil(n / 3) }));
+  const valid = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
+  const route = b => valid(b, 10, 19) ? routes[b - 10] : null;
+  const unlocked = levels => Array.from({ length: 27 }, (_, i) => i + 1).every(n => valid(levels?.[n], 1, 3));
+  const blank = () => ({ cleared: 0, seen: [], companion: false });
+  const code = (a, b) => b * 10 + a;
+  const validCode = key => valid(key, 101, 199) && key % 10 !== 0;
+  function clean(raw, levels) {
+    if (!unlocked(levels) || !raw) return blank();
+    const cleared = valid(raw.cleared, 0, 10) ? raw.cleared : 0;
+    const seen = Array.isArray(raw.seen) ? [...new Set(raw.seen.filter(validCode))] : [];
+    return { cleared, seen, companion: cleared === 10 && raw.companion === true };
+  }
+  const next = k => Math.min(19, k.cleared + 10);
+  const available = (data, b) => unlocked(data.levels) && !!route(b) && b <= next(data.kingdom);
+  const waves = b => b < 16 ? 1 : 2;
+  const royal = cp => !cp?.chapter ? '' : cp.chapter < 13 || (cp.chapter >= 16 && !cp.wave) ? 'cub' : 'king';
+  const name = role => role === 'cub' ? '小星王子' : '日耀狮王';
+  const icon = (role, cls = 'icon') => '<img class="' + cls + '" src="' + window.SproutRoyals.icon(role) +
+    '" alt="' + name(role) + '" draggable="false">';
+  const cleared = (k, b) => b < k.cleared + 10;
+  const payout = (k, b) => cleared(k, b) ? 5 : 30 + 5 * Math.floor((b - 10) / 3);
+  function factor(k, b) {
+    const start = route(b).a;
+    // 先展示推荐例子，重玩优先补没看过的组合。
+    for (let j = 0; j < 9; j++) {
+      const a = (start - 1 + j) % 9 + 1;
+      if (!k.seen.includes(code(a, b))) return a;
+    }
+    return start;
+  }
+  function record(k, a, b) {
+    const id = code(a, b);
+    if (valid(a, 1, 9) && route(b) && !k.seen.includes(id)) k.seen.push(id);
+  }
+
+  // 星路只放十个可点的岛，徽章、连线和锁的位置均跟随同一组坐标。
+  const points = [[10,32],[30,21],[50,31],[70,20],[90,30],[90,72],[70,81],[50,70],[30,80],[10,70]];
+  function chart(data, selected, ui) {
+    const { art, btn, svg, header, dust } = ui;
+    const k = data.kingdom, cp = data.voyage;
+    const line = points.map(([x, y], i) => (i ? 'L' : 'M') + x + ' ' + y).join(' ');
+    const stops = routes.map(({ b, title, island }, i) => {
+      const [x, y] = points[i], lock = b > next(k), done = cleared(k, b);
+      const state = lock ? '未解锁' : cp?.chapter === b ? '继续' : done ? '已通关' : '出发';
+      const badge = lock ? svg('lock') : cp?.chapter === b ? svg('play') : done ? svg('check') : art('star');
+      return btn('selectStar:' + b, art(i === 9 ? 'crown' : 'isle' + island, 'orbit-isle') +
+        '<span>× ' + b + '</span><i>' + badge + '</i>', 'orbit-stop' + (lock ? ' sealed' : done ? ' lit' : ''),
+        title + ' × ' + b + '，' + state, 'style="left:' + x + '%;top:' + y + '%" aria-pressed="' +
+        (selected === b) + '" aria-disabled="' + lock + '"');
+    }).join('');
+    const cinema = btn('screening', art('book') + '乘法放映室', 'btn cinema-link');
+    const goal = k.cleared === 10 ? btn('lionPet', icon('cub') + (k.companion ? '让王子休息' : '带上王子'),
+      'btn pet-link', '', 'aria-pressed="' + k.companion + '"') : '<span>全部通关，和小星王子做伙伴！</span>';
+    return art('night', 'sky') + dust(50) + header('星狮王国', 'map', cinema) +
+      '<div class="orbit-layout"><section class="orbit-board"><div class="orbit-status"><b>9 × 19　进阶篇</b>' +
+      '<span>' + art('crown') + k.cleared + ' / 10</span></div><div class="orbit-track">' +
+      '<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="' + line +
+      '"/><path d="' + line + '" pathLength="100" stroke-dasharray=".65 1.5"/></svg>' +
+      stops + '</div><div class="orbit-goal">' + goal + '</div></section>' +
+      '<section class="orbit-detail" aria-live="polite">' + detail(data, selected, ui) + '</section></div>';
+  }
+  function detail(data, b, { art, btn, svg }) {
+    const track = route(b), k = data.kingdom;
+    const current = data.voyage?.chapter === b;
+    const pair = waves(b) === 2;
+    const role = royal({ chapter: b });
+    const go = current ? '继续冒险' : cleared(k, b) ? '再闯一次' : '出发';
+    const a = current ? data.voyage.factor : factor(k, b);
+    return '<div class="orbit-portrait' + (pair ? ' duo' : '') + '">' + icon(pair ? 'king' : role, 'sun-lion') +
+      (pair ? icon('cub', 'little-lion') : '') + '<b>' + (pair ? '星狮父子接力' : name(role)) +
+      '</b></div><div class="orbit-trip"><h2>' + track.title + '</h2><p>' + art('star') + '看动画　' + a +
+      ' × ' + b + '</p><small>每关看一次，不用答题</small>' +
+      btn('voyage:' + b, svg('play') + go, 'btn gold orbit-go') + '</div>';
+  }
+
+  // 九十个例子均可在放映室自由回看，不影响关卡、星星和金币。
+  function library(k, b, { art, btn, header, dust }) {
+    const selected = route(b);
+    const buttons = routes.map(({ b: number }) => btn('reel:' + number, '×' + number,
+      'reel-tab', '', 'aria-pressed="' + (b === number) + '"')).join('');
+    const films = Array.from({ length: 9 }, (_, j) => {
+      const a = j + 1, id = code(a, b), seen = k.seen.includes(id);
+      return btn('watch:' + id, art(seen ? 'star' : 'gem') + '<b>' + a + ' × ' + b + '</b>',
+        'film-btn' + (seen ? ' seen' : ''), '播放 ' + a + ' 乘 ' + b + (seen ? '，已看过' : ''));
+    }).join('');
+    return art('night', 'sky') + dust(35) + header('乘法放映室', 'kingdom', '<span class="film-count">' +
+      art('star') + k.seen.length + ' / 90</span>') + '<section class="film-room">' +
+      '<div class="reel-tabs">' + buttons + '</div><div class="film-body"><div class="film-host">' +
+      art('jump') + '<p>点一下，看 ' + selected.b + ' 的乘法！</p></div><div class="film-grid">' +
+      films + '</div></div></section>';
+  }
+  return { routes, route, unlocked, blank, clean, code, validCode, next, available, waves, royal, name, icon,
+    cleared, payout, factor, record, chart, detail, library };
+})();

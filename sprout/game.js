@@ -4,9 +4,11 @@
     view = $('#view'),
     layer = $('#layer'),
     S = window.SproutSound,
+    Pad = window.SproutPad,
     narrator = window.SproutNarrator,
     display = window.SproutScreen,
     X = window.Expedition,
+    K = window.SproutKingdom,
     L = window.Lessons;
   const src = (n) => window.sproutArt?.[n] || `assets/${n}.webp`;
   const art = (name, cls = 'icon', alt = '') =>
@@ -72,6 +74,9 @@
     buddyFacts: [],
     builds: {},
     checkpoint: null,
+    kingdom: K.blank(),
+    voyage: null,
+    kingdomLast: false,
     days: {},
     solveDays: {},
     drill: null,
@@ -91,6 +96,7 @@
     read: false,
     voiceStyle: 'standard',
     auto: false,
+    controls: Pad.clean(),
     autoFull: true,
     buddy: true,
     reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -113,7 +119,7 @@
     dirty = false,
     lastWrite = 0;
   function updatePosition() {
-    if (page !== 'field' || !field || run !== data.checkpoint || run.atGate || run.lost || run.boss) return;
+    if (page !== 'field' || !field || run !== (run?.chapter ? data.voyage : data.checkpoint) || run.atGate || run.lost || run.boss) return;
     const pos = field.position();
     if (pos.index !== run.idx) return;
     if (run.position?.x !== pos.x || run.position?.tile !== pos.tile || run.position?.index !== pos.index) {
@@ -135,9 +141,19 @@
   }
   const cleared = () => Object.keys(data.levels).length;
   data.expedition = X.clean(data.expedition, cleared());
+  data.controls = Pad.clean(data.controls);
   const machineBadges = (list) => [...new Set(Array.isArray(list) ? list : [])].filter(i => Number.isInteger(i) && i > 0 && i <= 9);
   data.machines = machineBadges(data.machines);
   X.normalize(data.checkpoint);
+  data.kingdom = K.clean(data.kingdom, data.levels);
+  const kingdomOpen = () => K.unlocked(data.levels);
+  if (data.voyage) {
+    const v = data.voyage;
+    if (!K.available(data, v.chapter) || v.n !== K.route(v.chapter).n ||
+        !Number.isInteger(v.factor) || v.factor < 1 || v.factor > 9) data.voyage = null;
+    else X.normalize(v);
+  }
+  const preferKingdom = () => kingdomOpen() && (!data.checkpoint || data.kingdomLast);
   const nextLevel = () => Math.min(cleared() + 1, 27);
   const levelStars = () => Object.values(data.levels).reduce((s, v) => s + v, 0);
   const progress = (key) => data.facts[key] || { total: 0, first: 0, streak: 0, miss: 0 };
@@ -176,8 +192,10 @@
   let page = '',
     panel = '',
     field = null,
+    gamePad = null,
     run = null,
     puzzle = null,
+    lesson = null,
     modalBack = null,
     returnFocus = null,
     toastTimer,
@@ -199,6 +217,7 @@
   }
   function studying() {
     if (panel === 'secret' || panel === 'nova') return !!$('.vault[data-active="true"]');
+    if (panel === 'starlab') return true;
     if (panel === 'dojo') return !!$('.dojo[data-running="true"]');
     if (panel === 'machine') return !!$('.machine-host[data-active="true"]');
     if (panel === 'puzzle') return !!run && !run.result;
@@ -350,6 +369,8 @@
   function clearModal() {
     study?.tick();
     quiet();
+    lesson?.destroy();
+    lesson = null;
     layer.innerHTML = '';
     view.inert = false;
     panel = '';
@@ -359,6 +380,7 @@
     if (studying()) study.touch();
   }
   function modal(title, html, back = clearModal, cls = '', name = 'info') {
+    gamePad?.reset();
     study.tick();
     $('#notice').classList.remove('show');
     const keep = panel === name;
@@ -372,12 +394,15 @@
     if (studying()) study.touch();
     else if (dirty) save();
   }
+  function closeField() {
+    gamePad?.destroy();
+    gamePad = null;
+    field?.destroy();
+    field = null;
+  }
   function goto(name, html, music = 'home') {
     flush();
-    if (field) {
-      field.destroy();
-      field = null;
-    }
+    closeField();
     clearModal();
     $('#notice').classList.remove('show');
     run = null;
@@ -422,16 +447,17 @@
       : '';
     const quick = warmup ? btn('warmup', art('jump') + warmLabel(), 'drill-resume btn') : '';
     const practiceLink = ordinary && quick ? '<div class="two-drills">' + ordinary + quick + '</div>' : ordinary + quick;
+    const cover = avatar ? 'field' : data.kid ? 'covernew' : 'cover';
     goto(
       'home',
-      art(avatar ? 'field' : data.kid ? 'covernew' : 'cover', 'sky') +
+      art(cover, 'sky') + (avatar ? '' : art(cover, 'cover-edge')) +
         (avatar ? hero('jump', 'custom-cover') : '') +
         dust(29) +
         `<div class="top"><div class="profile-tools">${playerCard()}${btn('days', '今日活动 <b data-today>' + shortTime() + '</b>', 'time-chip')}</div>${tools()}</div>
  <div class="home-body">
   ${art('logo', 'logo', '星芽奇旅 · 九九乘法大冒险')}
   ${rotateTip()}
-  ${btn('start', svg('play') + (data.checkpoint || cleared() ? '继续冒险' : '开始冒险'), 'start-btn')}
+  ${btn('start', svg('play') + (preferKingdom() ? (data.voyage ? '继续进阶' : '进阶冒险') : data.checkpoint || cleared() ? '继续冒险' : '开始冒险'), 'start-btn')}
   ${practiceLink}
   <nav class="home-nav" aria-label="冒险菜单">${[
     ['map', 'map', '冒险地图'],
@@ -478,12 +504,36 @@
       <div class="set-list">${items.map(([k, t]) => btn('toggle:' + k, `<span>${t}</span><i></i>`, 'toggle', '', 'role="switch" aria-checked="' + data[k] + '"')).join('')}
       ${btn('voices', '读题声音 · ' + narrator.profile(data.voiceStyle).name + svg('right'), 'toggle voice-change')}
       ${btn('challenge', '动作难度 · ' + X.difficulty[data.expedition.mode] + svg('right'), 'toggle difficulty-change')}</div>
- <div class="row">${btn('help', '怎么玩', 'btn small')}${btn('replayIntro', '重播开场', 'btn small')}${btn('backup', '存档', 'btn small')}</div>
+ <div class="row settings-links">${btn('pad', '手机操作', 'btn small blue')}${btn('help', '怎么玩', 'btn small')}${btn('replayIntro', '重播开场', 'btn small')}${btn('backup', '存档', 'btn small')}</div>
  ${canSave ? '' : '<p class="note">当前无法保存，请及时备份</p>'}`,
       clearModal,
       'settings',
       'settings',
     );
+  }
+  function controlBar(middle = '') {
+    return `<div class="control-bar">
+       <div class="move">${btn('left', svg('left'), 'round hold', '向左走')}${btn('right', svg('right'), 'round hold', '向右走')}</div>
+       ${middle}
+       <div class="actions">${btn('attack', art('gear0') + '<span>攻击</span>', 'round hold', '攻击，按住连发')}${btn('jump', svg('jump') + '<span class="jump-caption">跳跃</span>', 'round hold', '跳跃，连点可在空中连跳，按住滑翔过沟')}</div>
+     </div>`;
+  }
+  function padSettings() {
+    Pad.settings({
+      modal, art, btn, svg, controls: data.controls, sound: S,
+      back: page === 'field' ? showPause : settings,
+      change() {
+        if (gamePad) Pad.apply(view.querySelector('.control-bar'), data.controls);
+        save();
+      },
+    });
+  }
+  function practiceYard() {
+    window.SproutPractice.open({
+      modal, art, picture, sound: S, reduced: data.reduced, controls: data.controls,
+      back: padSettings, svg, btn, controlBar,
+      mount: (root, onKey, onWalk) => Pad.mount(root, onKey, onWalk, data.controls),
+    });
   }
   function voices() {
     modal('读题声音',
@@ -501,12 +551,14 @@
   function help(back = settings) {
     modal(
       '冒险小指南',
-      `<div class="explain"><p>${art('star')} 向右走，收集星星。按两次跳跃可以跳得更高，按住可以慢慢飘落。</p>
+      `<div class="explain"><p>${art('star')} 向右走，收集星星。空中也能一直点跳跃。过沟时按住跳跃，快掉下去会自动再跳，到了平台上方就能落地。</p>
+ <p>${art('kidjump')} 点「手机操作」可以去训练场。用儿童大按键时，左手滑动换方向，右手按住攻击滑到跳跃，边打边跳。</p>
  <p>${art('gear0')} 碰到发光的武器就能捡起。按住攻击键连续施法，点武器名切换。每升一级，武器都会强化。</p>
- <p>${art('hedgehog')} 看到叹号就快跳！刺猬会滚过来，松鼠会丢橡果，猫头鹰会俯冲。</p>
+ <p>${art('hedgehog')} 看到叹号就快跳！小怪发射的光球，可以跳过去，也能按住攻击打掉。</p>
  <p>${art('heart')} 第一关开箱前有云朵接住你。之后掉进深谷或爱心用光，可以从旗子复活。答对宝箱题能恢复一颗心。</p>
  <p>${art('rex')} 打开 5 个宝箱后挑战首领。看到「跳！」就起跳，看到「反击！」就攻击。连招要躲两次，打赢能拿金币买武器！</p>
- <p>${art('chest')} 第三个宝箱后自己选路。想吸星星就去花园，想连续跳就走云路。</p>
+ <p>${art('chest')} 第三个宝箱后自己选路。想吸星星就去花园，想滑翔得更远就走云路。</p>
+ <p>${art('crown')} 九九表 27 关通关后，地图里会出现星狮王国。进阶宝箱自动打开，第三个宝箱会放一次乘法动画。看完就能继续，不用答题。</p>
  <p>${art('isle3')} 九座岛藏着九个乘法机关。想试试星桥选路？点首页「九岛机关」里的灯塔。主线过桥后，星光会照亮首领的第一招。</p>
  <p>${art('jump')} 首领出招太快？点「小芽慢动作」放慢躲招。连败两次，还能跟小芽练一招！想考考爸爸，可以去图鉴的练习场造桥。</p>
  <p>${art('cup')} 完成一关得 1 枚星章。独立答对至少 3 题、收集至少 15 颗星星，各多得 1 枚。</p>
@@ -547,6 +599,7 @@
      : '暂时没有需要复习的错题'
  }</div>
  ${btn(hasBuddy() ? 'buddyPage' : 'buddy', art('star') + (hasBuddy() ? '六六星 · ' + buddyNames[buddyRank()] + '　伙伴成长' : '用 6 × 6 唤醒六六星') + svg('right'), 'companion')}
+ ${kingdomOpen() ? btn('kingdom', art('crown') + '星狮王国　' + data.kingdom.cleared + '/10 关　·　动画 ' + data.kingdom.seen.length + '/90' + svg('right'), 'companion') : ''}
  ${cleared() === 27 ? btn('award', art('cup') + '六六的通关奖状', 'btn gold') : ''}
  <div class="row">${btn('book', '口诀图鉴')}${weak().length ? btn('practice:weak', '复习错题', 'btn gold') : btn('practice:mixed', '练一练', 'btn gold')}</div>`,
       clearModal,
@@ -641,6 +694,104 @@
     }
   };
 
+  const kingdomUI = { art, btn, svg, header, dust };
+  const lockedTip = () => toast('先闯过九九冒险的 27 关，再去星狮王国吧！');
+  let selectedStar = 10;
+  function kingdom(b = data.voyage?.chapter || K.next(data.kingdom)) {
+    if (!kingdomOpen()) return lockedTip();
+    selectedStar = K.available(data, b) ? b : K.next(data.kingdom);
+    goto('kingdom', K.chart(data, selectedStar, kingdomUI));
+  }
+  function selectStar(b) {
+    if (page !== 'kingdom' || !K.route(b)) return;
+    if (!K.available(data, b)) return toast('闯过「' + K.route(b - 1).title + '」就能解锁啦！');
+    selectedStar = b;
+    for (const el of view.querySelectorAll('.orbit-stop'))
+      el.setAttribute('aria-pressed', String(el.dataset.do === 'selectStar:' + b));
+    $('.orbit-detail').innerHTML = K.detail(data, b, kingdomUI);
+  }
+  function startVoyage(b, replace = false) {
+    if (!K.available(data, b)) return;
+    const old = data.voyage;
+    if (old && old.chapter !== b && !replace) {
+      return modal('换一座岛吗？', '<p>换岛后「' + K.route(old.chapter).title +
+        '」要从头跑。收集的星星、金币和看过的动画都会保留。</p><div class="row">' +
+        btn('voyage:' + old.chapter, '继续原关卡') + btn('switchStar:' + b, '换岛', 'btn gold') +
+        '</div>', clearModal);
+    }
+    launch(K.route(b).n, false, false, b);
+  }
+  function screening(b = selectedStar) {
+    if (!kingdomOpen() || !K.route(b)) return;
+    goto('screening', K.library(data.kingdom, b, kingdomUI));
+  }
+  function showStars(a, b, after, continueLabel, back) {
+    if (!kingdomOpen() || panel || !K.route(b) || !Number.isInteger(a) || a < 1 || a > 9) return;
+    study.tick();
+    gamePad?.reset();
+    quiet();
+    $('#notice').classList.remove('show');
+    returnFocus = document.activeElement;
+    view.inert = true;
+    panel = 'starlab';
+    S.music('puzzle');
+    const leave = () => {
+      clearModal();
+      S.music(page === 'field' ? 'field' : page === 'victory' ? 'end' : 'home');
+    };
+    modalBack = () => { leave(); back?.(); };
+    lesson = window.SproutStarLab.open({
+      root: layer, art: src, a, b, reduced: data.reduced, sound: name => S.play(name), speak: data.read && !data.muted ? speak : null, continueLabel,
+      done() {
+        K.record(data.kingdom, a, b);
+        leave();
+        after();
+        save();
+      },
+    });
+    study.touch();
+  }
+  function openStarChest() {
+    // 自动奖励不经过答题流程，不会写进错题本、隔天复习或独立答对率。
+    const collect = () => {
+      if (!run?.atGate || !run.chapter) return;
+      if (run.idx === 2) run.watched = true;
+      run.battle.hp = Math.min(3, run.battle.hp + (X.aid(data.expedition) > 0 ? 2 : 1));
+      run.nextPower = ['magnet', 'wing', 'rainbow', 'magnet', ''][run.idx];
+      nextSection();
+    };
+    if (run.idx === 2 && !run.watched) {
+      showStars(run.factor, run.chapter, collect, '继续冒险', () => kingdom(run.chapter));
+    } else collect();
+  }
+  function finishVoyage() {
+    const b = run.chapter, a = run.factor, k = data.kingdom;
+    const first = !K.cleared(k, b);
+    if (!run.autoUsed) X.tune(data.expedition, true, !run.scarred);
+    if (first) {
+      k.cleared = b - 9;
+      if (b === 19) k.companion = true;
+      S.play('levelup');
+    }
+    data.voyage = null;
+    save();
+    page = 'victory';
+    const headline = b === 19 ? '六六，星狮王国通关啦！' : '六六，' + K.route(b).title + '过关啦！';
+    const message = b === 19 ? (first ? '小星王子加入队伍啦！' : '星狮父子期待下一次挑战！') :
+      (first ? '下一站　' + K.route(b + 1).title : '星星都收好啦！');
+    view.innerHTML = '<div class="screen victory coronation">' + art('night', 'sky') + dust(42) +
+      '<section class="prize-scroll"><h2>' + headline + '</h2><div class="prize-heroes">' +
+      art('photo', 'star-photo', '六六的通关照片') + art('kidjump', 'star-hero') + K.icon('cub', 'star-prince') +
+      '</div><div class="prize-note"><p>' + message + '</p><div>' + art('star') + ' +' + run.earned +
+      '　' + art('gold') + ' +' + run.goldWon + '</div>' +
+      btn('replayStar', svg('play') + a + ' × ' + b + ' = ' + a * b + '　重看', 'btn small') +
+      '</div><div class="row">' + btn('home', '回家') + btn('kingdom', '星狮王国') +
+      (b === 19 ? btn('screening', '乘法放映室', 'btn gold') : btn('voyage:' + (b + 1), '下一关', 'btn gold')) +
+      '</div></section></div>';
+    celebrate(88);
+    speak(headline);
+  }
+
   function map() {
     const points = [
       [15, 18],
@@ -658,7 +809,7 @@
       'map',
       art('field', 'sky') +
         dust() +
-        header('冒险地图') +
+        header('冒险地图', 'home', kingdomOpen() ? btn('kingdom', art('crown') + '9 × 19', 'btn gold kingdom-entry', '进入星狮王国 9 × 19 进阶篇') : counter()) +
         `<div class="route">
  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" fill="none" stroke="#397d9b80" stroke-width="1.4" stroke-linecap="round"/><path d="${path}" fill="none" stroke="white" stroke-width=".85" stroke-dasharray=".75 1.65" stroke-linecap="round"/></svg>
  ${points
@@ -695,7 +846,8 @@
             locked ? 'disabled' : '',
           );
         },
-      )}</div><p class="advanced-lock">${svg('lock')} 进阶篇　19 × 19　尚未开放</p>`,
+      )}</div>${kingdomOpen() ? btn('kingdom', art('crown') + '9 × 19　星狮王国', 'btn gold small') :
+        '<p class="advanced-lock">' + svg('lock') + '9 × 19　通关 27 关后解锁</p>'}`,
       clearModal,
       'stage-select',
     );
@@ -1062,7 +1214,7 @@
     if (!items[i] || (!data.owned.includes(i) && (homePick || !run.battle.picked.includes(i)))) return;
     if (data.owned.includes(i)) data.gear = i;
     if (homePick) {
-      if (data.checkpoint?.battle) data.checkpoint.battle.gear = i;
+      for (const cp of [data.checkpoint, data.voyage]) if (cp?.battle) cp.battle.gear = i;
       S.play('equip');
     } else field.equip(i);
     save();
@@ -1110,18 +1262,23 @@
   }
   const waves = (n) => Math.ceil(n / 9);
   const bossHealth = (n) => 2 + waves(n);
+  const waveCount = cp => cp.chapter ? K.waves(cp.chapter) : waves(cp.n);
+  const stageName = cp => cp.chapter ? '×' + cp.chapter + '　' + K.route(cp.chapter).title : label(cp.n);
+  const pet = () => data.kingdom.companion ? 'cub' : data.expedition.pet;
   const guardians = [
     ['rex', '熔岩龙王'],
     ['drake', '寒冰翼龙'],
     ['griffin', '金羽狮鹫'],
   ];
   function bossHUD() {
-    const [icon, title] = guardians[(run.n - 1 + run.wave) % 3];
+    const [icon, ordinary] = guardians[(run.n - 1 + run.wave) % 3];
+    const role = K.royal(run);
+    const title = role ? K.name(role) : ordinary;
     const board = $('.boss-meter');
     board.dataset.wave = String(run.wave + 1);
     board.innerHTML =
-      art(icon) +
-      `<div><b>${title} <small>第 ${run.wave + 1} / ${waves(run.n)} 战</small></b>
+      (role ? K.icon(role) : art(icon)) +
+      `<div><b>${title} <small>第 ${run.wave + 1} / ${waveCount(run)} 战</small></b>
       <div class="boss-health">${times(bossHealth(run.n), (i) => '<i class="' + (i < run.remaining ? 'full' : '') + '"></i>')}</div></div>
       <strong>${run.remaining}</strong>`;
     board.setAttribute('aria-label', title + '，还需命中' + run.remaining + '次');
@@ -1155,10 +1312,10 @@
   }
   function won() {
     // Credit a wave together with its checkpoint so a refresh cannot pay it twice.
-    const payout = data.levels[run.n] ? 5 : 20 + 5 * (waves(run.n) - 1);
+    const payout = run.chapter ? K.payout(data.kingdom, run.chapter) : data.levels[run.n] ? 5 : 20 + 5 * (waves(run.n) - 1);
     data.gold += payout;
     run.goldWon = (run.goldWon || 0) + payout;
-    if (run.wave + 1 === waves(run.n)) {
+    if (run.wave + 1 === waveCount(run)) {
       finish();
       return;
     }
@@ -1176,9 +1333,10 @@
     combatHUD();
     expeditionHUD();
     S.play('heal');
-    toast('+' + payout + ' 金币，爱心已满！');
+    toast('+' + payout + (run.chapter ? ' 金币，满血迎战日耀狮王！' : ' 金币，爱心已满！'));
     return {
       combat: run.battle,
+      royal: K.royal(run),
       wave: run.wave,
       remaining: run.remaining,
       auto: autoOn,
@@ -1199,8 +1357,7 @@
     }
     run.battle.hp = 0;
     delete run.position;
-    pointers.clear();
-    document.querySelectorAll('.pressed').forEach((el) => el.classList.remove('pressed'));
+    gamePad?.reset();
     $('#notice').classList.remove('show');
     combatHUD();
     save();
@@ -1209,12 +1366,12 @@
     const cliff = reason === 'fall';
     const coach = canCoach(run);
     const bossTip = '看到「跳！」就起跳，等「反击！」再攻击。<br>选小芽慢动作，躲招时会慢一点。';
-    const roadTip = (cliff ? '快到边缘再跳，空中还能再跳一次。' : '看到叹号就跳开，按住攻击键就能连续施法。') +
+    const roadTip = (cliff ? '快到边缘再跳，空中还能接着跳。' : '看到叹号就跳开，按住攻击键就能连续施法。') +
       '<br>' + (X.aid(data.expedition) > 0 ? '小芽来帮忙，下一次会多留一点准备时间。' : '六六，收集的星星已经存好啦！');
     modal(
       cliff ? '掉下悬崖了！' : '爱心用完了！',
       `<div class="fallen-art">${art('cloud')}${hero('idle')}${art('star')}${art('star')}</div>
-    <b>${label(run.n)}　·　${run.boss ? '首领战 ' + (run.wave + 1) + ' / ' + waves(run.n) : run.idx + ' / 5 个宝箱'}</b>
+    <b>${stageName(run)}　·　${run.boss ? '首领战 ' + (run.wave + 1) + ' / ' + waveCount(run) : run.idx + ' / 5 个宝箱'}</b>
     <p>${run.boss ? bossTip : roadTip}</p>
     ${run.boss ? '<div class="boss-help">' + btn('retrySlow', art('idle') + '小芽慢动作', 'btn blue') +
       (coach ? btn('dojo', art('jump') + '练一招', 'btn dojo-invite', '跟小芽练一招') : '') + '</div>' : ''}
@@ -1241,16 +1398,18 @@
       island: islandOf(run.n),
       stage: stageOf(run.n),
       wave: run.wave,
+      royal: K.royal(run),
       attack: run.missedAttack,
       back: () => gameOver(run.lost),
-      retry: () => launch(run.n, false, true),
+      retry: () => launch(run.n, false, true, run.chapter),
     });
   }
   function revive(cp, restart) {
     if (restart && !cp.boss) {
       // Keep coins and previously awarded answers. A retry never duplicates rewards.
       return {
-        ...makeRun(cp.n),
+        ...makeRun(cp.n, cp.chapter),
+        ...(cp.chapter ? { factor: cp.factor, watched: cp.watched } : {}),
         qs: cp.qs,
         coins: cp.coins.slice(),
         earned: cp.earned,
@@ -1272,14 +1431,15 @@
     delete fresh.lost;
     return fresh;
   }
-  function makeRun(n) {
-    const qs = review.campaign(islandOf(n), stageOf(n), data.recalls, StudyTime.day(), weak());
+  function makeRun(n, chapter) {
+    const qs = chapter ? [] : review.campaign(islandOf(n), stageOf(n), data.recalls, StudyTime.day(), weak());
     if (n === 7) {
       qs[3].options = shuffled([7, 9, 12]);
       qs[4].options = shuffled([13, 15, 16]);
     }
     return {
       n,
+      ...(chapter ? { chapter, factor: K.factor(data.kingdom, chapter) } : {}),
       qs,
       idx: 0,
       first: 0,
@@ -1294,15 +1454,18 @@
       atGate: false,
     };
   }
-  async function launch(n, restart = false, retryNow = false) {
-    // 刷新或导入后仍能选择陪练，只有明确再战才重新开始这一只首领。
-    const offer = !retryNow && data.checkpoint?.n === n && data.checkpoint.boss && data.checkpoint.lost;
-    const retry = !!(!offer && data.checkpoint?.n === n && data.checkpoint.lost);
+  async function launch(n, restart = false, retryNow = false, chapter = 0) {
+    if (chapter && (!K.available(data, chapter) || K.route(chapter).n !== n)) return;
+    // 两篇各保留一个断点。刷新或导入后仍能选择陪练。
+    const slot = chapter ? 'voyage' : 'checkpoint';
+    const cp = data[slot];
+    const returning = cp?.n === n && (!chapter || cp.chapter === chapter);
+    const offer = !retryNow && returning && cp.boss && cp.lost;
+    const retry = !!(!offer && returning && cp.lost);
     S.play(retry ? 'revive' : 'start');
     const island = islandOf(n),
       stage = stageOf(n);
-    const returning = data.checkpoint?.n === n;
-    const checkpoint = retry ? revive(data.checkpoint, restart) : returning ? data.checkpoint : makeRun(n);
+    const checkpoint = retry ? revive(cp, restart) : returning ? cp : makeRun(n, chapter);
     X.normalize(checkpoint);
     checkpoint.battle ??= freshCombat();
     checkpoint.paid ??= previousPayouts(checkpoint);
@@ -1312,29 +1475,28 @@
       art(window.SproutWorlds.sky(island, stage, !!checkpoint.boss), 'sky scene' + island) +
         `<div class="tint tint${island}"></div><canvas id="world" aria-label="向右移动，收集星星，寻找五个宝箱"></canvas>
  <div class="top"><div class="adventure-stats">
- <div class="level-info glass"><b>${label(n)}</b><div class="gems"></div></div>
+ <div class="level-info glass"><b>${stageName(checkpoint)}</b><div class="gems"></div></div>
  <div class="life-board"><span>Lv.${cleared() + 1}</span><div class="life-tray" role="img"></div></div></div>
  <div class="tools">${btn('collected', art('star') + '<b id="count">0</b>', 'starcounter cream', '本关收集的星星')}${soundBtn()}${round('pause', 'pause', '暂停')}</div></div>
  <div class="buffs">${btn('cycle', '<span class="equipped-art"></span><span id="gearName"></span>· 换', 'gear-cycle', '切换武器（K）')}<div id="ability"></div></div>
  <div class="magic-dock"></div><div class="secret-door"></div>
  ${checkpoint.boss ? '<div class="boss-meter" role="img"></div>' : ''}
- <div class="control-bar">
- <div class="move">${btn('left', svg('left'), 'round hold', '向左走')}${btn('right', svg('right'), 'round hold', '向右走')}</div>
- ${rotateTip('field')}
- <div class="guide">${checkpoint.boss ? '<div class="battle-call" role="status"></div>' : '<div class="how">← → 移动　空格跳跃　J 攻击　K 换武器</div>'}${btn('auto', '自动前进', 'btn small')}</div>
- <div class="actions">${btn('attack', art('gear0') + '<span>攻击</span>', 'round hold', '攻击')}${btn('jump', svg('jump'), 'round hold', '跳跃')}</div>
- </div>`,
+ ${controlBar(rotateTip('field') + '<div class="guide">' +
+   (checkpoint.boss ? '<div class="battle-call" role="status"></div>' : '<div class="how">← → 移动　空格跳跃　J 攻击　K 换武器</div>') +
+   btn('auto', '自动前进', 'btn small') + '</div>')}`,
       'field',
     );
     const canvas = $('#world'),
       sky = $('.field .sky');
     run = checkpoint;
+    if (chapter) $('.field').dataset.chapter = chapter;
     if (run.boss) {
       $('.field').classList.add('arena');
       canvas.setAttribute('aria-label', '首领战，按住 J 键攻击，空格跳跃躲避');
       bossHUD();
     }
     autoOn = run.autoOn ?? data.auto;
+    Pad.apply(view.querySelector('.control-bar'), data.controls);
     refreshHUD();
     const assets = {};
     try {
@@ -1348,6 +1510,7 @@
         'cloud',
         'star',
         'chest',
+        ...(chapter ? ['book'] : []),
         'gem',
         'heart',
         'crown',
@@ -1364,7 +1527,10 @@
       const custom = avatar ? await load(avatar) : null;
       const [bunnyIdle, bunnyJump] = tutorial ? await Promise.all([picture('idle'), picture('jump')]) : [];
       if (canvas !== $('#world')) return;
-      data.checkpoint = run;
+      if (data.kingdom.cleared === 10) assets.cub = await load(window.SproutRoyals.icon('cub'));
+      if (canvas !== $('#world')) return;
+      data[slot] = run;
+      data.kingdomLast = !!chapter;
       save();
       // 只在站稳且没有危险时介绍新伙伴。错过的发现仍可从本关手记查看。
       let safe = false, upcoming;
@@ -1387,6 +1553,7 @@
         }, 300);
       }
       field = window.createField(canvas, {
+        controls: data.controls,
         giftStep: n === 1 && !data.levels[1] ? step => {
           const screen = canvas.parentElement;
           if (!screen?.dataset.gift || screen.dataset.gift === step) return;
@@ -1413,9 +1580,10 @@
           const touch = matchMedia('(any-pointer: coarse)').matches;
           const cues = {
             right: '按住 → 向右走',
-            jump: touch ? '向右走，点 ↑ 跳' : '向右走，按空格跳',
+            jump: touch ? '向右走，按住黄键过沟' : '向右走，按住空格过沟',
             rescue: touch ? '跟小芽跳！点 ↑' : '跟小芽跳！按空格',
-            attack: touch ? '按住红色攻击键' : '按住 J 攻击',
+            attack: !touch ? '按住 J 攻击' : data.controls.autoAttack ? '靠近小怪自动打'
+              : data.controls.large ? '按住红键，滑到黄键跳' : '按住红色攻击键',
             go: '真棒！向右找宝箱',
           };
           if (step) screen.dataset.coach = step;
@@ -1425,6 +1593,8 @@
         },
         combat: run.battle,
         boss: run.boss,
+        advanced: !!chapter,
+        royal: K.royal(run),
         wave: run.wave,
         remaining: run.remaining,
         owned: data.owned,
@@ -1447,7 +1617,7 @@
         buddy: data.buddy && hasBuddy(),
         buddyRank: buddyRank(),
         form: X.active(data.expedition, run),
-        companion: data.expedition.pet,
+        companion: pet(),
         hat: data.expedition.hat,
         aid: X.aid(data.expedition),
         ward: run.ward,
@@ -1509,10 +1679,15 @@
           study.tick();
           run.atGate = true;
           delete run.position;
-          save();
+          if (!chapter || (idx === 2 && !run.watched)) save();
           showPuzzle();
         },
       });
+      gamePad = Pad.mount(canvas.parentElement, movement, fraction => {
+        if (panel || run?.lost) return;
+        if (autoOn) toggleAuto(false);
+        field.walkTo(fraction);
+      }, data.controls);
       if (offer) {
         field.pause(true);
         S.music('off');
@@ -1529,7 +1704,7 @@
         else if (run.boss && run.remaining > 0) toast('点亮起的按钮！');
         else if (returning) toast('欢迎回来，六六！从上次的地方继续吧。');
         else {
-          const greeting = tutorial
+          const greeting = chapter ? '小怪会发射光球！按住攻击打掉它，或跳过去！' : tutorial
             ? '六六，带小芽去开宝箱吧！'
             : stage === 1
               ? stories[island - 1]
@@ -1543,7 +1718,7 @@
     } catch (e) {
       if (canvas !== $('#world')) return;
       console.error(e);
-      modal('云路还没铺好', '<p>没能加载关卡，重试一次吧。</p>' + btn('level:' + n, '再试一次', 'btn gold'), home);
+      modal('云路还没铺好', '<p>没能加载关卡，重试一次吧。</p>' + btn(chapter ? 'voyage:' + chapter : 'level:' + n, '再试一次', 'btn gold'), home);
     }
   }
   function expeditionHUD() {
@@ -1570,7 +1745,7 @@
           ? '<span class="nova-btn">' + art('gem') + '保护 ' + Math.ceil(run.ward) + ' 秒</span>'
           : '');
     $('.secret-door').innerHTML =
-      !run.boss && run.idx >= 1 && e.gates[site.id] !== 3
+      !run.chapter && !run.boss && run.idx >= 1 && e.gates[site.id] !== 3
         ? btn(
             'secret',
             art('isle' + site.id) + '<span>' + site.door + '秘境</span>',
@@ -1583,7 +1758,7 @@
     save();
     if (page === 'field' && field) {
       const e = data.expedition;
-      field.dress(X.active(e, run), e.pet, e.hat, X.aid(e));
+      field.dress(X.active(e, run), pet(), e.hat, X.aid(e));
       expeditionHUD();
     }
   }
@@ -1591,8 +1766,7 @@
     if (!field || run?.lost || run?.atGate || run?.remaining === 0 || panel) return false;
     study.pause();
     field.pause(true);
-    pointers.clear();
-    document.querySelectorAll('.pressed').forEach((el) => el.classList.remove('pressed'));
+    gamePad?.reset();
     flush();
     return true;
   }
@@ -1665,12 +1839,23 @@
   }
   function enterVault(nova) {
     if (page !== 'field' || !run?.n || run.lost || panel) return;
+    if (!nova && run.chapter) return;
     if (nova && run.spells & X.spellsBit(run)) return toast('星光魔法已经用过啦！');
     if (!nova && (run.boss || run.idx < 1)) return toast('第一个宝箱后，留意天空里的小岛！');
     if (nova && !run.boss && !run.idx) return toast('打开第一个宝箱后获得魔法！');
     if (nova && !run.boss && run.idx === 1 && !run.discoveries.some(slot => slot >= 8))
       return toast('看到小怪时，魔法就会亮起来！');
     if (nova && !run.boss && !field?.targets()) return toast('这段路上的小怪已经走啦！');
+    if (run.chapter) {
+      // 进阶章的星光魔法直接施放，不能再弹出一道九九表题。
+      if (field?.starMagic()) {
+        run.spells |= X.spellsBit(run);
+        if (run.boss) S.play('starlight');
+        save();
+        expeditionHUD();
+      }
+      return;
+    }
     if (!holdField()) return;
     vaultRoom(nova, islandOf(run.n), resume, resume);
   }
@@ -1758,17 +1943,16 @@
     field.pause(true);
     S.play('pause');
     S.music('off');
-    document.querySelectorAll('.pressed').forEach((b) => b.classList.remove('pressed'));
     showPause();
   }
   function showPause() {
     modal(
       '冒险暂停',
-      `<p>${label(run.n)} · ${run.boss ? '首领战 ' + (run.wave + 1) + ' / ' + waves(run.n) : '已打开 ' + run.idx + ' / 5 个宝箱'}</p>
- <div class="pause-atlas">${btn('atlas', art('dragon') + '变身图鉴', 'btn small')}${btn('challenge', '动作 · ' + X.paceName(X.aid(data.expedition)), 'btn small')}${fullButton()}</div>
+      `<p>${stageName(run)} · ${run.boss ? '首领战 ' + (run.wave + 1) + ' / ' + waveCount(run) : '已打开 ' + run.idx + ' / 5 个宝箱'}</p>
+ <div class="pause-atlas">${btn('pad', '手机操作', 'btn small blue')}${btn('atlas', art('dragon') + '变身图鉴', 'btn small')}${btn('challenge', '动作 · ' + X.paceName(X.aid(data.expedition)), 'btn small')}${fullButton()}</div>
  ${run.boss ? btn('slow', art('idle') + '小芽慢动作 · ' + (run.slow ? '开' : '关') +
    (autoOn ? '（手动战斗时生效）' : ''), 'btn small slow-toggle' + (run.slow ? ' blue' : ''), '', 'aria-pressed="' + !!run.slow + '"') : ''}
- <div class="stack">${btn('resume', '继续冒险', 'btn gold')}<div class="row">${btn('armory', art('gear' + run.battle.gear) + '武器库', 'btn small')}${btn('map', '冒险地图', 'btn small')}${btn('home', '保存并回家', 'btn small')}</div></div>
+ <div class="stack">${btn('resume', '继续冒险', 'btn gold')}<div class="row">${btn('armory', art('gear' + run.battle.gear) + '武器库', 'btn small')}${btn(run.chapter ? 'kingdom' : 'map', run.chapter ? '星狮王国' : '冒险地图', 'btn small')}${btn('home', '保存并回家', 'btn small')}</div></div>
  <p class="note">今日活动 ${duration(today())} · 解题与搭建 ${solveTime(StudyTime.day())} · ${run.boss ? '首领战进度已保存' : '已记住最近的落脚点'}</p>`,
       resume,
       'pause',
@@ -1802,6 +1986,7 @@
   const questionText = (q) =>
     questionPrompt(q) + (['calc', 'pattern', 'memory'].includes(q.kind) ? q.equation : '');
   function showPuzzle() {
+    if (run.chapter) return openStarChest();
     document.querySelectorAll('.pressed').forEach((b) => b.classList.remove('pressed'));
     const q = run.qs[run.idx],
       memory = q.kind === 'memory';
@@ -1865,7 +2050,7 @@
     if (run.n && run.idx === 2)
       return `<div class="fork" role="group" aria-label="选一条路继续">
       ${btn('continue', art('star') + '<span>星星花园<small>磁力自动吸星</small></span>', 'trail-pick garden')}
-      ${btn('cloudPath', art('cloud') + '<span>飞翼云路<small>连续跳过长沟</small></span>', 'trail-pick skyway')}</div>`;
+      ${btn('cloudPath', art('cloud') + '<span>飞翼云路<small>滑翔得更远</small></span>', 'trail-pick skyway')}</div>`;
     return btn(
       'continue',
       (run.idx + 1 === run.qs.length ? (run.n ? '挑战首领' : '查看成果') : run.n ? '继续冒险' : '下一题') + svg('right'),
@@ -2053,13 +2238,16 @@
     else delete run.route;
     delete run.planks;
     delete run.filled;
+    nextSection();
+  }
+  function nextSection() {
     run.idx++;
     run.atGate = false;
     run.result = false;
     delete run.flipped;
     delete run.faceUp;
     delete run.seen;
-    if (run.idx === run.qs.length) {
+    if (run.idx === (run.chapter ? 5 : run.qs.length)) {
       if (!run.n) return finish();
       Object.assign(run, { idx: 4, boss: true, wave: 0, remaining: bossHealth(run.n), power: '' });
       run.battle.hp = 3;
@@ -2068,7 +2256,7 @@
       run.battle.defeated = [];
       delete run.position;
       save();
-      launch(run.n);
+      launch(run.n, false, false, run.chapter);
       return;
     }
     if (run.n) {
@@ -2077,7 +2265,7 @@
       delete run.battle.shieldSpent;
       run.battle.defeated = [];
       save();
-      clearModal();
+      if (panel) clearModal();
       puzzle = null;
       if (run.n === 1 && run.idx === 1 && !data.levels[1]) $('.field').dataset.gift = 'magnet';
       refreshHUD();
@@ -2086,9 +2274,13 @@
       if (data.expedition.form === 'rainbow') field.dress('rainbow');
       study.touch();
       toggleAuto(autoOn);
+      if (run.chapter) {
+        if (run.idx === 3) toast('星阵点亮！带上彩虹冲刺吧！');
+        return;
+      }
       toast(
         run.n === 7 && run.idx === 4 ? '带上 12 颗星，去灯塔接小芽！' :
-        { magnet: '星星会自己飞过来！', wing: '连续按跳跃，可以一直飞！', rainbow: '加速、吸星、连续跳跃！' }[
+        { magnet: '星星会自己飞过来！', wing: '按住跳跃，能滑翔得更远！', rainbow: '加速、吸星、滑翔更远！' }[
           run.power
         ],
       );
@@ -2143,12 +2335,12 @@
     clearTimeout(toastTimer);
     $('#notice').classList.remove('show');
     clearModal();
-    field?.destroy();
-    field = null;
+    closeField();
     puzzle = null;
     S.music('end');
     S.play('win');
     if (run === data.warmup) return finishWarmup();
+    if (run.chapter) return finishVoyage();
     const n = run.n,
       coins = run.coins.length;
     const score = 1 + (run.first >= 3) + (coins >= 15);
@@ -2177,7 +2369,7 @@
             : '练习完成！';
     const action = n
       ? final
-        ? btn('map', '冒险地图', 'btn gold')
+        ? btn('kingdom', '9 × 19 进阶篇', 'btn gold')
         : btn('level:' + (n + 1), stageOf(n) === 3 ? '下一座岛' : '下一关', 'btn gold')
       : run.mode === 'weak' && !weak().length
         ? btn('report', '看看成长记录', 'btn gold')
@@ -2204,6 +2396,7 @@
    <div class="medals">${badges}</div><p class="next-hint">${nextHint}</p>
    ${levelup}
    <div class="discoveries">${unlocked}
+    ${final ? btn('map','冒险地图','mini-link') : ''}
     ${btn('journal', art('book') + '本关手记', 'mini-link')}
     ${data.expedition.gates[site.id] !== 3 ? btn('detour',art('isle' + site.id) + site.door + '秘境','mini-link detour') : ''}
    </div>` : `${souvenir}
@@ -2252,7 +2445,7 @@
   function backup() {
     modal(
       '本地存档',
-      `<p>备份冒险、普通练习和隔天挑战进度，以及星星、金币、武器、活动与解题时长、设置等。备份里不包含照片。</p><div class="stack">${btn('export', '下载存档', 'btn gold')}${btn('import', '读取存档')}${btn('reset', '重新开始', 'btn small')}</div><p class="note">读取存档会替换当前进度，建议先下载备份。</p>`,
+      `<p>备份九九冒险、9 × 19 进阶篇、普通练习和隔天挑战进度，以及星星、金币、武器、活动与解题时长、设置等。备份里不包含照片。</p><div class="stack">${btn('export', '下载存档', 'btn gold')}${btn('import', '读取存档')}${btn('reset', '重新开始', 'btn small')}</div><p class="note">读取存档会替换当前进度，建议先下载备份。</p>`,
       settings,
       'backup',
     );
@@ -2273,6 +2466,7 @@
       return x;
     };
     const d = defaults();
+    d.controls = Pad.clean(raw.controls);
     d.voiceStyle = narrator.profile(raw.voiceStyle).id;
     for (const target of targets) {
       const valid = ways(target);
@@ -2295,6 +2489,7 @@
     for (const k of ['stars', 'practice', 'best']) d[k] = num(raw[k]);
     d.fx = num(raw.fx, 5);
     for (let i = 1; i <= 27 && raw.levels[i]; i++) d.levels[i] = num(raw.levels[i], 3);
+    d.kingdom = K.clean(raw.kingdom, d.levels);
     d.expedition = X.clean(raw.expedition, Object.keys(d.levels).length);
     d.machines = machineBadges(raw.machines);
     d.gold = num(raw.gold ?? 0);
@@ -2316,12 +2511,16 @@
     d.buddyFacts = [...new Set(Array.isArray(raw.buddyFacts) ? raw.buddyFacts : [])]
       .filter((k) => typeof k === 'string' && /^[1-9]x[1-9]$/.test(k) && d.facts[k]?.first)
       .slice(0, 9);
-    for (const name of ['checkpoint', 'drill', 'warmup']) {
+    for (const name of ['checkpoint', 'drill', 'warmup', 'voyage']) {
       const c = raw[name];
       if (!c) continue;
-      const n = name === 'checkpoint' ? num(c.n, Math.min(Object.keys(d.levels).length + 1, 27)) : null;
-      if ((name === 'checkpoint' && !n) || !Array.isArray(c.qs)) throw Error();
-      const count = c.qs.length;
+      const advanced = name === 'voyage';
+      const fieldRun = name === 'checkpoint' || advanced;
+      const n = fieldRun ? num(c.n, Math.min(Object.keys(d.levels).length + 1, 27)) : null;
+      if ((fieldRun && !n) || !Array.isArray(c.qs)) throw Error();
+      if (advanced && (!K.available(d, c.chapter) || K.route(c.chapter).n !== n || c.qs.length ||
+        !num(c.factor, 9) || c.result || (c.atGate && c.idx !== 2))) throw Error();
+      const count = advanced ? 5 : c.qs.length;
       if (name === 'warmup') {
         if (count < 1 || count > 5 || (c.mode !== 'recall' && !(c.mode === 'bonus' && count === 1))) throw Error();
       } else if (count !== 5 || (name === 'drill' && c.mode === 'recall' && raw.warmup)) throw Error();
@@ -2356,10 +2555,16 @@
         waking: !!c.waking,
         buddyUp: !!c.buddyUp,
         flipped: !!c.flipped,
-        seen: ids(c.seen || [], 2).filter((i) => qs[c.idx].options[i] !== qs[c.idx].answer),
+        seen: advanced ? [] : ids(c.seen || [], 2).filter((i) => qs[c.idx].options[i] !== qs[c.idx].answer),
       });
+      if (advanced) {
+        saved.chapter = c.chapter;
+        saved.factor = c.factor;
+        saved.watched = c.watched === true || c.idx > 2;
+        if (saved.flipped) throw Error();
+      }
       if (c.faceUp === true && saved.flipped && qs[saved.idx].kind === 'memory') saved.faceUp = true;
-      if (n === 17 && !saved.idx && c.filled) saved.filled = true;
+      if (!advanced && n === 17 && !saved.idx && c.filled) saved.filled = true;
       if (n === 7 && saved.idx === 3 && c.planks != null) saved.planks = num(c.planks, 12);
       if (n && saved.idx === 3 && ['magnet', 'wing'].includes(c.route) && saved.power === c.route)
         saved.route = c.route;
@@ -2372,7 +2577,7 @@
               c.single.options.every(v=>Number.isInteger(v) && v>=1 && v<=81) && c.single.options.includes(3))
             saved.single.options = c.single.options;
         }
-        if (saved.atGate && c.machine && window.Machines.match(saved)) saved.machine = window.Machines.clean(c.machine);
+        if (!advanced && saved.atGate && c.machine && window.Machines.match(saved)) saved.machine = window.Machines.clean(c.machine);
         for (const key of ['discoveries', 'scarred', 'autoUsed', 'spells', 'fuel', 'ward']) saved[key] = c[key];
         X.normalize(saved);
         if (c.boss) {
@@ -2380,7 +2585,7 @@
           saved.boss = true;
           if (c.slow === true) saved.slow = true;
           if (n === 7 && c.bridgeLight === true) saved.bridgeLight = true;
-          saved.wave = num(c.wave, waves(n) - 1);
+          saved.wave = num(c.wave, waveCount(saved) - 1);
           saved.remaining = num(c.remaining, bossHealth(n));
           saved.goldWon = num(c.goldWon ?? 0, 90);
           if (c.bossLosses && window.BossDojo?.valid(c.missedAttack)) {
@@ -2482,7 +2687,7 @@
     }
     const [name, arg] = id.split(':'),
       i = Number(arg);
-    if (data.autoFull && ['start', 'level', 'switch', 'warmup', 'keepPractice', 'practice', 'machine', 'bridge', 'maker'].includes(name))
+    if (data.autoFull && ['start', 'level', 'switch', 'voyage', 'switchStar', 'warmup', 'keepPractice', 'practice', 'machine', 'bridge', 'maker'].includes(name))
       display.enter();
     if (
       ![
@@ -2522,7 +2727,10 @@
         $('#app').classList.add('rotate-muted');
         break;
       case 'start':
-        askLevel(data.checkpoint?.n || nextLevel());
+        if (preferKingdom()) {
+          if (data.voyage) launch(data.voyage.n, false, false, data.voyage.chapter);
+          else kingdom();
+        } else askLevel(data.checkpoint?.n || nextLevel());
         break;
       case 'sound':
         if (!data.music && !data.sfx && !data.read) {
@@ -2543,6 +2751,12 @@
         break;
       case 'settings':
         settings();
+        break;
+      case 'pad':
+        padSettings();
+        break;
+      case 'yard':
+        practiceYard();
         break;
       case 'voices':
         voices();
@@ -2574,7 +2788,7 @@
       case 'toggle':
         data[arg] = !data[arg];
         if (arg === 'autoFull' && data.autoFull) display.reset();
-        if (arg === 'auto' && data.checkpoint) data.checkpoint.autoOn = data.auto;
+        if (arg === 'auto') for (const cp of [data.checkpoint, data.voyage]) if (cp) cp.autoOn = data.auto;
         if (data[arg] && ['music', 'sfx', 'read'].includes(arg)) data.muted = false;
         sync();
         save();
@@ -2669,7 +2883,7 @@
         if (panel === 'retry' && run?.lost) {
           if (name === 'retrySlow' && run.boss) run.slow = true;
           else delete run.slow;
-          launch(run.n, name === 'retryLevel', true);
+          launch(run.n, name === 'retryLevel', true, run.chapter);
         }
         break;
       case 'upload':
@@ -2695,6 +2909,39 @@
         break;
       case 'home':
         home();
+        break;
+      case 'kingdom':
+        kingdom();
+        break;
+      case 'selectStar':
+        selectStar(i);
+        break;
+      case 'voyage':
+      case 'switchStar':
+        startVoyage(i, name === 'switchStar');
+        break;
+      case 'lionPet':
+        if (page === 'kingdom' && data.kingdom.cleared === 10) {
+          data.kingdom.companion = !data.kingdom.companion;
+          save();
+          kingdom(selectedStar);
+          toast(data.kingdom.companion ? '小星王子来陪你啦！' : '小星王子回家了，原来的伙伴回来啦！');
+        }
+        break;
+      case 'screening':
+        screening(run?.chapter || selectedStar);
+        break;
+      case 'reel':
+        screening(i);
+        break;
+      case 'watch':
+        if (page === 'screening' && K.validCode(i)) {
+          const b = Math.floor(i / 10);
+          showStars(i % 10, b, () => screening(b), '返回片单');
+        }
+        break;
+      case 'replayStar':
+        if (page === 'victory' && run?.chapter) showStars(run.factor, run.chapter, () => {}, '返回奖励');
         break;
       case 'map':
         map();
@@ -2847,11 +3094,7 @@
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-do]');
-    if (b?.dataset.do === 'attack' && e.detail === 0) {
-      movement('attack', true);
-      movement('attack', false);
-      return;
-    }
+    if (b?.classList.contains('hold')) return;
     if (b && !b.disabled) action(b.dataset.do, b);
   });
   function syncFullscreen() {
@@ -2873,34 +3116,12 @@
     Space: 'jump',
     KeyJ: 'attack',
   };
-  const pointers = new Map();
   function movement(code, down) {
     if (!field || panel || run?.lost) return;
     if (down && (code === 'right' || code === 'left') && autoOn) toggleAuto(false);
     field.key(code, down);
-    $(`[data-do="${code}"]`)?.classList.toggle('pressed', down);
   }
-  document.addEventListener('pointerdown', (e) => {
-    S.unlock();
-    if (!field || panel || run?.lost) return;
-    const b = e.target.closest('.hold');
-    if (b) {
-      e.preventDefault();
-      b.setPointerCapture(e.pointerId);
-      pointers.set(e.pointerId, b.dataset.do);
-      movement(b.dataset.do, true);
-    }
-    if (e.target.id === 'world') {
-      if (autoOn) toggleAuto(false);
-      field.walkTo(e.clientX / e.target.clientWidth);
-    }
-  });
-  for (const evt of ['pointerup', 'pointercancel', 'lostpointercapture'])
-    document.addEventListener(evt, (e) => {
-      const code = pointers.get(e.pointerId);
-      pointers.delete(e.pointerId);
-      if (code && ![...pointers.values()].includes(code)) movement(code, false);
-    });
+  document.addEventListener('pointerdown', S.unlock);
   document.addEventListener('keydown', (e) => {
     S.unlock();
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -2921,6 +3142,8 @@
       if (e.repeat) return;
       if (modalBack) modalBack();
       else if (page === 'field') pause();
+      else if (page === 'screening') kingdom(selectedStar);
+      else if (page === 'kingdom') map();
       else if (page === 'bridge' || page === 'maker') book(false);
       else if (page !== 'home') home();
       return;
@@ -2961,7 +3184,7 @@
     }
     if (page === 'field' && keyMap[e.code]) {
       e.preventDefault();
-      if (!e.repeat) movement(keyMap[e.code], true);
+      if (!e.repeat) gamePad?.keyboard(e.code, keyMap[e.code], true);
       return;
     }
     if (e.repeat || e.target.closest('button')) return;
@@ -2969,11 +3192,10 @@
     if (page === 'field' && e.key.toLowerCase() === 'p') pause();
   });
   document.addEventListener('keyup', (e) => {
-    if (keyMap[e.code]) movement(keyMap[e.code], false);
+    if (keyMap[e.code]) gamePad?.keyboard(e.code, keyMap[e.code], false);
   });
   window.addEventListener('blur', () => {
-    for (const k of ['left', 'right', 'jump', 'attack']) movement(k, false);
-    pointers.clear();
+    gamePad?.reset();
     flush();
   });
   // All meaningful changes are saved immediately. Closing an idle tab must not overwrite newer progress.
@@ -3003,7 +3225,7 @@
     const n = data.checkpoint?.n || nextLevel();
     const prompt =
       cleared() === 27
-        ? '九座岛都亮了，今天去哪里看看？'
+        ? '星狮王国的大门开啦，六六，出发吧！'
         : data.checkpoint || cleared()
           ? `接着探索${islands[islandOf(n) - 1]}吧！`
           : '跟小芽一起，点亮九座浮岛！';

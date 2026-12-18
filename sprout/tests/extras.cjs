@@ -90,14 +90,21 @@ async function test(page) {
   await click('leavePractice');
   await click('home');
   await click('settings');
+  await click('pad');
+  await page.locator('[data-pad="size"][data-index="2"]').click();
+  await page.locator('[data-pad="autoAttack"]').click();
+  await page.getByRole('button',{name:'完成',exact:true}).click();
   await click('backup');
   const before = await state();
+  assert.equal(before.controls.size, 2);
+  assert.equal(before.controls.autoAttack, true);
   const [download] = await Promise.all([page.waitForEvent('download'), click('export')]);
   const buffer = await readFile(await download.path());
   assert.deepEqual(JSON.parse(buffer), before);
   await click('reset');
   await page.locator('#confirm').click();
   assert.equal((await state()).stars, 0);
+  assert.equal((await state()).controls.autoAttack, false);
   await click('settings');
   await click('backup');
   await chooseFile('import', { name: 'test.json', mimeType: 'application/json', buffer });
@@ -116,6 +123,7 @@ async function test(page) {
     'gold',
     'gear',
     'owned',
+    'controls',
   ])
     assert.deepEqual(after[name], before[name]);
   const route = (s) => [

@@ -6,6 +6,43 @@ const { pathToFileURL } = require('node:url');
 const { resolve } = require('node:path');
 const shots = process.env.SPROUT_SHOTS;
 const engine = process.env.SPROUT_WEBKIT;
+// 同一个结算页从横屏转到竖屏，再切换到全屏，检查动画和手势都不会挪走卡片。
+async function checkVictory(page) {
+  const cdp = !engine && await page.context().newCDPSession(page);
+  await page.evaluate(() => document.documentElement.classList.remove('reduced'));
+  for (const [width,height] of [[874,358],[402,776],[874,402]]) {
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(([w,h]) => innerWidth === w && innerHeight === h, [width,height], {polling:25});
+    if (cdp) {
+      const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+      const x = width/2, y = height/2;
+      await touch('touchStart', [{x,y}]);
+      for (let i=1;i<=8;i++) await touch('touchMove', [{x:x-16*i,y:y-14*i}]);
+      await touch('touchEnd', []);
+      const pair = d => [{x:x-d,y,id:1},{x:x+d,y,id:2}];
+      await touch('touchStart', pair(35));
+      for (const d of [55,80,110,150,110,80,55,25]) await touch('touchMove', pair(d));
+      await touch('touchEnd', []);
+      await page.touchscreen.tap(25,60);
+      await page.touchscreen.tap(25,60);
+    }
+    const state = await page.evaluate(() => {
+      const card = document.querySelector('.result');
+      const blocked = (type,count) => {
+        const event = new Event(type,{cancelable:true,bubbles:true});
+        event.touches = Array(count);
+        return !card.dispatchEvent(event);
+      };
+      const moved = [document.scrollingElement,document.querySelector('.victory'),card].some(el =>
+        el.scrollLeft || el.scrollTop || el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight);
+      return {moved,scale:visualViewport.scale,drag:blocked('touchmove',1),
+        pinch:blocked('touchmove',2),gesture:blocked('gesturestart',2)};
+    });
+    assert.deepEqual(state,{moved:false,scale:1,drag:true,pinch:true,gesture:true},width+'×'+height+' 结算页');
+  }
+  await page.evaluate(() => document.documentElement.classList.add('reduced'));
+  await page.setViewportSize({width:844,height:390});
+}
 async function play(browser) {
   const page = await browser.newPage({
     viewport:{width:844,height:390}, timezoneId:'Asia/Shanghai', reducedMotion:'reduce',
@@ -98,6 +135,7 @@ async function play(browser) {
   assert.deepEqual((await read()).machines,[1]);
   assert.equal(await page.locator('.medal-slot .unlit').count(),1);
   await layout('result','.journal-result button');
+  await checkVictory(page);
   await act('journal');await snap('summary');
   assert.equal(await page.locator('.story-line').count(),5);
   await act('lookFriends');await wait('.atlas');await act('close');await wait('.journal-sheet');await act('close');
@@ -105,7 +143,7 @@ async function play(browser) {
   await act('home');await act('machines');
   assert.equal(await page.locator('.earned-stamp').count(),1);
   assert.deepEqual(errors,[]);
-  console.log('九岛入口、亲子补桥和反问、首关选题与切回、结算手记、星章和秘境、五种窗口布局均通过');
+  console.log('九岛入口、亲子补桥和反问、首关选题与切回、结算手记、星章和秘境、窗口布局与结算页防误拖均通过');
 }
 (async()=>{
   const b = engine ? await webkit.launch({executablePath:engine}) : await chromium.launch({channel:'chrome'});
