@@ -151,11 +151,13 @@
       chill: 0,
       slow: 0,
       shield: false,
+      rainShield: !boss && !rehearsal && options.rainShield === true,
       dreamShield: options.sleepSpent === true && options.dreamShield === true && !rehearsal,
       form: '',
       dir: hero.dir || 1,
     };
     let time = 0,
+      rainStrike = boss && !rehearsal && options.rainStrike === true,
       learningUntil = 0,
       nextWarning = 0,
       shieldSpent = !!options.shieldSpent,
@@ -166,7 +168,7 @@
       won = false;
     function setForm(id) {
       s.form = forms.has(id) && !rehearsal ? id : '';
-      s.shield = s.dreamShield || (!shieldSpent && enchanted(s.form, 'knight'));
+      s.shield = s.rainShield || s.dreamShield || (!shieldSpent && enchanted(s.form, 'knight'));
     }
     setForm(options.form);
     function warningTime(seconds) {
@@ -263,6 +265,7 @@
         ...(burstSpent ? { burstSpent: true } : {}),
         ...(sleepSpent ? { sleepSpent: true } : {}),
         ...(s.dreamShield ? { dreamShield: true } : {}),
+        ...(s.rainShield ? { rainShield: true } : {}),
       };
     }
     function event(type, source, m, gear = s.gear, extra) {
@@ -333,7 +336,7 @@
         (hero.x < (s.pickup ? schoolTile.end : schoolTile.x) || hero.on?.rescue || time < learningUntil)
       )
         return true;
-      return !boss && (hero.x < road.start + 124 || hero.x >= road.gate - 64);
+      return !boss && (hero.x < road.start + 124 || hero.x >= (road.forkStart ?? road.gate - 45) - 19);
     }
     function hurt(m) {
       if (auto || safe() || !s.hp || s.invincible > 0) return;
@@ -344,8 +347,9 @@
         return;
       }
       if (s.shield) {
-        // 先用深眠的额外护盾，换变身不会补发这两种护盾。
-        if (s.dreamShield) s.dreamShield = false;
+        // 先用彩虹护盾，再用深眠和骑士护盾，切换变身不会补发。
+        if (s.rainShield) s.rainShield = false;
+        else if (s.dreamShield) s.dreamShield = false;
         else shieldSpent = true;
         setForm(s.form);
         s.invincible = 1.55;
@@ -873,10 +877,17 @@
         event('shell', m, m);
         return;
       }
-      const amount = boss ? 1 : auto ? max(power, Math.ceil(m.maxHp / 2)) : power;
+      // 仅第一个有效反击窗口能触发，不会把最后一击一并跳过。
+      const strike = rainStrike && m.hp >= 3;
+      const amount = boss ? (strike ? 2 : 1) : auto ? max(power, Math.ceil(m.maxHp / 2)) : power;
       m.hp = max(0, m.hp - amount);
       m.flash = 0.125;
       if (boss) {
+        if (rainStrike) {
+          rainStrike = false;
+          options.strikeSpent?.();
+          if (strike) event('burst', m, m, ball.gear, { radius: 245 });
+        }
         signal(m, 'guard');
         event('hit', m, m, ball.gear);
       }
