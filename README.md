@@ -55,9 +55,11 @@
 
 ![小龙王子请六六选故事的结局](sprout/preview/灵宠乐园.jpg)
 
+[听六只灵宠和六六打招呼](sprout/preview/灵宠问候试听.mp3)。小龙王子说起小火苗有点得意，熔岩龙王憨厚，寒冰翼龙轻柔。金羽狮鹫像个爱飞的哥哥，日耀狮王沉稳，小星王子会撒娇。六只伙伴各有 23 段普通话配音，击掌、重试、捡星星和求助时也有各自的说法。
+
 - **点亮四颗心**　摸摸头、点「击个掌」后拍一下爪子，再聊完两段故事。点爱心可以查看记录、补做互动或改选结局。每只灵宠有自己的记录，点满四颗心，冒险时就会有星光围绕它。互动不花星星，也不计作答题。
 - **路上打招呼**　点随行灵宠，或按 **H**。它会在出发、捡星星和重新挑战时说话。读题时会让出声音，暂停时也会停下来。
-- **想安静玩**　在乐园点「伙伴声音」，或在声音设置里关闭「灵宠说话」。气泡字幕仍然保留。98 句普通话使用内置合成语音，口型跟着音量变化，离线也能听，不需要麦克风。
+- **想安静玩**　在乐园点「伙伴声音」，或在声音设置里关闭「灵宠说话」。气泡字幕仍然保留。138 段合成语音和口型都内置在游戏里，离线也能听，不需要麦克风。
 
 | 过了哪一关 | 可以带上谁 |
 | --- | --- |
@@ -405,6 +407,7 @@ node sprout/tests/melee.cjs index.html
 node sprout/tests/rangedplay.cjs index.html
 node sprout/tests/pets.cjs index.html
 node sprout/tests/companions.cjs index.html
+node sprout/tests/petvoices.cjs index.html
 node sprout/tests/extras.cjs index.html
 node sprout/tests/journey.cjs index.html
 node sprout/tests/progress.cjs index.html
@@ -443,7 +446,7 @@ node sprout/tests/music.cjs index.html
 - `forge.cjs` 验证工坊试招、购买、装备与存档。`forge.test.cjs` 和 `weapons.test.cjs` 检查各路线的进化条件、招式和首领战。
 - `forge-tabs.cjs` 在关内武器库和首页商店测试标签边缘、连续切换和试招中换页。Chrome 另测手指偏移 16 像素后抬起、拖出和取消触摸。
 - `trials.test.cjs` 遍历全部 24 次进化。`trials.cjs`、`recall.cjs` 验证触摸、键盘、重试、即刻存档及勋章发放、兑换、跨日失效。`combat-math.cjs` 和 `egg-weapons.test.cjs` 检查弯刀交换律与爆裂充能。
-- `companions.cjs` 逐只检查伙伴语音、口型、故事、触摸和静音。`petface.test.cjs`、`petsound.test.cjs` 检查表情与音频播放。改动 `sprout/petlines.js` 后，在装有婷婷普通话和 ffmpeg 的 macOS 上先运行 `node sprout/make-petvoices.mjs`，再运行 `node sprout/build.mjs`。常规构建复用离线语音包。
+- `companions.cjs` 逐只检查伙伴语音、口型、故事、触摸和静音。`petface.test.cjs`、`petsound.test.cjs` 检查表情与音频播放。`petvoices.cjs` 离线解码并逐句比对实际播放的音频、字幕、片段边界和口型。
 - `pets.cjs` 检查伙伴选择、星星不足、取消、扣星、刷新后重看、代答记录、进阶选答与存档导入。`spiritlab.test.cjs` 检查分步讲解的算式与答案。
 
 - `mobilecontrols.cjs` 用多点触摸验证滑动换向、连发中跳跃、单独松开、转屏复位和误触防护。`padsettings.cjs` 验证按键自定义、存档恢复和训练场隔离。跳跃时机、附近小怪和训练保护由 `assist.test.cjs` 覆盖。
@@ -466,10 +469,26 @@ node sprout/tests/music.cjs index.html
 
 图画为本作生成，主题曲使用本地合成的乐器，经典配乐和音效由 Web Audio 实时合成。游戏内嵌的简体中文圆体为 [霞鹜 975 圆体](https://github.com/lxgw/975Yuan) 700 字重的网页字体子集，[字体授权](sprout/assets/FontLicense.txt) 也包含在单文件中。新增汉字可以用 FontTools 从原字体重新生成 `assets/yuan.woff2`。
 
-仓库结构：
+### 重做灵宠配音
+
+日常构建复用已有的 `assets/petvoices.mp3` 和 `petvoices.js`。只有更改[灵宠台词](sprout/petlines.js)或[角色声线](sprout/render-petvoices.py)才需要重做。六种声音由文字描述和原创样句合成，不使用真人录音。读题声音独立设置。
+
+本次制作使用 Apple 芯片、Python 3.12、`mlx-audio==0.6.12`、`mlx==0.33.0`、NumPy、SoundFile 和 FFmpeg。先将 `mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit` 和 `mlx-community/Qwen3-TTS-12Hz-1.7B-Base-4bit` 准备在本地，分别用 `DESIGN` 和 `BASE` 指向这两个目录。模型和中间文件均留在游戏外。
+
+```sh
+studio=$(mktemp -d)
+python3 sprout/render-petvoices.py --design "$DESIGN" --base "$BASE" --out "$studio"
+node sprout/make-petvoices.mjs "$studio/raw"
+node sprout/build.mjs
+node sprout/tests/petvoices.cjs index.html
+```
+
+也可以用 `node sprout/make-petvoices.mjs --script` 导出台词清单，保存成录音目录中的 `script.json`。按清单里的键名准备同名 WAV 文件，例如 `prince.greet.wav`，即可跳过 Python 合成。打包器会核对清单、统一响度、从解码后的语音生成每秒 20 帧的口型，并更新问候试听。
+
+### 仓库结构
 
 ```
-├── index.html            # 构建产物：完整单文件游戏（约 10 MB，勿手改）
+├── index.html            # 构建产物：完整单文件游戏（约 13 MB，勿手改）
 ├── 星桥救援试玩.html      # 构建产物：无照片的独立试玩版
 ├── 六六，出发啦！.mp3      # 主题曲
 ├── sprout/               # 源码目录
@@ -478,7 +497,7 @@ node sprout/tests/music.cjs index.html
 │   ├── make-mandarin.mjs # 普通话语音生成（生成 sprout/mandarin.js，勿手改）
 │   ├── music/            # 主题曲与游戏内循环的渲染脚本
 │   ├── assets/           # 图片、字体、音频素材
-│   ├── preview/          # 文档用的截图
+│   ├── preview/          # 文档用的截图和试听
 │   └── tests/            # 单元测试（*.test.cjs）与 Playwright 集成测试（*.cjs）
 ├── output/               # 升级方案等本地产出（部分已忽略，不入库）
 └── CLAUDE.md             # 仓库的开发指引
