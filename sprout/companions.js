@@ -43,6 +43,7 @@ window.SproutCompanions = (() => {
     target.setAttribute('aria-keyshortcuts','H');
     target.setAttribute('aria-label','和随行灵宠打招呼，快捷键 H');
     const bubble = document.createElement('div');
+    const arena = root.classList.contains('arena');
     bubble.className = 'pet-caption';
     bubble.setAttribute('role','status');
     bubble.hidden = true;
@@ -114,14 +115,15 @@ window.SproutCompanions = (() => {
         if (!captionWidth) captionWidth = bubble.offsetWidth;
         const left = Math.max(7,Math.min(width-captionWidth-7,px-captionWidth/2));
         const tip = Math.max(14,Math.min(captionWidth-14,px-left));
-        const distance = Math.min(height*.16,Math.max(width*size*1.43,40));
+        const distance = arena ? Math.min(height*.11, Math.max(width*size*.76,23)) :
+          Math.min(height*.16,Math.max(width*size*1.43,40));
         const top = Math.max(height*.31,py-distance-5);
         bubble.style.transform = 'translate3d('+Math.round(left)+'px,calc('+Math.round(top)+'px - 100%),0)';
         bubble.style.setProperty('--tip',Math.round(tip)+'px');
         if (bubble.style.visibility) bubble.style.visibility = '';
       }
       return {bonded, mood:bubble.hidden ? 'idle' : call === 'star' || call === 'cheer' ? 'cheer' : 'talk',
-        mouth:bubble.hidden ? 0 : voice.mouth(),
+        mouth:bubble.hidden ? 0 : voice.mouth(who),
         age:bubble.hidden ? 9 : (now-begin)/1000};
     }
     return {

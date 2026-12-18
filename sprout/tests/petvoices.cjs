@@ -42,9 +42,18 @@ async function check(browser) {
     Object.keys(SproutPetVoices.clips).map(name => [name, SproutCompanions.text(...name.split('.'))])));
   assert.deepEqual(captions, expected, '六只灵宠各有 23 段录音，字幕与台词源文件一致');
 
-  const stats = await page.evaluate(async () => {
-    const { src, clips } = SproutPetVoices;
-    if (!src.startsWith('data:audio/mpeg;base64,')) throw Error('没有内嵌灵宠 MP3');
+  runInNewContext(readFileSync(require.resolve('../chieflines.js'), 'utf8'), {window:source});
+  const chiefs = await page.evaluate(() => {
+    const keys = Object.entries(SproutChiefs.sets).flatMap(([id,moves]) => ['enter',...moves].map(move => id + '.' + move));
+    return { keys, clips:Object.keys(SproutChiefVoices.clips), lines:SproutChiefLines };
+  });
+  assert.deepEqual(chiefs.lines, JSON.parse(JSON.stringify(source.SproutChiefLines)));
+  assert.deepEqual(chiefs.keys.sort(), chiefs.clips.sort());
+  assert.equal(chiefs.clips.length,29);
+
+  const inspect = name => page.evaluate(async pack => {
+    const { src, clips } = window[pack];
+    if (!src.startsWith('data:audio/mpeg;base64,')) throw Error('没有内嵌配音 MP3');
     const entries = Object.entries(clips).sort((a,b) => a[1][0] - b[1][0]);
     // 只旁听真实解码和播放，既不造假音频，也不另解码一份大文件。
     const decode = OfflineAudioContext.prototype.decodeAudioData;
@@ -106,12 +115,67 @@ async function check(browser) {
       OfflineAudioContext.prototype.decodeAudioData = decode;
       AudioBufferSourceNode.prototype.start = start;
     }
-  });
+  },name);
+  const stats = await inspect('SproutPetVoices');
+  const battle = await inspect('SproutChiefVoices');
   assert.deepEqual(errors,[]);
+  await page.close();
+  console.log(battle.count+' 段首领语音共 '+battle.seconds+' 秒，9 位首领的登场与招式配音、口型通过。');
   console.log(stats.count+' 段灵宠语音共 '+stats.seconds+' 秒，逐句播放、字幕、索引、静音与口型通过，解码偏移 '+stats.lag+' 个采样');
+}
+
+// 从第一岛试炼的检查点入场，确认战斗触发的声音与独立开关、口型和暂停一致。
+async function checkChief(browser, enabled) {
+  const page = await browser.newPage({
+    viewport:{width:874,height:358}, isMobile:true, hasTouch:true, offline:!engine,
+  });
+  page.setDefaultTimeout(12000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(chiefVoice => {
+    const key = 'starseed.v1';
+    const save = JSON.parse(localStorage.getItem(key)) || {
+      v:1, levels:{1:3,2:3}, facts:{}, autoFull:false, music:false, sfx:false,
+      read:false, petVoice:true, chiefVoice, muted:false,
+    };
+    if (save.checkpoint && !save.checkpoint.boss) {
+      Object.assign(save.checkpoint, {idx:4,first:5,streak:5,earned:10,paid:[2,2,2,2,2],boss:true,wave:0,remaining:3});
+      delete save.checkpoint.position;
+    }
+    localStorage.setItem(key, JSON.stringify(save));
+  }, enabled);
+  const tap = action => page.locator('[data-do="' + action + '"]').first().tap();
+  await page.goto(pathToFileURL(resolve(process.argv[2] || 'index.html')).href);
+  await tap('skipIntro');
+  await tap('start');
+  await page.waitForSelector('[data-do=auto][aria-pressed=false]');
+  await page.reload();
+  await page.evaluate(() => {
+    const play = SproutPetSound.play;
+    window.linesPlayed = [];
+    SproutPetSound.play = (id,key,...args) => {
+      linesPlayed.push(id + '.' + key);
+      return play(id,key,...args);
+    };
+  });
+  await tap('start');
+  await page.waitForSelector('.boss-meter[data-chief=ape]');
+  if (enabled) await page.waitForFunction(() => SproutPetSound.mouth('ape') > .05 && !SproutPetSound.mouth('prince'));
+  await page.waitForFunction(() => document.querySelector('.battle-call')?.textContent.includes('投石'));
+  const lines = await page.evaluate(() => linesPlayed.filter(id => id.startsWith('ape.')));
+  assert.deepEqual(lines, enabled ? ['ape.enter','ape.stone'] : []);
+  await tap('pause');
+  assert.equal(await page.evaluate(() => SproutPetSound.playing()), false);
+  assert.deepEqual(errors, []);
+  await page.close();
 }
 (async () => {
   const browser = engine ? await webkit.launch(engine === '1' ? {} : { executablePath:engine }) :
     await chromium.launch({channel:'chrome'});
-  try { await check(browser); } finally { await browser.close(); }
+  try {
+    await check(browser);
+    await checkChief(browser, true);
+    await checkChief(browser, false);
+    console.log('试炼首领的登场、出招、独立语音开关、口型和暂停通过');
+  } finally { await browser.close(); }
 })().catch(e=>{console.error(e); process.exitCode=1;});

@@ -10,7 +10,10 @@
     X = window.Expedition,
     K = window.SproutKingdom,
     F = window.SproutForge,
+    Scouts = window.SproutScouts,
+    Chiefs = window.SproutChiefs,
     meleeStyle = window.createBattle.melee,
+    Post = window.SproutPost,
     Pets = window.SproutSpirits,
     Friends = window.SproutCompanions,
     voice = window.SproutPetSound,
@@ -21,7 +24,7 @@
     L = window.Lessons;
   const src = (n) => /^gear\d+$/.test(n) && F.get(+n.slice(4))
     ? window.WeaponArt.icon(+n.slice(4))
-    : window.sproutArt?.[n] || `assets/${n}.webp`;
+    : window.sproutArt?.[n] || window.ScoutArt.icon(n) || `assets/${n}.webp`;
   const art = (name, cls = 'icon', alt = '') =>
     `<img class="${cls}" src="${src(name)}" alt="${alt}" draggable="false">`;
   const sym = {
@@ -99,8 +102,11 @@
     gold: 0,
     owned: [0],
     spirit: null,
+    cafe: window.SproutCafe.clean(),
+    post: null,
     petLessons: [],
     petVoice: null,
+    chiefVoice: null,
     petBonds: {},
     trialDay: '',
     trialHalf: '',
@@ -172,11 +178,13 @@
   X.normalize(data.checkpoint);
   data.kingdom = K.clean(data.kingdom, data.levels);
   function cleanSpirit(d, raw) {
+    d.cafe = window.SproutCafe.clean(raw.cafe);
     d.petLessons = Help.clean(raw.petLessons);
     d.petBonds = Friends.memories(raw.petBonds);
     // 保留旧存档里「各项声音都关掉」的选择，包括从备份导入的进度。
     d.petVoice = typeof raw.petVoice === 'boolean' ? raw.petVoice :
       !(raw.music === false && raw.sfx === false && raw.read === false);
+    d.chiefVoice = typeof raw.chiefVoice === 'boolean' ? raw.chiefVoice : raw.sfx !== false;
     const today = StudyTime.day();
     d.trialDay = raw.trialDay === today ? today : '';
     d.trialHalf = !d.trialDay && raw.trialHalf === today ? today : '';
@@ -186,7 +194,8 @@
       Pets.list(d, src).some(p => p.open && p.id === choice) ? choice : '';
   }
   cleanSpirit(data, data);
-  const totalStars = () => data.stars + Help.price * data.petLessons.length;
+  data.post = Post.clean(data.post, data.facts);
+  const totalStars = () => data.stars + Help.price * data.petLessons.length + data.cafe.spent;
   const kingdomOpen = () => K.unlocked(data.levels);
   const preferKingdom = () => kingdomOpen() && (!data.checkpoint || data.kingdomLast);
   const nextLevel = () => Math.min(cleared() + 1, 27);
@@ -233,6 +242,7 @@
     companion = null,
     rescue = null,
     run = null,
+    plate = null,
     puzzle = null,
     lesson = null,
     modalBack = null,
@@ -255,6 +265,8 @@
         : s + '秒';
   }
   function studying() {
+    if (panel === 'cafe') return !!$('.sheet.cafe[data-phase="serve"]');
+    if (panel === 'plates') return !plate?.done;
     if (panel === 'secret' || panel === 'nova') return !!$('.vault[data-active="true"]');
     if (panel === 'trial') return !!$('.trial:not([data-phase=won])');
     if (panel === 'transfer') return true;
@@ -268,8 +280,9 @@
     );
   }
   function solving() {
+    if (panel === 'cafe' || panel === 'plates') return studying();
     if (panel === 'trial') return !!$('.trial[data-phase=ask],.trial[data-phase=miss]');
-    if (panel === 'starlab') return !!rescue || !!$('.starlab[data-phase=try]');
+    if (panel === 'starlab') return !!rescue || !!$('.starlab[data-phase=try],.starlab[data-phase=slice]');
     if (panel) return ['puzzle', 'secret', 'nova', 'machine', 'transfer'].includes(panel);
     if (rescue) return true;
     if (page === 'field') return !!gates?.active() && !gates.asking() && !run?.chapter;
@@ -373,7 +386,8 @@
     hushPet();
     narrator.stop();
   }
-  const silent = () => data.muted || (!data.music && !data.sfx && !data.read && !data.petVoice);
+  const soundsOff = () => !data.music && !data.sfx && !data.read && !data.petVoice && !data.chiefVoice;
+  const silent = () => data.muted || soundsOff();
   function speak(words, force = false) {
     if (!force && (!data.read || data.muted)) return;
     hushPet();
@@ -452,6 +466,7 @@
     view.inert = cls !== 'quick-prize';
     layer.innerHTML = `<div class="shade${cls === 'quick-prize' ? ' quick-overlay' : ''}"><section class="sheet ${cls}" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1">${back ? round('close', 'close', '关闭') : ''}<h2>${title}</h2>${html}</section></div>`;
     const sheet = $('.sheet');
+    if (['mail','stamps'].includes(name) || cls === 'number-pad') layer.firstElementChild.classList.add('post-shade');
     if (keep) sheet.style.animation = 'none';
     else layer.firstElementChild.classList.add('new-panel');
     if (scroll) sheet.scrollTop = scroll;
@@ -479,6 +494,7 @@
     clearModal();
     $('#notice').classList.remove('show');
     run = null;
+    plate = null;
     puzzle = null;
     page = name;
     view.innerHTML = `<div class="screen ${name}">${html}</div>`;
@@ -574,15 +590,100 @@
     shade.classList.add('more-shade');
     shade.addEventListener('click', e => { if (e.target === shade) closeMore(); });
   }
-  let homeDate;
+  let homeDate, delivered, monthOffset = 0;
+  function deliverMail() {
+    if (opening || data.post.opened || delivered === homeDate) return;
+    delivered = homeDate;
+    $('.mail-new')?.classList.add('mail-arriving');
+  }
+  function planToday() {
+    const forms = X.forms.filter(f => X.unlocked(data.expedition,cleared(),f));
+    return Post.today(data.post,StudyTime.day(),forms,data.expedition.form);
+  }
+  function markWish(task) {
+    const day = StudyTime.day();
+    if (day !== data.post.day) planToday();
+    if (!Post.mark(data.post,day,task)) return;
+    save();
+    const stamped = data.post.stamps.includes(day);
+    if (stamped) { S.play('unlock'); celebrate(36); }
+    toast(stamped ? '两个心愿完成！六六今日印章已盖好' : (task === 'math' ? '数学' : '冒险')+'小愿实现啦！');
+    const label = $('.mail-count');
+    if (label) label.textContent = stamped ? '已盖章' : '1/2';
+  }
+  function showMail() {
+    quiet();
+    const plan = planToday(), p = data.post;
+    if (!p.opened) { p.opened = true; save(); }
+    $('.mail-new')?.classList.remove('mail-new');
+    const count = data.warmup?.qs?.length || Math.min(5,due().length) || 1;
+    const math = p.math ? '今天的口诀已找回' : data.warmup ? '接着练第 '+(data.warmup.idx+1)+' 题' :
+      due().length ? '帮我找回 '+ count +' 句口诀' : weak().length ? '再试一句易错口诀' : '教我算一道题';
+    const hand = !data.warmup && p.ready.length > 0;
+    modal('小芽的每日来信',Post.letter(p,plan,{art,svg,btn,math,hand,quest:F.get(plan.weapon).name}),
+      clearModal, 'post-letter','mail');
+  }
+  function showStamps() {
+    planToday();
+    modal('星芽手账',Post.calendar(data.post,StudyTime.day(),monthOffset,{btn,svg,art}),
+      showMail,'post-book','stamps');
+  }
+  function wishMath(hand) {
+    planToday();
+    const p = data.post;
+    if (data.warmup) return resumeDrill('warmup');
+    const queue = due().slice(0,5);
+    const typed = hand && p.ready.length;
+    if (queue.length && (!typed || queue.some(k => p.ready.includes(k)))) return practice('recall',!!typed);
+    // 自选单句也复用隔天练习槽，不覆盖普通练习，更不会额外发工坊勋章。
+    const choices = typed ? shuffled(p.ready).sort((a,b) => Number(p.shiny.includes(a))-Number(p.shiny.includes(b))) : [];
+    const key = choices[0] || weak()[0] || shuffled(Object.keys(data.facts))[0] || '2x3';
+    const [a,b] = key.split('x').map(Number);
+    practice('bonus',!!typed,L.make(a,b,typed ? 'calc' : 'array'));
+  }
+  function wishAdventure() {
+    const plan = planToday();
+    if (data.post.adventure) return showMail();
+    if (plan.form) return openAtlas(plan.form.id,showMail);
+    shop.open({back:showMail,data,tier:cleared(),battle:null,preview:plan.weapon});
+    $('.forge-test')?.classList.add('mail-target');
+  }
+  function eyeSettings() {
+    modal('护眼小闹钟','<p>按今天的活动时间提醒一次。等答完题或闯完关，小芽再来陪六六休息。</p>'+
+      '<div class="alarm-choices">'+[0,15,20,30].map(n=>btn('alarm:'+n,n?n+' 分钟':'关闭',
+      'btn '+(data.post.alarm===n?'gold':''),'','aria-pressed="'+(data.post.alarm===n)+'"')).join('')+
+      '</div><p class="note">今天已活动 '+shortTime()+' · '+(data.post.rested === StudyTime.day() ? '今天已提醒过' : '进度自动保存')+'</p>'+
+      btn('close','选好了','btn blue'),settings,'eye-settings','eyeSettings');
+  }
+  function offerRest(next) {
+    study.tick();
+    const day = StudyTime.day();
+    if (!Post.shouldRest(data.post,day,today())) return false;
+    data.post.rested = day;
+    save();
+    quiet();
+    const roster = Pets.list(data,src);
+    const partner = roster.find(p => p.id === activeSpirit() && p.open) ||
+      (data.expedition.pet ? {id:data.expedition.pet,src:src(data.expedition.pet),name:'小伙伴'} : roster[0]);
+    window.SproutNap.show({modal,art,btn,pet:partner,minutes:Math.floor(today()/60000),reduced:data.reduced,home,
+      resume() { clearModal(); next?.(); }});
+    // 这是伙伴的晚安对白。即使家长关闭自动读题，也可以单独保留灵宠说话。
+    if (data.petVoice && !data.muted) narrator.say(window.SproutNap.quote,'soft',()=>{});
+    return true;
+  }
   function home() {
+    const firstLoad = !homeDate;
     homeDate = StudyTime.day();
+    const plan = planToday();
     const warmup = data.warmup || (due().length && !Object.values(data.recalls).some((r) => r.day === StudyTime.day()));
     const ordinary = data.drill
       ? btn('keepPractice', art('book') + '继续练习 · 第 ' + (data.drill.idx + 1) + ' 题', 'drill-resume btn')
       : '';
-    const quick = warmup ? btn('warmup', art('jump') + warmLabel(), 'drill-resume btn') : '';
-    const practiceLink = ordinary && quick ? '<div class="two-drills">' + ordinary + quick + '</div>' : ordinary + quick;
+    const letter = '<i class="mail-slot" aria-hidden="true">'+(!data.post.opened ? art(plan.sender[1],'mail-guest') : '')+Post.envelope+'</i>';
+    const mail = btn('mail',letter+'小芽的来信<b class="mail-count">'+(plan.count===2?'已盖章':plan.count+'/2')+'</b>',
+      'drill-resume btn home-mail'+(!data.post.opened?' mail-new':''),'小芽的每日来信');
+    const quick = warmup ? btn('warmup',data.warmup?'续练':'复习','btn mail-resume',warmLabel()) : '';
+    const practiceLink = '<div class="two-drills mail-dock'+(ordinary?' has-drill':'')+'">'+mail+quick+ordinary+'</div>';
     const cover = avatar ? 'field' : data.kid ? 'covernew' : 'cover';
     goto(
       'home',
@@ -602,6 +703,7 @@
     else if (data.kid) $('.home').classList.add('with-liu');
     if (practiceLink) $('.home').classList.add('unfinished');
     fitHomeNav();
+    if (!firstLoad) deliverMail();
   }
   function header(title, back = 'home', right = counter()) {
     return `<div class="top sub">${round(back, 'back', '返回')}<h1>${title}</h1>${right}</div>`;
@@ -613,6 +715,7 @@
       ['sfx', '游戏音效'],
       ['read', '自动读题'],
       ['petVoice', '灵宠说话'],
+      ['chiefVoice', '首领说话'],
       ['auto', '自动前进'],
       ['rainbow', '彩虹门 · 新关卡'],
       ...(!display.installed ? [['autoFull', '自动全屏']] : []),
@@ -626,6 +729,7 @@
         ${btn('theme:classic', '经典', 'theme-option', '经典配乐', 'aria-pressed="' + !data.cheerful + '"')}
       </div>
       <div class="set-list">${items.map(([k, t]) => btn('toggle:' + k, `<span>${t}</span><i></i>`, 'toggle', '', 'role="switch" aria-checked="' + data[k] + '"')).join('')}
+      ${btn('eyeSettings', '护眼小闹钟 · '+(data.post.alarm ? data.post.alarm+'分' : '关')+svg('right'),'toggle alarm-change')}
       ${btn('voices', '读题声音 · ' + narrator.profile(data.voiceStyle).name + svg('right'), 'toggle voice-change')}
       ${btn('challenge', '动作难度 · ' + X.difficulty[data.expedition.mode] + svg('right'), 'toggle difficulty-change')}</div>
  <div class="row settings-links">${btn('pad', '手机操作', 'btn small blue')}${btn('help', '怎么玩', 'btn small')}${btn('replayIntro', '重播开场', 'btn small')}${btn('backup', '存档', 'btn small')}</div>
@@ -683,9 +787,11 @@
  <p>${art('star')} 独立选对得 5 颗星和 3 秒冲刺。连对 3 次得护盾，5 次迎来星星雨。提示免费，点灵宠可请它带路。过门后在暂停页能回看讲解。</p>
  <p>${art('dragon')} 刚好多一列或少一列时，点星柱或按跳跃，帮小龙修桥。小龙也能免费接力。隔天试试新故事，自己答对就能在桥上插旗！</p>
  <p>${petIcon()} 在「灵宠乐园」选伙伴。遇到难题，点「灵宠帮忙」让它带你一步步看。第一次花 3 颗星，再看同一题免费。</p>
- <p>${art('hedgehog')} 看到叹号就快跳！小怪发射的光球，可以跳过去，也能按住攻击打掉。</p>
+ <p>${art('hedgehog')} 看到叹号就准备跳！小怪发射的光球，可以跳过去，也能按住攻击打掉。</p>
+ <p>${art('gear5')} 遇见带武器的小怪后，就能在怪物图鉴里查看它在哪儿出没。打赢它，点发光的「换」或按 K，就能在本关试用它的武器。</p>
  <p>${art('heart')} 第一关开箱前有云朵接住你。之后掉进深谷或爱心用光，可以从旗子复活。答对宝箱题能恢复一颗心。</p>
  <p>${art('rex')} 走完 5 段路后挑战首领。看到「跳！」就起跳，看到「反击！」就攻击。连招要躲两次，打赢能拿金币买武器！</p>
+ <p>${art('crown')} 每座岛的第 3 关有特别首领。留意头顶的招式和脚下的落点。被笼子困住时，跳一下或按攻击就能出来。最后一岛要连赢三战，每战都会回满爱心。</p>
  <p>${art('chest')} 第 3 段路开箱后自己选路。想吸星星就去花园，想滑翔得更远就走云路。</p>
  <p>${art('crown')} 在冒险地图点「9 × 19」，可以先看看星狮王国的十座岛。闯过九九冒险全部 27 关，就能出发！进阶宝箱自动打开，第 3 段会放一次乘法动画。想挑战自己可以点「我来试试」。</p>
  <p>${petIcon()} 去灵宠乐园摸摸头、击个掌、选故事。点亮四颗心，伙伴身边会有星光。路上点伙伴或按 H 就能打招呼。</p>
@@ -695,7 +801,7 @@
  <p>${art('isle3')} 九座岛藏着九个乘法机关。想试试星桥选路？点「九岛机关」里的灯塔。主线过桥后，星光会照亮首领的第一招。</p>
  <p>${art('jump')} 首领出招太快？点「小芽慢动作」放慢躲招。第一次失败就能跟小芽练一招。用剑弹回飞弹，用锤子敲碎震波！想考考爸爸，可以去图鉴的练习场造桥。</p>
  <p>${art('cup')} 完成一关得 1 枚星章。独立答对至少 3 题、收集至少 15 颗星星，各多得 1 枚。</p>
- <p>${art('dragon')} 点「变身图鉴」挑选新能力，暂停时也能换。遇见十二种小怪，收集探险家的称号。</p>
+ <p>${art('dragon')} 点「变身图鉴」挑选新能力，暂停时也能换。怪物图鉴共有 24 种小怪，遇见 12 种就能获得浮岛探险家称号。</p>
  <p>${art('gem')} 打开第一个宝箱，看看天空中发光的小岛。点它去找隐藏宝藏，也能在图鉴中回来继续。</p>
  <p>${art('bulb')} 点「星光魔法」暂停时间。算出小怪总数，清除当前路段的小怪，或在首领战恢复爱心并获得保护。</p>
  <p>${art('bag')} 收集的星星能解锁背包里的新拖尾。点口诀图鉴可以自由练习。</p></div>
@@ -842,6 +948,7 @@
       '六六记住了哪些口诀？',
       '<div class="recall-list">' +
         group('今天独立算对', todayFacts(), '今天还没有独立答对的口诀。') +
+        group('闪亮金星 · 手输答对', data.post.shiny, '三选一独立答对后，可以在每日来信里试试手输。') +
         group('隔天还记得', retained(), '换一天，第一次就能自己答对，才会出现在这里。') +
         group('今天借助完成', events('help'), '用过提示或亲手补桥后完成。') +
         group('今天自己改对', events('correct'), '答错后自己再答对。') +
@@ -1049,8 +1156,8 @@
       done() {
         K.record(data.kingdom, a, b);
         leave();
-        after();
         save();
+        if (voyage || !offerRest(after)) after();
       },
     });
     attachHelp($('.lab-coach'), q, () => {
@@ -1101,6 +1208,7 @@
       '</div></section></div>';
     celebrate(88);
     speak(headline);
+    offerRest();
   }
 
   function map() {
@@ -1152,9 +1260,14 @@
         (j) => {
           const n = (i - 1) * 3 + j + 1,
             locked = n > nextLevel();
+          const trials = j === 2 ? times(waves(n), wave => {
+            const chief = Chiefs.at(n,wave);
+            const known = data.levels[n] || (data.checkpoint?.n === n && data.checkpoint.boss && data.checkpoint.wave >= wave);
+            return chief ? Chiefs.icon(chief, !known) : '';
+          }) : '';
           return btn(
             'level:' + n,
-            `<b>${i}-${j + 1}　${stages[j]}</b><span>${locked ? svg('lock') : data.checkpoint?.n === n ? '继续' : data.levels[n] ? rating(data.levels[n]) : '出发 ' + svg('right')}</span>`,
+            `<b>${i}-${j + 1}　${stages[j]}</b>${trials ? '<span class="chief-line">' + trials + '</span>' : ''}<span>${locked ? svg('lock') : data.checkpoint?.n === n ? '继续' : data.levels[n] ? rating(data.levels[n]) : '出发 ' + svg('right')}</span>`,
             'level' + (locked ? ' locked' : ''),
             '',
             locked ? 'disabled' : '',
@@ -1232,7 +1345,7 @@
   <div class="bridge-links">${btn('machines', art('isle3') + '九岛机关', 'btn small')}${btn('bridge', art('jump') + '星桥救援', 'btn gold small')}
   ${btn('maker', art('kidjump') + '造桥考爸爸', 'btn gold small')}</div>
   <div class="modes">${modes.map(([id, icon, title, sub]) => btn('practice:' + id, art(icon) + `<span>${title}<small>${sub}</small></span>`, 'btn mode')).join('')}</div>
-  ${data.drill ? btn('keepPractice', '继续上次练习 · 第 ' + (data.drill.idx + 1) + ' 题', 'btn gold small') : '<p class="note">每轮 5 题，没有倒计时。</p>'}</div>`;
+  ${data.drill ? btn('keepPractice', '继续上次练习 · 第 ' + (data.drill.idx + 1) + ' 题', 'btn gold small') : ''}${btn('peaches', art('bulb')+'乘法还是加法？','btn small plate-entry')}</div>`;
     } else {
       const list = weak();
       box.innerHTML = `<div class="review"><h2>${list.length ? '再练一练，点亮星星' : '错题本是空的！'}</h2>
@@ -1396,13 +1509,13 @@
       $('.machine-host').addEventListener('click', () => study.tick());
     }
   }
-  function practice(mode) {
+  function practice(mode, hand = false, extraQuestion = null) {
     const short = mode === 'recall' || mode === 'bonus';
     if (short && data.warmup) return resumeDrill('warmup');
     if (data.drill?.mode === mode && (mode !== 'facts' || bookNum === data.drill.bookNum)) return resumeDrill();
     const kinds = ['calc', 'story', 'array', 'missing', 'pattern'];
     const pairs = mode === 'facts' ? Array.from({ length: 9 }, (_, i) => [bookNum, i + 1]) : allFacts;
-    const qs = short
+    const qs = extraQuestion ? [extraQuestion] : short
       ? Trail.warmup(review.warmup(data.recalls, StudyTime.day(), mode === 'bonus', data.facts), data.trail)
       : mode === 'weak'
         ? review.practice(weak(), data.facts, data.recalls, StudyTime.day())
@@ -1427,6 +1540,7 @@
       wrong: [],
       earned: 0,
     };
+    if (hand && short) data[slot].hand = true;
     resumeDrill(slot);
   }
   function resumeDrill(slot = 'drill') {
@@ -1478,12 +1592,19 @@
     );
   }
   const shop = window.SproutWorkshop.create({
-    modal, art, svg, btn, picture, sound:S, day:() => StudyTime.day(),
+    modal, art, svg, btn, picture, sound:S, day:() => StudyTime.day(), offerRest,
+    onPreview(id) {
+      const plan = planToday();
+      if (!plan.form && plan.weapon === id) markWish('adventure');
+    },
     trialAnswer(q,correct) {
       if (panel !== 'trial') return;
       const f = progress(q.key);
       f.total++;
-      if (correct) { f.first++; f.streak++; }
+      if (correct) {
+        f.first++; f.streak++;
+        if (q.options.length === 3) Post.unlock(data.post, q.key);
+      }
       else { f.miss++; f.streak = 0; }
       data.facts[q.key] = f;
       Trail.publish(data,q,correct,{missed:!correct});
@@ -1522,7 +1643,9 @@
   }
   function equip(i, acquired = false) {
     const homePick = page !== 'field';
-    if (panel !== 'armory' || !items[i] || (!data.owned.includes(i) && (homePick || !run.battle.picked.includes(i)))) return;
+    if (panel !== 'armory' || !items[i]) return;
+    const trial = !homePick && (run.battle.picked.includes(i) || run.battle.loot?.includes(i));
+    if (!data.owned.includes(i) && !trial) return;
     if (homePick) {
       equipEverywhere(i);
       if (!acquired) S.play('equip');
@@ -1567,11 +1690,16 @@
     }[gear];
     attack.querySelector('span').textContent = action || ranged || '攻击';
     attack.setAttribute('aria-label', item.name + (action ? '，近战，按住连续' + action : '，远程攻击，按住连发'));
-    $('.gear-cycle').title = (action ? '近战 · ' : '远程 · ') + item.tip + '（K 换武器）';
+    const swap = $('.gear-cycle'), prize = items[run.battle.newGear];
+    swap.classList.toggle('has-loot', !!prize);
+    swap.title = prize ? '换上' + prize.name + '（K）' : (action ? '近战 · ' : '远程 · ') + item.tip + '（K 换武器）';
+    swap.setAttribute('aria-label',item.name + '，' + swap.title);
+    swap.querySelector('.swap-label').innerHTML = (prize ? art(prize.icon) : '· ') + '换';
     $('.field').classList.toggle('low-life', hp === 1);
   }
   function combatChange(type, stats, detail) {
     run.battle = stats;
+    if (type === 'defeat' && detail.actor?.gear != null && stats.newGear != null) combatHUD();
     if (type !== 'defeat') {
       if (type === 'burst' && detail.bonus) toast('三连对！加送的爆裂发动啦！');
       combatHUD();
@@ -1691,7 +1819,7 @@
   }
   function showSpirits(back, joining = false) {
     quiet();
-    Pets.open(data, src, activeSpirit(), { modal, art, svg, back, save, joining,
+    Pets.open(data, src, activeSpirit(), { modal, art, svg, back, save, joining, speak, quiet, btn, sync, offerRest,
       sound:name=>S.play(name),
       audio() {
         if (data.muted) return toast('游戏已静音，在首页点喇叭打开声音');
@@ -1711,7 +1839,7 @@
       },
     });
   }
-  const fieldMusic = cp => cp?.chapter && cp.boss ? 'royal' : 'field';
+  const fieldMusic = cp => (cp?.chapter || cp?.n === 27) && cp.boss ? 'royal' : 'field';
   const guardians = [
     ['rex', '熔岩龙王'],
     ['drake', '寒冰天凤'],
@@ -1720,37 +1848,58 @@
   function bossHUD() {
     const [icon, ordinary] = guardians[(run.n - 1 + run.wave) % 3];
     const role = K.royal(run);
-    const title = role ? K.name(role) : ordinary;
+    const chief = Chiefs.at(run.n, run.wave, run.chapter);
+    const title = role ? K.name(role) : Chiefs.names[chief] || ordinary;
     const board = $('.boss-meter');
     board.dataset.wave = String(run.wave + 1);
+    if (chief) board.dataset.chief = chief;
+    else delete board.dataset.chief;
     board.innerHTML =
-      (role ? K.icon(role) : art(icon)) +
+      (role ? K.icon(role) : chief ? Chiefs.icon(chief) : art(icon)) +
       `<div><b>${title} <small>第 ${run.wave + 1} / ${waveCount(run)} 战</small></b>
       <div class="boss-health">${times(bossHealth(run.n), (i) => '<i class="' + (i < run.remaining ? 'full' : '') + '"></i>')}</div></div>
       <strong>${run.remaining}</strong>`;
     board.setAttribute('aria-label', title + '，还需命中' + run.remaining + '次');
   }
   const moveNames = { charge: '冲撞', throw: '投掷', dive: '俯冲', quake: '震地' };
+  // 每次交手，同一招只喊一次。开场白或灵宠还没说完，就让下一次蓄力再喊。
+  const announced = new Set();
+  function chiefLine(chief, key) {
+    if (data.muted || !data.chiefVoice || run.lost || !run.remaining || document.hidden ||
+        announced.has(key) || voice.playing() || narrator.busy()) return;
+    announced.add(key);
+    voice.play(chief, key);
+  }
   function speedHUD(enabled, active) {
     const meter = $('.boss-meter');
     if (enabled) meter.dataset.slow = active ? 'active' : 'ready';
     else delete meter.dataset.slow;
   }
-  function bossCue({ cue, phase, combo, move, nextMove, kind, gear, countered }) {
+  function bossCue({ cue, phase, combo, move, nextMove, kind, gear, countered, chief, skill, nextSkill }) {
     const meter = $('.boss-meter');
     meter.dataset.state = cue;
     meter.dataset.combo = String(combo || 0);
+    // 灵宠继续说话，落点和操作提示出现时先收起气泡。
+    $('.pet-caption')?.classList.toggle('dodging', cue === 'jump' || phase === 'attack');
     if (run.bridgeLight) meter.dataset.light = 'on';
     else delete meter.dataset.light;
     const call = $('.battle-call');
-    const label = (action) => action === 'throw' && kind === 'drake' && !run.chapter ? '冰球' : moveNames[action];
+    if (chief && phase === 'patrol') {
+      announced.clear();
+      chiefLine(chief, 'enter');
+      call.textContent = window.SproutChiefLines[chief].enter;
+      delete call.dataset.defense;
+      return;
+    }
+    if (skill && phase === 'warn' && cue === 'guard') chiefLine(chief, skill);
+    const label = (action,id) => Chiefs.label(id) || (action === 'throw' && kind === 'drake' && !run.chapter ? '冰球' : moveNames[action]);
     const count = combo ? ' ' + combo + '/2' : '';
     if (cue === 'open') call.innerHTML = '反击！<kbd>J</kbd>';
     else if (cue === 'jump') call.innerHTML = svg('jump') + (combo === 2 ? '再跳！' : '跳！') + count + '<kbd>空格</kbd>';
-    else if (phase === 'rest' && combo === 1) call.textContent = '接着躲' + label(nextMove);
-    else if (phase === 'warn') call.textContent = (combo ? '连招' + count + ' · ' : '准备躲') + label(move);
+    else if (phase === 'rest' && combo === 1) call.textContent = '接着躲' + label(nextMove,nextSkill);
+    else if (phase === 'warn') call.textContent = (combo ? '连招' + count + ' · ' : '准备躲') + label(move,skill);
     else call.textContent = phase === 'attack' ? '出招中' : '护盾中';
-    window.BossDojo.guide(call, { cue, phase, combo, move, nextMove, gear, countered });
+    window.BossDojo.guide(call, { cue, phase, combo, move, nextMove, gear, countered, nextSkill });
   }
   function bossHit(remaining) {
     run.remaining = remaining;
@@ -1815,7 +1964,7 @@
   function gameOver(reason) {
     const cliff = reason === 'fall';
     const coach = canCoach(run);
-    const bossTip = coach ? window.BossDojo.tip(run.missedAttack, run.battle.gear) : '看到「跳！」就起跳，等「反击！」再攻击。<br>选小芽慢动作，躲招时会慢一点。';
+    const bossTip = coach ? window.BossDojo.tip(run.missedAttack, run.battle.gear, Chiefs.at(run.n,run.wave,run.chapter)) : '看到「跳！」就起跳，等「反击！」再攻击。<br>选小芽慢动作，躲招时会慢一点。';
     const roadTip = (cliff ? '快到边缘再跳，空中还能接着跳。' : '看到叹号就跳开，按住攻击键就能连续施法。') +
       '<br>' + (X.aid(data.expedition) > 0 ? '小芽来帮忙，下一次会多留一点准备时间。' : '六六，收集的星星已经存好啦！');
     modal(
@@ -1940,7 +2089,7 @@
  <div class="level-info glass"><b>${stageName(checkpoint)}</b><div class="gems"></div></div>
  <div class="life-board"><span>Lv.${cleared() + 1}</span><div class="life-tray" role="img"></div></div></div>
  <div class="tools">${btn('collected', art('star') + '<b id="count">0</b>', 'starcounter cream', '本关收集的星星')}${soundBtn()}${round('pause', 'pause', '暂停')}</div></div>
- <div class="buffs">${btn('cycle', '<span class="equipped-art"></span><span id="gearName"></span>· 换', 'gear-cycle', '切换武器（K）')}<div id="ability"></div></div>
+ <div class="buffs">${btn('cycle', '<span class="equipped-art"></span><span id="gearName"></span><span class="swap-label">· 换</span>', 'gear-cycle', '切换武器（K）')}<div id="ability"></div></div>
  <div class="magic-dock"></div><div class="secret-door"></div>
  ${checkpoint.boss ? '<div class="boss-meter" role="img"></div>' : ''}
  ${controlBar(rotateTip('field') + '<div class="guide">' +
@@ -1962,7 +2111,7 @@
     refreshHUD();
     const assets = {};
     const trials = F.trials(n, chapter);
-    const gearIds = new Set([...data.owned, ...run.battle.picked, ...trials]);
+    const gearIds = new Set([...data.owned, ...run.battle.picked, ...trials, ...Scouts.through(n,4,!!chapter)]);
     try {
       const list = [
         'idle',
@@ -2007,10 +2156,9 @@
         upcoming = setTimeout(() => {
           if (!safe || checkpoint !== run || !canvas.isConnected || panel || gates?.active() || run.atGate || run.lost) return;
           if ($('#notice.show') || $('.encounter') || $('.rg-result')) return invite();
-          const kind = waiting.shift();
-          const title = Object.keys(data.expedition.seen).length === X.creatures.length
-            ? '获得称号 · 浮岛探险家'
-            : '发现 ' + X.creatures.find(c => c.id === kind).name;
+          const {kind,count} = waiting.shift();
+          const title = count === X.creatures.length ? '怪物图鉴全部点亮！' :
+            count === 12 ? '获得称号 · 浮岛探险家' : '发现 ' + X.creatures.find(c => c.id === kind).name;
           S.play('discover');
           canvas.parentElement.insertAdjacentHTML('beforeend',
             '<div class="encounter" role="status">' + art(kind) + title + '</div>');
@@ -2137,7 +2285,7 @@
           if (X.record(e, run, island, kind, id)) {
             if (e.seen[kind].count === 1) {
               (run.newFriends ??= []).push(kind);
-              waiting.push(kind);
+              waiting.push({kind,count:Object.keys(e.seen).length});
               invite();
             }
             if (run.idx === 1 && !run.boss && !$('.nova-btn') && !run.spells) expeditionHUD();
@@ -2207,7 +2355,7 @@
         } else if (retry) toast(run.slow ? '小芽帮你放慢躲招！' : '满血复活！六六，再来一次吧！');
         else if (run.boss && run.remaining > 0) {
           if (chapter) toast(K.royal(run) === 'cub' ? '王子要俯冲啦！' : '留意脚下的落点！');
-          else toast('点亮起的按钮！');
+          else if (!Chiefs.at(run.n, run.wave)) toast('点亮起的按钮！');
         }
         else if (checkpoint.target != null && checkpoint.idx <= checkpoint.target) {
           const q = checkpoint.qs[checkpoint.target];
@@ -2225,7 +2373,8 @@
           toast(greeting);
           speak(greeting);
         }
-        if (activeSpirit() && (retry || run.boss || !data.read)) {
+        const speakingChief = run.boss && data.chiefVoice && Chiefs.at(run.n,run.wave,run.chapter);
+        if (!speakingChief && activeSpirit() && (retry || run.boss || !data.read)) {
           companion.say(retry ? 'retry' : run.boss ? 'boss' : 'start');
         }
       }
@@ -2347,12 +2496,14 @@
       levels: cleared(),
       exit,
       character: data.kid && !avatar,
+      reduced: data.reduced,
       sound: S,
       islands,
       initial,
       companion: pet,
       save(property) {
         if (property === 'pet') { data.kingdom.companion = false; data.spirit = ''; }
+        if (property === 'form' && e.form && planToday().form?.id === e.form) markWish('adventure');
         expeditionChange();
       },
       enter: run?.chapter ? null : (id, back) => vaultRoom(false, id, back, exit),
@@ -2530,9 +2681,121 @@
   const bridgeQuest = () => run?.n === 7 && run.idx === 3 && run.qs[3].a === 3 && run.qs[3].b === 4;
   const machineQuest = () => run?.n ? window.Machines.match(run) : 0;
   const starQuest = () => run?.n === 17 && run.idx === 0 && run.qs[0].key === '6x6';
+  // 看懂分组是独立的小故事，不拿选对运算符冒充记住了乘积。
+  function peachQuestion(parent, pair = 0) {
+    const p = data.post;
+    const sets = [[3,4],[4,3],[2,5],[5,2],[3,6],[4,5],[3,2],[5,4]];
+    // 自选两题从同一对数字开始，插题则避开紧接着要答的乘积。
+    let seq = pair === 1 ? p.plate - p.plate % 2 : p.plate;
+    const numbers = () => sets[Math.floor(seq/2) % sets.length];
+    if (parent) {
+      for (let i = 0; i < sets.length; i++, seq += 2) {
+        const [x,y] = numbers();
+        if ((seq % 2 ? x + y : x * y) !== puzzle.q.answer) break;
+      }
+    }
+    const [a,b] = numbers();
+    const multiply = seq % 2 === 0;
+    const q = window.SproutPlates.make(a,b,multiply,Math.random() < .5);
+    plate = {q, seq:parent ? p.plate : seq, parent, pair, missed:false, assisted:false, done:false};
+    renderPeach();
+    speak(q.prompt);
+  }
+  function renderPeach() {
+    modal('乘法还是加法？',window.SproutPlates.render(plate.q,{...plate,btn,art}),
+      leavePeach,'plates-sheet','plates');
+  }
+  function leavePeach() {
+    const parent = plate.parent;
+    plate = null;
+    if (parent) {
+      run.plateSeen = run.idx;
+      save();
+      showPuzzle();
+    } else clearModal();
+  }
+  function peachAction(name,i) {
+    if (panel !== 'plates' || !plate) return;
+    const {q,done} = plate;
+    if (name === 'plateRead') return speak(done ? q.explain : q.prompt,true);
+    if (done) {
+      if (name !== 'plateNext') return;
+      const next = !plate.parent && plate.pair === 1 ? () => peachQuestion(false,2) : leavePeach;
+      if (!offerRest(next)) next();
+      return;
+    }
+    if (name === 'platePick' && i === q.answer) {
+      study.tick();
+      plate.done = true;
+      data.post.plate = (plate.seq + 1) % 20000;
+      if (plate.parent) run.plateSeen = run.idx;
+      S.play('correct');
+      save();
+      renderPeach();
+      celebrate(12);
+      speak(q.explain);
+    } else {
+      if (name === 'plateHint') plate.assisted = true;
+      else if (name === 'platePick') plate.missed = true;
+      else return;
+      S.play(plate.missed?'retry':'hint');
+      renderPeach();
+      speak(q.hint);
+    }
+  }
+  function typing() {
+    return run === data.warmup && !!run?.hand && !run.result && !run.useChoices &&
+      data.post.ready.includes(puzzle.q.key);
+  }
+  function renderPad() {
+    const {q,missed,assisted} = puzzle;
+    const show = q.kind === 'story' && !missed && !assisted ? '一共有 □' : q.equation;
+    const prompt = q.kind === 'calc' ? '自己算一算，按出答案。' : q.prompt;
+    const hint = missed || assisted ? (missed ? '再想想，' : '') + q.hint :
+      data.post.shiny.includes(q.key) ? '这句已经点亮啦，再来试试！' : '第一次就独立答对，点亮一颗金星！';
+    const entry = '<output class="pad-value" aria-live="polite">' + (run.digits || '?') + '</output>';
+    const keys = [1,2,3,4,5,6,7,8,9,'back',0,'ok'].map(v=>btn('digit:'+v,
+      v==='ok' ? '确定' : v==='back' ? '退格' : v, 'num-key '+(typeof v==='number'?'':v),
+      v==='back'?'删除一位':v==='ok'?'提交答案':'输入 '+v, (v==='ok'||v==='back')&&!run.digits?'disabled':'')).join('');
+    modal('黄金挑战',`<div class="pad-order">${run.idx+1} / ${run.qs.length}</div>
+      <div class="pad-layout"><div class="pad-story${q.kind==='array'?' pad-array'+(q.groups>5?' two-sets':''):''}">
+      <div class="pad-prompt">${prompt}${btn('read',svg('sound'),'read','听题目')}</div>
+      ${q.kind==='array'?dots(q.size,q.groups):''}
+      <div class="pad-expr ${q.kind==='pattern'?'sequence':''}">${show.replace('□',entry)}</div>
+      <div class="pad-hint" role="status">${missed||assisted?'':art('star')}${hint}</div>
+      <div class="pad-foot">${btn('choices','换成选项','btn small') }${!assisted&&!missed ? btn('hint',art('bulb')+'提示','btn small') : ''}</div></div>
+      <div class="num-keys" role="group" aria-label="星星数字键盘">${keys}</div></div>`,
+      exitPuzzle,'number-pad','puzzle');
+  }
+  function digit(key) {
+    if (panel !== 'puzzle' || !typing()) return;
+    if (key === 'ok') {
+      if (!run.digits) return;
+      const answer = Number(run.digits);
+      delete run.digits;
+      if (answer === puzzle.q.answer) return choose(puzzle.q.options.indexOf(answer),false,true);
+      if (!puzzle.missed) run.wrong.push(run.idx);
+      puzzle.missed = true;
+      Trail.note(data.trail,puzzle.q,'attempt');
+      save();
+      S.play('retry');
+      renderPad();
+      speak('再想一想。'+puzzle.q.hint);
+      return;
+    }
+    const old = run.digits || '';
+    if (key === 'back') run.digits = old.slice(0,-1);
+    else if (/^\d$/.test(key) && old.length<2) run.digits = old==='0' ? key : old+key;
+    else return;
+    const field = $('.pad-value');
+    field.textContent = run.digits || '?';
+    for (const b of document.querySelectorAll('.num-key.ok,.num-key.back')) b.disabled = !run.digits;
+    save();
+  }
   function questionPrompt(q) {
     if (starQuest()) return run.filled ? '六排星星，一共多少颗？' : '五排有 30 颗。六六，帮我补上最后一排！';
     if (bridgeQuest()) return '每块桥板要 3 颗星，4 块要几颗？';
+    if (typing() && q.kind === 'calc') return '自己算一算，按出答案。';
     return q.kind === 'memory' && run.faceUp ? '牌翻开啦，再算一次。' : q.prompt;
   }
   const questionText = (q) =>
@@ -2550,6 +2813,10 @@
       missed: run.wrong.includes(run.idx),
     };
     S.music('puzzle');
+    // 每座岛的寻宝关有一次看图对比。机关、翻牌、彩虹门和隔天复习的计分流程保持独立。
+    if (!run.result && run.plateSeen !== run.idx && q.kind === 'story' && !machineQuest() && !bridgeQuest() &&
+        !puzzle.missed && !puzzle.assisted && (run.mode === 'mixed' || (run.n && stageOf(run.n) === 2 && run.idx === 4 && !run.paid[4])))
+      return peachQuestion(true);
     renderPuzzle();
     if (!run.result && !bridgeQuest() && !machineQuest())
       speak(!puzzle.hidden ? '记住三张牌上的数字，准备好就翻面。' : questionText(q));
@@ -2610,6 +2877,7 @@
     );
   }
   function renderPuzzle() {
+    if (typing()) return renderPad();
     const { q, hidden, seen, assisted, missed } = puzzle,
       memory = q.kind === 'memory',
       preview = memory && !hidden;
@@ -2627,7 +2895,7 @@
     const title = starQuest() ? '六六星的约定' : kindNames[q.kind];
     const body = done
       ? `<div class="reward">
-  <h3>${run.waking ? '六六星醒啦！' : run.buddyUp ? buddyNames[buddyRank()] + '长大啦！' : starQuest() ? '六六星来庆祝啦！' : run.firstTry ? ['六六，答对啦！', '真棒，一次答对！', '好眼力！', '又解开一题！', '全都解开啦！'][run.idx] : '解开啦！'}</h3>
+  <h3>${run.shiny ? '<span class="shiny-win">' + art('star')+' 闪亮金星 +1</span>' : run.waking ? '六六星醒啦！' : run.buddyUp ? buddyNames[buddyRank()] + '长大啦！' : starQuest() ? '六六星来庆祝啦！' : run.firstTry ? ['六六，答对啦！', '真棒，一次答对！', '好眼力！', '又解开一题！', '全都解开啦！'][run.idx] : '解开啦！'}</h3>
   <div class="equation">${q.a} × ${q.b} = <strong>${q.a * q.b}</strong></div>
   <div class="rhyme">${L.rhyme(q.a, q.b)} ${btn('read', svg('sound'), 'read', '听口诀')}</div>
   ${starQuest() ? '<p class="star-party">' + art('star') + '五六三十，再添一排，30 ＋ 6 = 36！' + art('star') + '</p>' : '<p>' + (run.waking ? '六六三十六，这是你的专属口诀！六六星来陪你冒险啦。' : q.explain) + '</p>'}
@@ -2690,7 +2958,8 @@
     renderPuzzle();
     speak(puzzle.q.hint);
   }
-  function choose(i, guided = false) {
+  function choose(i, guided = false, typed = false) {
+    if (typing() !== typed) return;
     if (panel !== 'puzzle' || run.result || !puzzle.hidden || puzzle.seen.includes(i)) return;
     if (guided && (!puzzle.assisted || puzzle.q.options[i] !== puzzle.q.answer)) return;
     if (!guided && machineQuest() && !$('.machine-host [data-do="answer:' + i + '"]:not(:disabled)')) return;
@@ -2772,7 +3041,11 @@
       run.streak = 0;
     }
     data.best = Math.max(data.best, run.streak);
-    const reward = firstTry ? 2 : 1;
+    if (firstTry && !typed && !guided && q.options.length === 3 && !bridgeQuest() && !machineQuest() &&
+        q.kind !== 'memory') Post.unlock(data.post, q.key);
+    const shiny = typed && firstTry && Post.earn(data.post, q.key);
+    if (shiny) run.shiny = true;
+    const reward = (firstTry ? 2 : 1) + Number(shiny);
     const stars = run.n ? Math.max(0, reward - run.paid[run.idx]) : reward;
     run.lastPrize = stars;
     if (run.n) {
@@ -2793,7 +3066,7 @@
     run.nextPower = powers[(run.idx + (run.n ? stageOf(run.n) - 1 : 0)) % 3];
     if (run.n && run.idx === 3 && stageOf(run.n) === 1) run.nextPower = 'rainbow';
     save();
-    S.play(run.waking || run.buddyUp ? 'unlock' : 'correct');
+    S.play(run.shiny || run.waking || run.buddyUp ? 'unlock' : 'correct');
     if (!bridgeQuest() || guided) renderPuzzle();
     if (source) window.SproutFeel.solve(source, $('.reward .equation strong'));
     celebrate(run.waking || run.buddyUp ? 72 : 18);
@@ -2842,6 +3115,7 @@
   }
   function forward(route = 'magnet') {
     if (panel !== 'puzzle' || !run.result) return;
+    if ((run.n || run.idx+1 < run.qs.length) && offerRest(() => {renderPuzzle(); forward(route);})) return;
     if (machineQuest() === 3) run.bridgeLight = true;
     delete run.machine;
     if (run.idx === 2) delete run.single;
@@ -2874,6 +3148,9 @@
     run.atGate = false;
     run.result = false;
     delete run.quick;
+    delete run.useChoices;
+    delete run.shiny;
+    delete run.digits;
     delete run.flipped;
     delete run.faceUp;
     delete run.seen;
@@ -2929,7 +3206,7 @@
   function exitPuzzle() {
     modal(
       '想休息一下吗？',
-      `<p>${run.n ? '已经保存进度，下次就从这里继续。' : run === data.warmup ? '进度已保存，首页点「' + warmLabel() + '」就能继续。' : '练习已保存，下次点「继续练习」就能回来。'}</p><div class="row">${btn('close', '继续答题', 'btn gold')}${btn(run.n ? 'home' : 'leavePractice', run.n ? '保存并回家' : '退出练习')}</div>`,
+      `<p>${run.n ? '已经保存进度，下次就从这里继续。' : run === data.warmup ? '进度已保存，首页点「续练」就能继续。' : '练习已保存，下次点「继续练习」就能回来。'}</p><div class="row">${btn('close', '继续答题', 'btn gold')}${btn(run.n ? 'home' : 'leavePractice', run.n ? '保存并回家' : '退出练习')}</div>`,
       renderPuzzle,
       'confirm',
     );
@@ -2941,7 +3218,9 @@
   }
   function finishWarmup() {
     const memory = run.remembered || [], single = run.qs.length === 1;
-    const title = run.mode === 'bonus' ? '加练完成！' : '隔天挑战完成！';
+    const wish = run.mode === 'recall' || !due().length;
+    const title = wish && !data.post.math && data.post.opened ? '数学小愿实现啦！' :
+      run.mode === 'bonus' ? '加练完成！' : '隔天挑战完成！';
     const rhyme = (key) => L.rhyme(Number(key[0]), Number(key[2]));
     const message = memory.length
       ? single && data.recalls[memory[0]]?.day === StudyTime.day()
@@ -2972,6 +3251,8 @@
     page = 'victory';
     celebrate(48);
     speak(message);
+    if (wish) markWish('math');
+    offerRest();
   }
   function finish() {
     clearTimeout(toastTimer);
@@ -3050,6 +3331,7 @@
     page = 'victory';
     celebrate(88);
     speak(headline);
+    offerRest();
   }
   function journal() {
     const friends = X.creatures.filter(c => run.newFriends?.includes(c.id));
@@ -3061,7 +3343,7 @@
     });
     modal('六六的本关手记', '<div class="story-list">' + row.join('') + '</div>' +
       '<p>集满 15 颗星，点亮收集章。独立答对 3 题，点亮解题章。</p>' +
-      (friends.length ? btn('lookFriends', friends.map(c=>art(c.id)).join('') + '新发现 · 看图鉴', 'btn small') : '') +
+      (friends.length ? btn('lookFriends', friends.slice(0,3).map(c=>art(c.id)).join('') + '新发现 ' + friends.length + ' 种 · 看图鉴', 'btn small') : '') +
       btn('close','收好手记','btn gold small'),clearModal,'journal-sheet');
   }
   function award() {
@@ -3156,6 +3438,7 @@
           miss: num(f.miss, f.total),
         };
     }
+    d.post = Post.clean(raw.post, d.facts);
     d.recalls = review.clean(raw.recalls, d.facts);
     d.trail = Trail.clean(raw.trail, d.facts);
     d.buddyFacts = [...new Set(Array.isArray(raw.buddyFacts) ? raw.buddyFacts : [])]
@@ -3280,8 +3563,13 @@
             i > saved.idx || stats.picked[i] === -1 ? -1 : num(stats.picked[i], items.length - 1),
           );
           const gear = num(stats.gear, items.length - 1);
-          if (!d.owned.includes(gear) && !picked.includes(gear)) throw Error();
+          const loot = ids(stats.loot ?? [],items.length - 1);
+          const obtainable = Scouts.through(n,saved.idx,advanced);
+          if (loot.some(id => !obtainable.includes(id))) throw Error();
+          if (!d.owned.includes(gear) && !picked.includes(gear) && !loot.includes(gear)) throw Error();
           saved.battle = {
+            ...(loot.length ? {loot} : {}),
+            ...(loot.includes(stats.newGear) && stats.newGear !== gear ? {newGear:stats.newGear} : {}),
             ...(!saved.boss && stats.rainShield === true ? {rainShield:true} : {}),
             ...(stats.shieldSpent === true ? { shieldSpent: true } : {}),
             ...(stats.sleepSpent === true ? { sleepSpent: true } : {}),
@@ -3291,7 +3579,7 @@
             gear,
             picked,
             hp: saved.lost ? 0 : Math.max(1, num(stats.hp, 3)),
-            defeated: ids(stats.defeated, 3),
+            defeated: ids(stats.defeated, 4),
           };
         }
         if (typeof c.autoOn === 'boolean') saved.autoOn = c.autoOn;
@@ -3313,7 +3601,14 @@
           bookTab: num(c.bookTab, 3),
         });
       }
-      if (c.lastPrize !== undefined) saved.lastPrize = num(c.lastPrize, 2);
+      if (c.plateSeen === c.idx) saved.plateSeen = c.idx;
+      if (name === 'warmup' && c.hand === true) {
+        saved.hand = true;
+        if (c.useChoices) saved.useChoices = true;
+        else if (!saved.result && typeof c.digits === 'string' && /^[0-9]{1,2}$/.test(c.digits)) saved.digits = c.digits;
+        if (saved.result && c.shiny && d.post.shiny.includes(qs[c.idx].key)) saved.shiny = true;
+      }
+      if (c.lastPrize !== undefined) saved.lastPrize = num(c.lastPrize, saved.shiny ? 3 : 2);
     }
     splitPractice(d);
     return d;
@@ -3329,7 +3624,7 @@
     $('#confirm').onclick = () => {
       study.destroy();
       data = replacement;
-      if (reset) cleanSpirit(data,data);
+      if (reset) { cleanSpirit(data,data); data.post = Post.clean(); }
       startClock();
       bookNum = data.bookState?.a || 1;
       bookSel = data.bookState?.b || 1;
@@ -3368,7 +3663,7 @@
     }
     const [name, arg] = id.split(':'),
       i = Number(arg);
-    if (data.autoFull && ['start', 'level', 'switch', 'voyage', 'switchStar', 'warmup', 'keepPractice', 'practice', 'machine', 'bridge', 'maker'].includes(name))
+    if (data.autoFull && ['start', 'level', 'switch', 'voyage', 'switchStar', 'warmup', 'keepPractice', 'wishMath', 'handMail', 'practice', 'machine', 'bridge', 'maker'].includes(name))
       display.enter();
     if (
       ![
@@ -3393,6 +3688,19 @@
       S.play(name === 'close' || name === 'home' ? 'back' : 'click');
     if (panel === 'navMore' && extraEntries.includes(name)) modalBack();
     switch (name) {
+      case 'mail': case 'backMail': showMail(); break;
+      case 'stamps': monthOffset = 0; showStamps(); break;
+      case 'month': monthOffset = Math.min(0,monthOffset+i); showStamps(); break;
+      case 'wishMath': case 'handMail': wishMath(name==='handMail'); break;
+      case 'wishAdventure': wishAdventure(); break;
+      case 'eyeSettings': eyeSettings(); break;
+      case 'alarm':
+        if (panel === 'eyeSettings' && [0,15,20,30].includes(i)) {
+          data.post.alarm = i;
+          save();
+          eyeSettings();
+        }
+        break;
       case 'more':
         showMore();
         break;
@@ -3421,7 +3729,7 @@
         } else askLevel(data.checkpoint?.n || nextLevel());
         break;
       case 'sound':
-        if (!data.music && !data.sfx && !data.read && !data.petVoice) {
+        if (soundsOff()) {
           data.music = data.sfx = true;
           data.muted = false;
         } else data.muted = !data.muted;
@@ -3477,7 +3785,7 @@
         data[arg] = !data[arg];
         if (arg === 'autoFull' && data.autoFull) display.reset();
         if (arg === 'auto') for (const cp of [data.checkpoint, data.voyage]) if (cp) cp.autoOn = data.auto;
-        if (data[arg] && ['music', 'sfx', 'read'].includes(arg)) data.muted = false;
+        if (data[arg] && ['music', 'sfx', 'read', 'chiefVoice'].includes(arg)) data.muted = false;
         sync();
         save();
         el.setAttribute('aria-checked', String(data[arg]));
@@ -3784,6 +4092,17 @@
         renderPuzzle();
         if (!machineQuest()) speak(questionText(puzzle.q));
         break;
+      case 'peaches': peachQuestion(false,1); break;
+      case 'plateRead': case 'plateHint': case 'platePick': case 'plateNext': peachAction(name,i); break;
+      case 'digit': digit(arg); break;
+      case 'choices':
+        if (panel==='puzzle' && typing()) {
+          run.useChoices = true;
+          delete run.digits;
+          save();
+          renderPuzzle();
+        }
+        break;
       case 'answer':
         choose(i);
         break;
@@ -3883,7 +4202,20 @@
       if (!e.repeat) companion?.say('',true);
       return;
     }
+    if (panel === 'plates' && (/^[12]$/.test(e.key) || e.key==='Enter' && !e.target.closest('button'))) {
+      e.preventDefault();
+      if (!e.repeat) peachAction(e.key==='Enter'?'plateNext':'platePick',Number(e.key)-1);
+      return;
+    }
     if (panel === 'puzzle') {
+      if (typing()) {
+        if (/^[0-9]$/.test(e.key) || ['Backspace','Delete','Enter'].includes(e.key) &&
+            (e.key!=='Enter' || !e.target.closest('button') || e.target.closest('.num-key'))) {
+          e.preventDefault();
+          if (!e.repeat) digit(e.key==='Enter'?'ok':e.key.length===1?e.key:'back');
+        }
+        return;
+      }
       if (e.repeat) return;
       if (['ArrowRight','KeyD'].includes(e.code) && run.result && $('.quick-prize')) {
         e.preventDefault();
@@ -3988,6 +4320,7 @@
       finish: () => {
         view.inert = false;
         opening = null;
+        deliverMail();
         try {
           localStorage.setItem(key, date);
         } catch {}
@@ -4013,6 +4346,7 @@
   sync();
   home();
   welcome();
+  deliverMail();
   setInterval(() => {
     if (document.hidden) return;
     updatePosition();

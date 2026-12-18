@@ -85,3 +85,51 @@
     display: none;
   }
 }
+
+/* 试炼首领随波次登场。未挑战时只在选关行内显示剪影。 */
+.stage-select .level { gap: .25em; white-space: nowrap; }
+.level .chief-line { flex: 1; justify-content: center; min-width: 0; }
+.level .chief-icon { width: 1.8em; height: 1.8em; margin: -.22em -.04em; }
+.level .chief-icon.chief-hidden { filter: brightness(0) saturate(100%); opacity: .51; }
+@media (max-width: 370px) {
+  .stage-select .selection { width:98%; }
+  .stage-select .level { padding-inline:.85em; }
+}
+.boss-meter[data-chief] {
+  border-color:#fff4cc;
+  background:linear-gradient(130deg,#733358f5,#301e58f5);
+}
+.boss-meter[data-chief="sphinx"] {background:linear-gradient(125deg,#984d13,#4c213e)}
+.boss-meter[data-chief="jelly"] {background:linear-gradient(125deg,#7f2a90,#301456)}
+.boss-meter[data-chief="comet"] {background:linear-gradient(125deg,#145083,#261866);border-color:#ffe489}
+.boss-meter .chief-icon { filter:drop-shadow(0 .09em .05em #1b1046); }
+
+/* 矮横屏把关卡放到岛屿右侧，最下方的试炼和进阶入口都能直接点。 */
+@media (orientation: landscape) and (max-height: 660px) and (min-width: 460px) {
+  .sheet.stage-select {
+    display:grid;
+    grid-template-columns:minmax(0, .89fr) minmax(0, 1.11fr);
+    grid-template-rows:auto auto 1fr auto;
+    width:min(94vw,43em);
+    font-size:clamp(12px,min(2.54vw,4.65vh),19px);
+    padding:.88em 1.1em 1.2em;
+    gap:.5em .9em;
+    justify-items:center;
+  }
+  .stage-select > .round { top:.45em; right:.5em; }
+  .stage-select > h2 { grid-area:1 / 1; }
+  .stage-select > p { grid-area:2 / 1; font-size:.81em; white-space:nowrap; }
+  .stage-select .island-large { grid-area:3 / 1; width: min(7.6em,31vh);height:min(7.6em,31vh); }
+  .stage-select > .btn, .stage-select > .advanced-lock {
+    grid-area:4 / 1; font-size:.85em; max-width:100%; padding-inline:.64em;
+  }
+  .stage-select .selection { grid-area:2 / 2 / 5; width:100%; gap:.82em; }
+  .stage-select .level { padding:.77em 1.02em .85em; }
+}
+@media (orientation: landscape) and (max-height: 270px) and (min-width: 460px) {
+  .sheet.stage-select { gap:.23em .8em; padding-block:.6em .92em; }
+  .stage-select .selection { gap:.5em; }
+  .stage-select .level { padding-block:.57em .68em; }
+  .stage-select .island-large { height:23vh; width:23vh; }
+}
+.field.arena .pet-caption.dodging {opacity:0; visibility:hidden}

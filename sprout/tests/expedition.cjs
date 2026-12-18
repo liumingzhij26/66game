@@ -104,7 +104,7 @@ async function check(browser) {
   await use('form');
   assert.equal((await read()).expedition.form, '');
   await openTab(1);
-  assert.equal(await counter(), '12 / 12');
+  assert.equal(await counter(), '12 / 24');
   assert.match(await page.locator('.atlas-counter').innerText(), /浮岛探险家/);
   const names = new Set();
   for (let i = 0; i < 12; i++) {

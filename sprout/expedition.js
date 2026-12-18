@@ -23,7 +23,7 @@
     ['snowman', '冰雪精灵', '地上的冰会让脚步变慢，跳过冰面。', 7, 7],
     ['dragon', '喷火幼龙', '喷火前会蓄力，看到火光就跳。', 8, 9],
     ['robot', '数字机器人', '按数字的规律移动，猜猜下一步。', 9, 9],
-  ].map(([id, name, tip, a, b]) => ({ id, name, tip, a, b }));
+  ].map(([id, name, tip, a, b]) => ({ id, name, tip, a, b })).concat(window.SproutScouts?.list || []);
   const secrets = [
     ['风车云屋', '云朵', 'bee'],
     ['花瓣树洞', '树洞', 'angel'],

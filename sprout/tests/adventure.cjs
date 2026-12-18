@@ -52,6 +52,30 @@ async function play(page) {
       btn.click();
     }, action);
   const save = () => page.evaluate(() => JSON.parse(localStorage.getItem('starseed.v1')));
+  async function choosePlate(before) {
+    const dishes = await page.locator('.plates-sheet .plate-dish').evaluateAll(plates =>
+      plates.map(p => p.querySelectorAll('use[href="#plate-peach"]').length));
+    assert.ok(dishes.length >= 2);
+    const same = new Set(dishes).size === 1;
+    const [a,b] = same ? [dishes.length,dishes[0]] : dishes;
+    const stem = await page.locator('.plate-stem').textContent();
+    assert.equal(stem, same ? `${a} 盘桃子，每盘 ${b} 个` : `一盘有 ${a} 个桃子，另一盘有 ${b} 个`);
+    const expression = a + (same ? ' × ' : ' + ') + b;
+    const choices = await page.locator('.plate-op').allTextContents();
+    const index = choices.findIndex(text => text.endsWith(expression));
+    assert.notEqual(index,-1);
+    await click('platePick:' + index);
+    assert.equal(await page.locator('.plate-result').textContent(),
+      expression + ' = ' + dishes.reduce((sum,n) => sum+n,0) + ' 个');
+    await click('plateNext');
+    assert.equal(await page.locator('.quiz .problem').count(),1);
+    const after = await save();
+    assert.equal(after.post.plate,before.post.plate+1);
+    assert.deepEqual(after.checkpoint,{...before.checkpoint,plateSeen:before.checkpoint.idx},
+      '辨析题不能推进宝箱、改变奖励或题目');
+    for (const key of ['facts','recalls','trail','stars','gold','best'])
+      assert.deepEqual(after[key],before[key],'辨析题不能计入口算或奖励 ' + key);
+  }
   const ready = () =>
     page.waitForFunction(() => !!document.querySelector('[data-do="auto"][aria-pressed="true"], .quiz, .machine-host, .bridge-quest'), null, {
       polling: 10,
@@ -90,13 +114,16 @@ async function play(page) {
     for (let i = 0; i < 5; i++) {
       const bridge = n === 7 && i === 3;
       const slot = slots[i];
-      await page.evaluate(sel => window.playTo(sel, 120), slot ? '.rainbow-run [data-lane]' : bridge ? '.bridge-quest' : '.problem');
+      const treasure = n % 3 === 2 && i === 4;
+      await page.evaluate(sel => window.playTo(sel, 120), slot ? '.rainbow-run [data-lane]' : bridge ? '.bridge-quest' :
+        treasure ? '.plates-sheet, .problem' : '.problem');
       const state = await save();
       const cp = state.checkpoint;
       assert.deepEqual([cp.n, cp.idx, cp.atGate, cp.first], [n, i, !slot, i], '第 ' + n + ' 关题目顺序有误');
       if (i && slots[i-1]) assert.equal(cp.rain.results[i-1], 'hit', '上一道彩虹门应记录独立答对');
       const sightings = cp.discoveries.filter(id => Math.floor(id / 8) === i);
-      assert.equal(sightings.length, n % 3 ? 2 : 3,
+      const extra = n === 1 && i < 2 ? 0 : n >= 19 && (i === 2 || i === 4) ? 2 : 1;
+      assert.equal(sightings.length, (n % 3 ? 2 : 3) + extra,
         `第 ${n} 关第 ${i+1} 段遇见的小怪有遗漏，已记录 ${sightings}`);
       assert.deepEqual(
         cp.coins,
@@ -125,6 +152,10 @@ async function play(page) {
         flips++;
       }
       const machine = page.locator('.machine-host');
+      if (treasure && q.kind === 'story' && !await machine.count()) {
+        assert.equal(await page.locator('.plates-sheet').count(),1);
+        await choosePlate(state);
+      }
       if (await machine.count()) {
         const id = Number(await machine.getAttribute('data-island'));
         assert.equal(id, Math.ceil(n/3));
@@ -201,8 +232,8 @@ async function play(page) {
   assert.deepEqual(final.machines, [1,2,3,4,5,6,7,8,9]);
   assert.equal(final.buddyFacts.length, 9);
   assert.equal(new Set(final.buddyFacts).size, 9);
-  assert.equal(Object.keys(final.expedition.seen).length,12);
-  assert.equal(Object.values(final.expedition.seen).reduce((sum,c)=>sum+c.count,0),315);
+  assert.equal(Object.keys(final.expedition.seen).length,24);
+  assert.equal(Object.values(final.expedition.seen).reduce((sum,c)=>sum+c.count,0),466);
   assert.equal(gates, rainbow ? 50 : 0);
   assert.equal(final.stars, 945 + gates * 3);
   assert.equal(final.gold, gold);

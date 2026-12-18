@@ -17,11 +17,26 @@ PROFILES = {
 }
 
 
+# 九位试炼首领的声音分别从文字设计，参考音频只在本地临时目录使用。
+CHIEFS = {
+    "ape": (473, "中文动画里的森林大猩猩，标准普通话，青年男低音，胸腔浑厚带笑，有弹性，憨厚爱玩，像在草地上跟朋友比力气。说话有节奏，口齿清楚。", "大石头，轻轻一举就起来啦！嘿，来比比力气！看谁跳得高！"),
+    "grove": (516, "海边会说话的大树，标准普通话，成年男性温暖的中低音，声音木质温润，像热情迎接朋友的大叔，圆润饱满，带海浪一样起伏的轻快笑意，吐字清楚。", "海风来啦！树叶沙沙响。别急，我这就给你摘一颗大椰子！"),
+    "lynx": (588, "灵活的云豹少女，年轻明亮的女性普通话，舞台杂技演员，俏皮自信有一点小得意，动作敏捷，说话短促有力，笑意在上扬的尾音里。", "好戏开场啦！跟上我的节拍，转个圈，再来一个漂亮的飞扑！"),
+    "yak": (733, "标准普通话，动画片雪山牦牛战士，成年男中低音，宽厚沉着，字音浑圆，豪爽热情，有山谷呼喊的力度，略带鼻音，语速适中。", "山顶的风真大！嘿，冰柱也能当锤子，看我把雪砸成一朵花！"),
+    "shell": (893, "中文卡通小犰狳，调皮活泼的少年男声，普通话，明亮清脆有弹性，像在玩捉迷藏，兴奋又机灵，语尾上挑，吐字清晰。", "嘻嘻，猜我去哪儿？我缩成一颗小球，咕噜噜，一下就滚过去啦！"),
+    "boar": (677, "火山锻造工匠，标准普通话，年轻成年男性，有力度略沙哑，热血豪爽，极具爆发力，声音靠前，节奏像打鼓一般干脆有力，带一点笑。", "开炉喽！两把大锤一起上，火花飞起来啦！再来一次，冲呀！"),
+    "sphinx": (388, "金色狮子守卫，标准普通话，威严的青年男中音，有力量，厚实有磁性，铿锵干脆，坚定骄傲，像带着小朋友练剑的年轻队长。", "勇士，来吧！举起你的盾牌，站稳了，让我见识一下你的本领！"),
+    "jelly": (699, "星空里发光的水母精灵，标准普通话，空灵明亮的少女女声，通透轻柔，像唱歌一样有起伏，神秘又调皮，咬字清晰，声音轻盈有笑意。", "星光在跳舞，你看见了吗？来追星光呀！我藏在这片云彩里。"),
+    "comet": (989, "苍蓝星龙，标准普通话，成年男性浑厚有磁性的低音，优雅宏亮，沉稳、庄严而亲切，像神话英雄，声音有穿透力，节奏坚定，吐字字字清晰。", "群星，听令！让夜空亮起来吧！小勇士，这是最后的考验，接招！"),
+}
+
+
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--design", type=Path, required=True, help="本机 VoiceDesign 模型目录")
     parser.add_argument("--base", type=Path, required=True, help="本机 Base 模型目录")
     parser.add_argument("--out", type=Path, required=True, help="生成样声和台词的工作目录")
+    parser.add_argument("--chiefs", action="store_true", help="为九位试炼首领配音")
     args = parser.parse_args()
     for model in (args.design, args.base):
         if not (model / "config.json").is_file():
@@ -29,12 +44,12 @@ def arguments():
     return args
 
 
-def design_voices(model, folder):
+def design_voices(model, folder, profiles):
     import mlx.core as mx
     import numpy as np
     import soundfile as sf
 
-    for name, (seed, style, text) in PROFILES.items():
+    for name, (seed, style, text) in profiles.items():
         mx.random.seed(seed)
         samples = model.generate_voice_design(
             text=text, instruct=style, language="chinese",
@@ -45,12 +60,12 @@ def design_voices(model, folder):
         mx.clear_cache()
 
 
-def render(model, name, script, folder, output):
+def render(model, name, script, folder, output, profiles):
     import mlx.core as mx
     import numpy as np
     import soundfile as sf
 
-    seed, _, reference_text = PROFILES[name]
+    seed, _, reference_text = profiles[name]
 
     def batch(texts, batch_seed):
         mx.random.seed(batch_seed)
@@ -86,19 +101,20 @@ def main():
     from mlx_audio.tts.utils import load_model
 
     packer = Path(__file__).with_name("make-petvoices.mjs")
-    transcript = subprocess.check_output(["node", str(packer), "--script"])
+    profiles = CHIEFS if args.chiefs else PROFILES
+    transcript = subprocess.check_output(["node", str(packer), "--script"] + (["--chiefs"] if args.chiefs else []))
     script = json.loads(transcript)
-    if {key.split(".")[0] for key in script} != set(PROFILES):
+    if {key.split(".")[0] for key in script} != set(profiles):
         raise ValueError("角色与音色清单不匹配")
     folder, output = args.out / "ref", args.out / "raw"
     folder.mkdir(parents=True, exist_ok=True)
     output.mkdir(parents=True, exist_ok=False)
-    design_voices(load_model(str(args.design.resolve())), folder)
+    design_voices(load_model(str(args.design.resolve())), folder, profiles)
     gc.collect()
     mx.clear_cache()
     model = load_model(str(args.base.resolve()))
-    for name in PROFILES:
-        render(model, name, script, folder, output)
+    for name in profiles:
+        render(model, name, script, folder, output, profiles)
     for key in script:
         if not (output / (key + ".wav")).is_file():
             raise ValueError(f"缺少台词 {key}")

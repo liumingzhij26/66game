@@ -38,6 +38,9 @@ for (let a = 1; a <= 9; a++) {
     say(Lessons.make(a,b).equation, digits[a] + '乘以' + digits[b] + '等于几？');
   }
 }
+const napLine = '六六今天超棒！小芽要眯一会儿保护眼睛啦，我们明天再来冒险好不好？';
+say(napLine);
+for (let a = 1; a <= 9; a++) say(`凑十最省力！${a} 个十是 ${a * 10}！`);
 if (new Set(rows.map(r => r.key)).size !== rows.length) throw Error('存在重复的索引键');
 
 const folder = await mkdtemp(join(tmpdir(), 'liuliu-voice-'));
@@ -53,7 +56,7 @@ async function synthesize(n) {
   await exec('/usr/bin/say', ['-v',voice,'-r','150','--file-format=WAVE','--data-format=LEI16@'+rate,'-o',wav,line.words]);
   await ffmpeg('-i',wav,...args,pcm);
   const bytes = await readFile(pcm);
-  if (bytes.length % sampleSize || seconds(bytes.length)<0.55 || seconds(bytes.length)>8)
+  if (bytes.length % sampleSize || seconds(bytes.length)<0.55 || seconds(bytes.length)>(line.key === napLine ? 14 : 8))
     throw Error('语音时长异常，检查婷婷语音包是否完整安装。' + line.key);
   // 按各句响度微调，给 MP3 的重建峰值留出余量。开头和结尾少量渐变避免爆音。
   const speech = new Int16Array(bytes.buffer,bytes.byteOffset,bytes.length/2);

@@ -1,0 +1,174 @@
+/* 休息小屋。底图、灵宠、小被子共用同一幅构图的宽高比。 */
+.sheet.nap {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  width: min(100%,26em);
+  max-height: 100%;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border-width: .27em;
+  border-radius: 1.78em;
+  font-size: clamp(14px,min(4.55vw,3.41vh),30px);
+  box-shadow: 0 0 0 .17em #8797ee, inset 0 -.28em #f8e9c9, 0 .45em #424e9d, 0 .86em 2em #1325574d;
+}
+.sheet.nap > .round {
+  z-index: 2;
+  right: .57em;
+  top: .55em;
+  color: white;
+  background: #414797;
+  box-shadow: inset 0 -.11em #283575,0 .13em #252860;
+}
+.sheet.nap > h2 {
+  grid-area: 1/1;
+  align-self: start;
+  z-index: 1;
+  color: #fff3c3;
+  font-size: 1.32em;
+  margin-top: .61em;
+  text-shadow: 0 .1em #111753;
+  user-select: none;
+  pointer-events: none;
+}
+.nap-scene {
+  grid-area: 1/1;
+  width: 100%;
+  aspect-ratio: 480/266;
+  position: relative;
+  overflow: hidden;
+  background: #21307c;
+}
+.nap-scene svg, .nap-scene canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+.nap-scene canvas {
+  left: 54%;
+  top: 19%;
+  width: 37%;
+  height: auto;
+}
+.nap-note { padding: .85em 1.4em 1.2em; }
+.nap-note strong {
+  display: inline-block;
+  font-size: .83em;
+  padding: .28em .88em;
+  border-radius: 5em;
+  color: #554390;
+  background: #eae7ff;
+}
+.nap-note p {
+  margin: .57em 0 .84em;
+  color: #334575;
+  font-size: 1.04em;
+  text-wrap: balance;
+}
+.nap-buttons {
+  display: flex;
+  gap: .68em;
+  justify-content: center;
+}
+.nap-buttons .btn {
+  font-size: 1em;
+  flex: 1;
+  padding: .45em .5em .58em;
+  white-space: nowrap;
+  min-height: max(42px,2.64em);
+}
+.sheet.nap button { touch-action: none; }
+.nap-scene .nap-paw, .nap-scene .nap-yawn, .nap-scene .nap-ears { transform-box: fill-box; }
+.nap-scene .nap-yawn { transform: scaleY(.18); transform-origin: center; }
+.nap-scene .nap-paw { transform-origin: center bottom; transform: translate(-3px,19px) rotate(-16deg); }
+.nap-scene .nap-ears { transform-origin: center bottom; }
+@media (prefers-reduced-motion: no-preference) {
+  .nap-scene:not(.still) .nap-ears { animation: nap-ears 2.8s ease-out; }
+  .nap-scene:not(.still) .nap-paw { animation: nap-rub 2.9s ease-in-out; }
+  .nap-scene:not(.still) .nap-yawn { animation: nap-yawn 2.7s ease-in-out; }
+  .nap-scene:not(.still) .nap-quilt { animation: nap-tuck 1.1s ease-in-out 1.6s backwards, nap-breathe 3.75s ease-in-out 2.7s infinite; }
+  .nap-scene:not(.still) .nap-zzz { animation: nap-zzz 4.4s ease-in-out 2.6s backwards infinite; }
+  .nap-scene:not(.still) .nap-shine { animation: nap-twinkle 3.7s ease-in-out infinite; }
+}
+@keyframes nap-rub {
+  0%,100% { transform: translate(-3px,19px) rotate(-16deg) }
+  23%,50%,74% { transform: translate(6px,-13px) rotate(10deg) }
+  36%,62% { transform: translate(-1px,-8px) rotate(2deg) }
+}
+@keyframes nap-yawn {
+  0%,100% { transform: scaleY(.18) }
+  43%,58% { transform: scaleY(1.07) }
+}
+@keyframes nap-ears { 45% { transform: scaleY(1.15) } }
+@keyframes nap-zzz {
+  0%,100% { opacity:0; transform:translateY(9px) }
+  25%,70% { opacity:.93 }
+  95% { opacity:0; transform:translateY(-7px) }
+}
+@keyframes nap-breathe { 50% { transform: translateY(-1.6%) } }
+@keyframes nap-tuck { from { transform: translateY(21%) } }
+@keyframes nap-twinkle { 50% { opacity:.45 } }
+@media (orientation: landscape) and (max-aspect-ratio: 5/4) {
+  .sheet.nap { font-size: min(3.3vh,28px); }
+}
+@media (min-aspect-ratio: 5/4) and (max-height: 540px) {
+  .sheet.nap {
+    grid-template-columns: 1fr 1.04fr;
+    align-items: center;
+    width: min(100%,43em);
+    background: linear-gradient(to right,#21307c 49%,#fffaf1 49%);
+    font-size: clamp(13px,min(2.28vw,4.64vh),22px);
+    border-radius: 1.22em;
+  }
+  .sheet.nap > h2 { font-size: 1.25em; margin-top: .4em; }
+  .sheet.nap > .round { font-size: .89em; top: .42em; right: .42em; background: #7978bc; }
+  .nap-note { padding: .89em .81em 1em; }
+  .nap-note p { font-size: 1em; line-height: 1.5; margin: .55em 0 .7em; }
+  .nap-note strong { font-size: .87em; }
+  .nap-buttons { gap: .46em; }
+  .sheet.nap .nap-buttons .btn { padding: .46em .36em .57em; }
+}
+
+/* 整屏容纳设置项，避免横屏时几像素的纵向滚动夺走轻触。 */
+.sheet.settings {
+  width: min(94vw, 32em);
+  padding: 1.15em 1.1em 1.4em;
+  gap: .8em;
+  font-size: min(3.18vw, 2.93vh, 23px);
+  max-height: 100%;
+}
+.settings .set-list { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5em; }
+.settings .toggle { white-space: nowrap; padding: .55em .65em; font-size:.96em; }
+.settings .alarm-change { background: #fff1c4; color: #834400; }
+.settings .set-list > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-aspect-ratio: 3/4) {
+  .sheet.settings { font-size:min(4.14vw,2.54vh,23px); }
+  .settings [data-do="toggle:rainbow"], .settings .voice-change, .settings .difficulty-change { grid-column: 1/-1; }
+  .settings .set-list > .alarm-change { grid-column:1/-1; }
+  .settings .toggle { padding-inline:.53em; }
+  .settings .settings-links .btn { padding-inline:.53em; font-size:.89em; }
+}
+@media (min-aspect-ratio: 4/3) {
+  .sheet.settings {
+    width:min(94vw,47em);
+    font-size:min(2.12vw,3.96vh,24px);
+    padding:.88em 1.3em 1.22em;
+    gap:.61em;
+  }
+  .settings .set-list { grid-template-columns: repeat(3,minmax(0,1fr)); gap:.48em; }
+  .settings .set-list > :last-child:nth-child(odd) { grid-column:auto; }
+  .settings .toggle { padding:.49em .72em; }
+  .settings .theme-picker { padding-block:.25em; }
+  .settings .theme-option { padding-block:.38em; }
+}
+@media (min-aspect-ratio: 4/3) and (max-height: 315px) {
+  .sheet.settings { font-size:min(2.22vw,4.25vh); padding:.68em .8em .92em; gap:.43em; }
+  .settings .set-list { gap:.35em; }
+  .settings .toggle { padding:.37em .63em; }
+  .settings .theme-picker { padding-block:.2em; }
+  .settings .theme-option { padding-block:.25em; }
+  .settings .settings-links .btn { padding-block:.42em .55em; }
+  .sheet.eye-settings {font-size:min(2.6vw,4.05vh);padding:1em;gap:.65em;width:min(90vw,32em)}
+}

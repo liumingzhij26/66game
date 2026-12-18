@@ -18,19 +18,21 @@
   const defense = (gear, move) => window.createBattle.defense(gear, move);
   const action = { reflect: '弹回', smash: '击碎' };
   const success = { reflect: '弹回去啦！', smash: '震波击碎啦！' };
-  function tip(attack, gear) {
+  function tip(attack, gear, chief) {
     const { move, combo } = capture(attack);
+    const skill = window.SproutChiefs?.identify(chief,move);
+    const name = moves[move][0] + (skill ? '（' + window.SproutChiefs.label(skill) + '）' : '');
     const ability = defense(gear, move);
     const cue = combo === 2 ? '落地后等「再跳！」' : '等「跳！」亮起再跳';
     const beat = combo ? '连招第 ' + combo + ' 下' : '这一招';
     const alternative = ability ? '也能按攻击' + action[ability] + (move === 'throw' ? '飞弹' : '震波') : '';
-    return '<strong class="dojo-tip">' + beat + ' · ' + moves[move][0] + '</strong><br>' +
+    return '<strong class="dojo-tip">' + beat + ' · ' + name + '</strong><br>' +
       (alternative ? cue + '，' + alternative + '。' : combo === 2 ? cue + '亮起再跳。' : moves[move][1]);
   }
-  function guide(call, { cue, phase, combo, move, nextMove, gear, countered }) {
+  function guide(call, { cue, phase, combo, move, nextMove, gear, countered, nextSkill }) {
     delete call.dataset.defense;
     if (cue === 'open') return;
-    if (phase === 'rest' && combo === 1 && nextMove === 'quake') {
+    if (phase === 'rest' && combo === 1 && nextMove === 'quake' && !nextSkill) {
       call.textContent = '落地还有震波！';
       return;
     }
@@ -50,7 +52,10 @@
     }
   }
   function open({ modal, study, art, picture, svg, sound, scene, reduced, island, stage, wave, royal, attack, gear = 0, back, retry }) {
-    const [name] = moves[attack.move];
+    const chiefs = window.SproutChiefs;
+    const chief = chiefs.at((island-1)*3 + stage, wave, royal);
+    const skillName = move => chiefs.label(chiefs.identify(chief,move)) || moves[move][0];
+    const name = skillName(attack.move);
     const { previous } = capture(attack);
     const canDefend = defense(gear, attack.move) || defense(gear, previous);
     const label = (attack.combo ? '连招第 ' + attack.combo + ' 招 · ' : '') + name;
@@ -67,7 +72,7 @@
       '跟小芽练一招',
       art('night','dojo-sky') +
         '<canvas class="dojo-field" aria-label="练习躲开' + label + '"></canvas>' +
-        '<div class="dojo-move">' + (royal ? window.SproutKingdom.icon(royal) : art(['rex','drake','griffin'][((island - 1) * 3 + stage - 1 + wave) % 3])) +
+        '<div class="dojo-move">' + (royal ? window.SproutKingdom.icon(royal) : chief ? chiefs.icon(chief) : art(['rex','drake','griffin'][((island - 1) * 3 + stage - 1 + wave) % 3])) +
         '<span>' + label + '</span></div>' +
         '<div class="dojo-tutor">' + art('jump') + '<b>小芽准备中</b></div>' +
         '<div class="dojo-foot"><div role="status" class="dojo-call"></div><div class="dojo-controls"></div></div>',
@@ -117,7 +122,7 @@
       if (phase === 'warn') {
         if (cue === 'guard') attempt = '';
         const beat = previous && combo === 1 ? '第一下' : combo === 2 ? '第二下' : '';
-        tutor.textContent = (watch ? '小芽示范 · ' : '六六来试 · ') + beat + moves[move][0];
+        tutor.textContent = (watch ? '小芽示范 · ' : '六六来试 · ') + beat + skillName(move);
       }
       if (cue === 'jump') {
         const prompt = combo === 2 ? '再跳！' : '跳！';
@@ -130,7 +135,7 @@
     }
     function missed(move, combo) {
       if (missedCue) return;
-      const at = (combo ? '第 ' + combo + ' 下' : '') + moves[move][0];
+      const at = (combo ? '第 ' + combo + ' 下' : '') + skillName(move);
       const advice = combo === 2 ? '落地再跳一次。' : '看到「跳！」再跳。';
       missedCue = at + '没躲开。' + (attempt || advice);
     }
@@ -155,7 +160,7 @@
         owned: [gear],
         rehearsal: { ...capture(attack), watch, finish, missed },
         bossCue: cue,
-        sound: name => sound.play(name),
+        sound: (name, event) => sound.play(name, event),
         scroll() {},
       });
       active(true);

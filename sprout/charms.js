@@ -113,6 +113,7 @@
     }
     const fx = window.SproutWeaponFX?.({ c, art, items, reduced, stamp, ellipse, halo, ray, diamond, text });
     const range = fx?.range;
+    const chiefFX = window.ChiefFX?.create({ c, ellipse, ray, halo, diamond, text, reduced });
     function drop(p, t) {
       const { x, y, gear } = p,
         col = items[gear].color;
@@ -186,21 +187,22 @@
       if ((!active && m.phase !== 'warn') || age > 0.55) return;
       const locked = active || m.cue === 'jump';
       const y = m.tile.y + 5;
+      const radius = m.skill === 'coconut' ? 82 : 46;
       c.save();
       c.lineCap = c.lineJoin = 'round';
       for (const x of m.landingXs) {
-        ellipse(x, y, 46, 13, locked ? '#ff6c0bc9' : '#ff961a80', '#8f3008', 9);
-        ellipse(x, y, 46, 13, null, '#fffce4', 6);
-        ellipse(x, y, 46, 13, null, '#ff830d', 3);
+        ellipse(x, y, radius, 13, locked ? '#ff6c0bc9' : '#ff961a80', '#8f3008', 9);
+        ellipse(x, y, radius, 13, null, '#fffce4', 6);
+        ellipse(x, y, radius, 13, null, '#ff830d', 3);
         if (!locked) {
-          ellipse(x, y, m.progress * 40, m.progress * 9, '#ff8806cc');
+          ellipse(x, y, m.progress * (radius - 6), m.progress * 9, '#ff8806cc');
         } else {
           ellipse(x, y, 33, 7, '#ffd548', '#fff4aa', 3);
         }
         // 固定的小箭头在落点锁定时收拢。减少动效模式下只用颜色区分。
         const inset = reduced || locked ? 0 : (1 - m.progress) * 9;
         for (const dir of [-1, 1]) {
-          const edge = x + (43 + inset) * dir;
+          const edge = x + (radius - 3 + inset) * dir;
           c.beginPath();
           c.moveTo(edge, y - 19 - inset);
           c.lineTo(edge - 9 * dir, y - 5 - inset);
@@ -306,9 +308,20 @@
       ellipse(-r * 0.27, 3, 2.4, r * 0.34, '#ffef96');
     }
     // 小怪的远程攻击都有橙红外圈；中心用松果、冰晶、泡泡等图案区分。
-    function bolt(kind, r, t) {
+    function bolt(kind, r, t, gear) {
       ellipse(0, 0, r + 2, r + 2, '#ff9c29', '#9e291b', 6);
       ellipse(0, 0, r + 2, r + 2, null, '#fff9c9', 3);
+      if (gear != null) {
+        ellipse(0,0,r,r,items[gear].color);
+        if (gear === 13) {
+          diamond(0,0,r*.96,'#075abe',t*4);
+          diamond(0,0,r*.64,'white',t*4);
+        } else {
+          c.rotate(reduced ? 0 : gear === 19 ? t*4 : sin(t*5)*.28);
+          stamp('gear' + gear,0,0,r*1.76);
+        }
+        return;
+      }
       if (kind === 'squirrel') return acorn(r * 0.85, t);
       if (kind === 'dragon' || kind === 'snowman') {
         stamp(kind === 'dragon' ? 'gear3' : 'gear4', 0, 0, r * 1.8);
@@ -339,12 +352,67 @@
       c.translate(x, y);
       const scale = 0.52 + m.progress * 0.48;
       c.scale(scale, scale);
-      bolt(m.kind, r, t);
+      bolt(m.kind, r, t, m.gear);
       c.restore();
+    }
+    // 出招前标出落点，出招时用与碰撞相同的伸展系数绘制武器范围。
+    function scoutAttack(m,t) {
+      const {x,y,phase,progress:p,area,scout:{move}} = m;
+      const floor = m.tile.y, color = items[m.gear].color;
+      if (phase === 'warn') {
+        ellipse(m.aimX,floor,area,11,'#ed512f80','#8b281e',5);
+        ellipse(m.aimX,floor,area,11,null,'#fff3bf',3);
+        ellipse(m.aimX,floor,area*p,9,p<.5?'#ffe362a0':'#ff6c21dd');
+        if (move === 'slam' || move === 'dig') {
+          const h = floor - 34 - (reduced ? 0 : 5*sin(t*13));
+          ray(m.aimX,h,12,PI*.78,'#fff1a1',6);
+          ray(m.aimX,h,12,PI*.22,'#fff1a1',6);
+        }
+        return;
+      }
+      if (phase !== 'attack') return;
+      const r = m.r + (area-m.r)*m.pulse;
+      if (move === 'dig' && p < .55) {
+        ellipse(x,floor,40,10,'#754029a3');
+        for (let i=-2;i<=2;i++) {
+          const u = (i*1.71+p*8+7)%1;
+          ellipse(x+17*i,floor-1-19*sin(PI*u),7,5,'#e6ae55','#74441c',2,i);
+        }
+        return;
+      }
+      if (!m.pulse) return;
+      halo(x,y,r*1.28,color);
+      if (move === 'dive' || move === 'return') {
+        for (let j=-1;j<=1;j++)
+          ellipse(x,y+j*r*.48,r*(1-.15*j*j),r*.37,null,j ? color : '#fffecd',4,.27*sin(j+t*7));
+      } else if (move === 'slash') {
+        c.save();
+        c.translate(x,y); c.scale(m.dir,1);
+        c.beginPath(); c.arc(0,0,r+8,-1.5,1.35);
+        c.strokeStyle = color; c.lineWidth = 12; c.stroke();
+        c.strokeStyle = '#fffedf'; c.lineWidth = 5; c.stroke();
+        c.restore();
+      } else {
+        ellipse(x,y,r,r,color+'56','#fff6b0',4);
+        const points = move === 'spike' ? 14 : 8;
+        for (let i=0; i<points; i++) {
+          const a = i*tau/points + (move === 'burst' && !reduced ? p*2 : 0);
+          diamond(x+r*.9*cos(a),y+r*.9*sin(a),r*.21,'#fff7c2',a+PI/2);
+        }
+      }
     }
     // 当前坐标已经在敌人身上。脚下着力，头、尾和手按同一招式的进度运动。
     function body(m, t, pose) {
+      if (m.chief) {
+        const mouth = m.hp > 0 ? window.SproutPetSound?.mouth(m.chief) : 0;
+        window.SproutChiefs.draw(c, mouth ? { ...m, mouth } : m, t, reduced || m.frozen > 0);
+        return;
+      }
       const { kind, phase, progress: p, r, boss } = m;
+      if (m.gear != null) {
+        window.ScoutArt.draw(c,m,t,art['gear'+m.gear],reduced || m.frozen > 0);
+        return;
+      }
       const act = phase === 'attack';
       const key = act && !boss && art[kind + '2'] ? kind + '2' : kind;
       const airborne = m.flying || (boss && m.move === 'dive' && (phase === 'warn' || act));
@@ -399,7 +467,10 @@
       const side = r * 2.56;
       const pose = !cold && !reduced && window.SproutActors?.pose(m, t);
       const under = m.tile.y + 2;
-      if (m.move === 'quake' && (act || warn) && !m.countered) quake(m);
+      if ((act || warn) && !m.countered) {
+        if (m.skill) chiefFX.attack(m);
+        else if (m.move === 'quake') quake(m);
+      }
       // 脚下两盏小灯标明连招进度。红色落点和伤害范围仍由同一套坐标决定。
       if (boss && m.combo && (warn || act) && !m.countered) {
         const y = m.tile.y + 37;
@@ -426,6 +497,7 @@
         }
       }
       if (m.elite) halo(x, y, r * 1.95, '#ffd02d');
+      if (m.scout && !m.bolt && !cold) scoutAttack(m,t);
       if (warn && !cold) {
         ellipse(x, under, r * 1.3, 12, '#fe53474f', '#ffedbc', 2);
         halo(x, y, side * 0.85, '#ff6927');
@@ -448,7 +520,7 @@
           ray(0.7 * r, (i - 1) * 18, r * (0.85 + 0.48 * sin(i + 12 * t)), 0, '#fffbe6ae', i === 1 ? 7 : 4);
       }
       body(m, t, pose);
-      if (pose && boss && m.move === 'throw' && warn) {
+      if (pose && boss && !m.chief && m.move === 'throw' && warn) {
         const icy = !m.royal && kind === 'drake';
         // 天凤的冰球在伸出的手掌上方凝聚。
         const x = icy ? -0.83 * r : m.royal ? -51 : -63,
@@ -512,7 +584,7 @@
         diamond(x - r * 0.7, y - r * 0.9, 15, '#fff');
         stamp('gear4', x + r, y + r * 0.68, 32);
       }
-      const top = y - r * 1.24 - hop;
+      const top = y - r * (m.scout ? 1.65 : 1.24) - hop;
       const lifeY = top - 8;
       if (!boss && (m.hp < m.maxHp || m.elite)) {
         const w = m.elite ? 76 : 64;
@@ -524,13 +596,14 @@
         const ay = lifeY - (m.hp < m.maxHp || m.elite || boss ? 32 : 17);
         if (boss) {
           const volley = !m.royal && m.kind === 'drake' ? '冰球' : '投掷';
-          const label = {
+          const label = m.skill ? window.SproutChiefs.label(m.skill) + (m.landingXs.length > 1 ? ' × ' + m.landingXs.length : '') : {
             charge: '冲撞',
             throw: volley + ' × ' + m.landingXs.length,
             dive: m.twinDive ? '双俯冲 ' + m.combo + '/2' : '俯冲',
             quake: '震地',
           }[m.move];
-          text(label, x + (label.length > 2 ? 96 : 59), ay, 26, m.twinDive ? '#fff185' : '#fff', '#a73324');
+          const dx = label.length > 2 ? 96 : 59;
+          text(label, x + (x + dx + 74 > right ? -dx : dx), ay, 26, m.twinDive ? '#fff185' : '#fff', '#a73324');
         }
         ellipse(x, ay, 18, 18, '#ff473a', '#fffbeb', 3);
         c.beginPath();
@@ -545,8 +618,9 @@
       c.save();
       c.translate(b.x, b.y);
       const lob = b.enemy || b.reflected;
-      const icy = lob && !b.source.royal && b.source.kind === 'drake';
-      const col = b.reflected ? '#4dffe0' : icy ? '#80eaff' : b.enemy ? '#ff7350' : items[b.gear].color,
+      const special = lob && b.source.skill;
+      const icy = lob && !special && !b.source.royal && b.source.kind === 'drake';
+      const col = b.reflected ? '#4dffe0' : special ? window.SproutChiefs.color(special) : icy ? '#80eaff' : b.enemy ? '#ff7350' : items[b.gear].color,
         r = b.r;
       if (!reduced && (lob || !range)) {
         c.save();
@@ -560,7 +634,8 @@
         halo(0, 0, r * 1.84, col);
       }
       if (b.reflected) ellipse(0, 0, r + 8, r + 8, '#92ffeb91', '#a9fff3', 5);
-      if (icy) {
+      if (special) chiefFX.missile(b,t);
+      else if (icy) {
         ellipse(0, 0, r, r, '#edfdff', '#ff751a', 6);
         c.rotate(t * 5);
         stamp('gear4', 0, 0, 2 * r);
@@ -576,7 +651,7 @@
           ellipse(0, 0, r * .71, r * .71, '#ffbf2b', '#b42124', 2);
           diamond(0, 0, r * .7, '#fffcde');
         } else if (b.source.boss) acorn(r, t);
-        else bolt(b.source.kind, r, t);
+        else bolt(b.source.kind, r, t, b.source.gear);
       } else {
         if (range) range.projectile(b);
         else stamp(b.gear ? 'gear' + b.gear : 'star', 0, 0, r * 2.28);
@@ -597,6 +672,7 @@
         switch: 0.36,
         cast: 0.16,
         pickup: 0.87,
+        loot: 1.06,
         hit: 0.21,
         contact: e.heavy ? 0.2 : 0.15,
         rangedHit: range && (e.heavy || e.charged ? 0.28 : 0.19),
@@ -616,7 +692,7 @@
       }[type];
       if (
         life &&
-        (!reduced || ['pickup', 'hurt', 'defeat', 'freeze', 'block', 'parry', 'chain', 'shell', 'split', 'sleep', 'burst', 'blade', 'contact', 'rangedHit'].includes(type))
+        (!reduced || ['pickup', 'loot', 'hurt', 'defeat', 'freeze', 'block', 'parry', 'chain', 'shell', 'split', 'sleep', 'burst', 'blade', 'contact', 'rangedHit'].includes(type))
       ) {
         const effect = { ...e, age: 0, type, life };
         if (reduced) delete effect.actor;
@@ -655,7 +731,7 @@
         c.restore();
       }
       if (f > 0) {
-        const hue = actor.kind === 'drake' && !actor.royal ? '#85edff' : '#ffcd5c';
+        const hue = actor.skill ? window.SproutChiefs.color(actor.skill) : actor.kind === 'drake' && !actor.royal ? '#85edff' : '#ffcd5c';
         c.globalAlpha *= min(1, 5 * f);
         halo(0, 0, 142, hue);
         for (let i = 0; i < 12; i++) {
@@ -674,7 +750,7 @@
       // 大范围冲击波在角色和落点预告后面，留出躲闪提示。
       if (fx) for (const a of events) if (a.radius) fx.wave(a);
       // 最后一击先让小怪在原处吃力，随后翻身弹开化成星星。只留绘制数据，不再参与碰撞。
-      if (!reduced) for (const a of events) if (a.knock && a.age < .27 && art[a.kind]) {
+      if (!reduced) for (const a of events) if (a.knock && a.age < .27 && (art[a.kind] || a.actor?.gear != null)) {
         const p = a.age / .27;
         const lift = (a.heavy ? 86 : 53) * 4 * p * (1 - p);
         const size = a.size * (1 - p * p * .75);
@@ -758,6 +834,7 @@
       if (lost) return;
       c.save();
       const leader = s.monsters[0];
+      if (s.cage) chiefFX.held(hero,s.cage);
       if (leader?.boss && leader.move === 'throw' && !leader.countered) landingMarks(leader);
       if (leader?.boss && leader.cue === 'jump' && hero.on) {
         const defense = window.createBattle?.defense?.(s.gear, leader.move);
@@ -801,6 +878,14 @@
         c.globalAlpha = min(1, 2 * (1 - u));
         if (type === 'blade') {
           blade(a, hero);
+        } else if (type === 'loot') {
+          const pull = reduced ? 0 : min(1,max(0,(u-.34)/.54)) ** 2;
+          const px = max(left+85,min(right-85,x+(hero.x-x)*pull));
+          const py = y+(hero.y-80-y)*pull-(reduced ? 90 : 119*sin(PI*min(1,u*1.14)));
+          halo(px,py,54,col);
+          ellipse(px,py,29,29,'#fffbda','#ffb120',4);
+          stamp('gear'+gear,px,py,48);
+          if (u < .72) text('＋'+items[gear].name,px,py-51,25,'#fffabc','#80410b');
         } else if (type === 'pickup' || type === 'switch') {
           const py = y - 96 - f * 33;
           if (type === 'pickup') text(items[gear].name, x, py, 26, '#fffad0', '#734213');

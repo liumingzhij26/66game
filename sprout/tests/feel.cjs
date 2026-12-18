@@ -67,6 +67,22 @@ async function check(browser, reduced) {
   await tap('practice:mixed');
   const { qs } = (await saved()).drill;
   for (const [i, q] of qs.slice(0,4).entries()) {
+    if (q.kind === 'story') {
+      const before = await saved();
+      const dishes = (await page.locator('.plates-sheet .plate-dish b').allTextContents()).map(s => parseInt(s,10));
+      assert.ok(dishes.length >= 2);
+      const same = new Set(dishes).size === 1;
+      assert.equal((await page.locator('.plate-stem').textContent()).includes('每盘'),same);
+      const ops = await page.locator('.plate-op').allTextContents();
+      const right = ops.findIndex(text => text.includes(same ? '×' : '+'));
+      assert.notEqual(right,-1);
+      await tap('platePick:' + right);
+      assert.equal(await page.locator('.number-flight,.coin-flight').count(),0);
+      await tap('plateNext');
+      const after = await saved();
+      assert.deepEqual(after.drill,{...before.drill,plateSeen:i});
+      for (const name of ['facts','recalls','stars','gold']) assert.deepEqual(after[name],before[name]);
+    }
     const tokens = await clickAndMeasure('answer:' + q.options.indexOf(q.answer), '.number-flight');
     const fly = !reduced && q.kind !== 'missing' && q.answer === q.a * q.b;
     assert.deepEqual(tokens, fly ? [['none','true',true,String(q.answer)]] : []);

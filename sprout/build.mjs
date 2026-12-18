@@ -19,6 +19,7 @@ const styles = read('style.css').replace('assets/yuan.woff2', data('yuan.woff2')
 function script(file, source) {
   const js = read(file);
   if (file === 'petvoices.js') return js.replace('assets/petvoices.mp3', () => data('petvoices.mp3'));
+  if (file === 'chiefvoices.js') return js.replace('assets/chiefvoices.mp3', () => data('chiefvoices.mp3'));
   if (file === 'mandarin.js') return js.replace('assets/mandarin.mp3', () => data('mandarin.mp3'));
   if (file === 'audio.js' && source === 'index.html')
     return js.replace('assets/sunrun.mp3', () => data('sunrun.mp3'));

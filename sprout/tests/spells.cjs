@@ -144,7 +144,8 @@ async function test(page) {
   await advance(35000);
   await wait('.victory');
   assert.equal((await read()).gold, 20);
-  assert.equal(Object.keys((await read()).expedition.seen).length, 3);
+  assert.deepEqual(Object.keys((await read()).expedition.seen).sort(),
+    ['hedgehog','squirrel','owl','bladeCat','pinwheelBird','pineHog'].sort());
   assert.equal(
     Object.values((await read()).facts).reduce((s, f) => s + f.total, 0),
     5,

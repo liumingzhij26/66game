@@ -3463,6 +3463,20 @@ svg {
 #gearName {
   color: white;
 }
+.gear-cycle.has-loot {
+  border-color: #fff3a9;
+  box-shadow: 0 0 .68em #ffda3c, 0 .18em #975416;
+  padding-right: .42em;
+}
+.has-loot .swap-label {
+  display: inline-flex;
+  align-items: center;
+  color: #79360b;
+  padding: .12em .55em .14em .24em;
+  gap: .2em;
+  background: linear-gradient(#fff3a8,#ffbf28);
+  border-radius: 2em;
+}
 .equipped-art {
   display: flex;
   align-items: center;

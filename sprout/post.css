@@ -1,0 +1,191 @@
+.mail-dock{align-items:center;justify-content:center;gap:.52em}
+.mail-dock .home-mail,.mail-dock .mail-resume{position:relative;font-size:.94em;display:inline-flex;align-items:center;gap:.38em;padding:.24em 1em .42em;min-height:2.6em;background:linear-gradient(#fffef0,#ffefa9);color:#79400a;box-shadow:inset 0 -.19em #ffc850,0 .15em #c57824,0 .38em .65em #17456233;white-space:nowrap}
+.mail-dock .mail-resume{margin-top:1.35em;font-size:.95em}
+.home-mail .mail-icon{width:2.3em;height:1.9em;transform:rotate(-9deg);filter:drop-shadow(0 2px 1px #9d602545)}
+.mail-slot{position:relative;display:flex;align-items:center;pointer-events:none}
+.mail-slot .mail-guest{position:absolute;inset:0;margin:auto;width:2.32em;height:2.32em;object-fit:contain;opacity:0}
+.mail-new.mail-arriving .mail-icon{animation:letterPop .9s .18s}
+@media(prefers-reduced-motion:no-preference) {
+ :root:not(.reduced) .mail-new.mail-arriving .mail-guest{animation:mailHello 2.1s .45s both}
+}
+@keyframes mailHello{
+ 0%,100%{opacity:0;transform:translateY(-.2em) scale(.4)}
+ 23%{opacity:1;transform:translate(-.48em,-1.75em) rotate(-9deg)}
+ 43%,75%{opacity:1;transform:translate(-.53em,-1.52em) rotate(-3deg)}
+ 87%{transform:translate(-.28em,-1.61em) rotate(4deg)}
+}
+.mail-new:after{position:absolute;content:"";height:.74em;width:.74em;background:#ff5744;border:.14em solid white;border-radius:100%;top:-.18em;right:.38em;box-shadow:0 2px 3px #a36a43aa}
+.mail-count{font-size:.82em;color:#087965;background:#fffef0;border-radius:1.5em;padding:.12em .52em}
+.mail-dock.has-drill .mail-count{display:none}
+.mail-dock .mail-resume,.mail-dock.has-drill .drill-resume{padding-inline:.65em}
+@keyframes letterPop{30%{transform:translateY(-.65em) rotate(8deg)}58%{transform:rotate(-15deg)}78%{transform:translateY(-.14em) rotate(0)}}
+.mail-target{animation:postBeacon 1s ease infinite alternate}
+@keyframes postBeacon{to{outline:.22em solid #ffab17;outline-offset:.15em}}
+.sheet:is(.post-letter,.post-book,.number-pad){width:min(94vw,36em);padding:1.3em 1.55em 1.4em;gap:.8em;font-size:clamp(13px,min(2.45vw,3.15vh),24px);max-height:calc(100% - 1em);border-radius:1.7em}
+.sheet.post-letter{background:linear-gradient(130deg,#fffdf4 35%,#fff5d9);box-shadow:0 0 0 .19em #268bb4,inset 0 -.34em #f8dcac,0 .5em #117998,0 .8em 1.7em #09294f4f}
+.post-letter:before{content:"";position:absolute;inset:.34em .6em auto;height:.33em;border-radius:.6em;background:repeating-linear-gradient(-52deg,#ff8882 0 1em,transparent 1em 1.7em,#5dc3e5 1.7em 2.7em,transparent 2.7em 3.4em)}
+.sheet.post-letter h2,.sheet.post-book h2{font-size:1.48em;letter-spacing:.035em}
+.post-date{position:absolute;left:1.5em;top:2em;font-size:.8em;color:#916541}
+.post-greeting{display:grid;align-items:center;width:100%;grid-template-columns:5.7em 1fr;column-gap:.8em;border-block:2px dashed #f5dbad;padding:.45em .25em .5em;text-align:left;position:relative}
+.post-greeting img{width:5.2em;height:5.25em;object-fit:contain;grid-row:1/3;filter:drop-shadow(0 .19em .06em #a766242a)}
+.post-greeting b{font-size:1.14em;color:#0b7f78}
+.post-greeting p{font-size:1.02em;line-height:1.45;color:#775235;margin-top:.18em}
+.post-greeting>span{font-size:.81em;text-align:right;color:#a0663d;padding-right:.28em}
+.post-wishes,.post-footer,.post-month,.post-badges{display:flex;align-items:center;gap:.7em;width:100%}
+.post-wish{flex:1;align-self:stretch;border-radius:1em;display:grid;grid-template-columns:3.2em 1fr 1em;padding:.7em .65em .8em;gap:.35em;align-items:center;background:linear-gradient(165deg,#f3feff,#c0f0ff);color:#125a7b;border:.16em solid white;box-shadow:inset 0 -.2em #8fd8ee,0 .14em #368eb4,0 .21em .4em #1b607c29;text-align:left;font-size:1em}
+.post-wish.explore{background:linear-gradient(165deg,#fffaef,#ffe3c7);color:#874421;box-shadow:inset 0 -.2em #ffcc92,0 .14em #d88a39,0 .21em .4em #b5562229}
+.post-wish.fulfilled{color:#166353;background:linear-gradient(#edfff4,#bff7da);opacity:1;box-shadow:inset 0 -.2em #92ddc9,0 .14em #39a590}
+.post-wish .icon{height:3.2em;width:3.2em;object-fit:contain}
+.post-wish svg,.stamp-link svg,.alarm-change svg{width:1em;height:1em}
+.post-wish small{display:block;opacity:.85;font-size:.81em;margin-bottom:.26em}
+.post-wish span{font-size:1em;line-height:1.2}
+.post-footer{justify-content:space-between}
+.post-footer .btn{padding-inline:1.1em;min-height:2.8em;font-size:.89em;white-space:nowrap}
+.post-footer .icon{width:1.6em;height:1.6em}
+.post-footer .sealed{background:#fff0e8;color:#bf4939;box-shadow:0 .16em #f8b7a4;border-color:#f68876}
+.sealed em{font-style:normal}
+.post-tip{font-size:.83em;color:#855934}
+.post-month {justify-content:space-between}
+.post-month svg{width:1em;height:1em}
+.post-month button{padding-inline:1.4em}
+.post-calendar{width:100%;display:grid;grid-template-columns:repeat(7,1fr);gap:.24em}
+.post-calendar b{font-size:.85em;color:#588096}
+.post-calendar div{position:relative;border-radius:.6em;background:#e8f6fa;display:grid;place-items:center;min-height:2em;color:#277093}
+.post-calendar .is-today{box-shadow:0 0 0 .14em #209dcb inset}
+.post-calendar .is-stamped{background:#ffdf9d;color:#76380e}
+.post-calendar .is-stamped .icon{position:absolute;width:1.25em;height:1.25em;right:.12em;bottom:.05em}
+.post-calendar .is-stamped span{margin-right:1em}
+.post-badges{justify-content:space-between;font-size:.89em;white-space:nowrap;color:#687485}
+.post-badges strong{color:#027762}
+.post-badges b{padding:.32em .55em;border-radius:1em;background:#e7edf3}
+.post-badges .got{background:#ffdc80;color:#874409}
+.sheet.eye-settings{width:min(91vw,26em)}
+.alarm-choices{display:grid;grid-template-columns:1fr 1fr;gap:.65em;width:100%}
+.alarm-choices button{padding-inline:.5em}
+@media(orientation:portrait){
+ .sheet:is(.post-letter,.post-book,.number-pad){font-size:clamp(13px,min(4.1vw,2.46vh),23px);padding:1.6em 1em 1.4em;gap:1em}
+ .post-letter .post-date{position:static;font-size:.9em;margin-top:-.6em}
+ .post-wishes{flex-direction:column}
+ .post-wish{padding:.5em .9em .67em;column-gap:.85em}
+ .post-wish span{font-size:1.1em}
+ .post-greeting{grid-template-columns:4.6em 1fr}
+ .post-greeting img{width:4.65em;height:4.65em}
+ .post-footer .btn{padding-inline:.72em;font-size:.86em}
+ .post-tip{font-size:.78em}
+ .post-badges{font-size:.75em;gap:.2em}
+ .post-calendar .is-stamped .icon{width:.91em;height:.91em}
+ .mail-dock .mail-resume{margin-top:1.01em}
+}
+@media(max-width:760px),(max-height:450px){
+ .mail-dock{gap:.34em}
+ .mail-dock .drill-resume,.mail-dock .mail-resume{font-size:clamp(11px,min(3.4vw,3.8vh),15px);min-height:max(32px,2.6em)}
+ .mail-dock.has-drill .drill-resume,.mail-dock .mail-resume{padding-inline:.56em}
+ .mail-dock.has-drill .mail-icon{width:1.62em}
+ .mail-dock.has-drill .drill-resume .icon{display:none}
+}
+@media(orientation:landscape) and (max-height:475px){
+ .sheet:is(.post-letter,.post-book,.number-pad){font-size:clamp(11px,min(2.32vw,4.4vh),18px);gap:.58em;padding:1.06em 1.24em 1.22em}
+ .post-greeting{padding:.25em;grid-template-columns:4.4em 1fr}
+ .post-greeting img{width:4.3em;height:4.3em}
+ .post-wish{padding:.35em .54em .55em}
+ .sheet.post-book{display:grid;grid-template-columns:1fr 16em;gap:.64em;width:min(94vw,45em)}
+ .post-book .post-calendar{grid-area:1/1/5/2}
+ .post-book .post-badges,.post-book .post-footer{flex-direction:column;gap:.48em}
+ .post-book .post-month{grid-column:2}
+ .sheet.post-book>h2{margin-right:1.1em}
+ .post-calendar div{min-height:1.93em}
+ .post-wish span{font-size:.93em}
+ .eye-settings .btn{min-height:2.28em}
+}
+@media(orientation:landscape) and (max-height:300px){
+ .sheet.post-letter{gap:.43em}
+ .post-greeting img{width:3.3em;height:3.3em}
+ .post-greeting>span{position:absolute;right:.48em;top:.5em}
+ .post-letter .post-greeting p{font-size:.92em}
+ .post-calendar div{min-height:1.7em}
+ .sheet.post-book{grid-template-columns:1fr 14.2em;gap:.43em}
+}
+
+
+/* 只使用游戏内的数字板，不唤起系统输入法。 */
+.sheet.number-pad {width:min(94vw,40em);gap:.6em}
+.number-pad h2{color:#924509}
+.pad-order{position:absolute;left:1.6em;top:1.65em;color:#48728b}
+.pad-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:1.25em;align-items:center;width:100%}
+.pad-story{display:flex;flex-direction:column;gap:.85em;align-items:center;min-width:0}
+/* 多于五组时分成两列，长提示和换回选项仍能放在键盘旁。 */
+.pad-array{gap:.48em}
+.pad-array .dot-grid{--dot:min(1em,calc(7.2em / var(--size)));gap:.1em}
+.pad-array .dot-row{gap:.07em;border:0;padding:.04em .24em;box-shadow:inset 0 0 0 .06em #ecb746}
+.pad-array.two-sets .dot-grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,max-content);column-gap:.6em;align-self:center}
+.pad-prompt{font-size:1.14em;line-height:1.44;color:#175470}
+.pad-prompt .read{margin-left:.22em;width:1.55em;height:1.55em}
+.pad-expr{font-size:2em;color:#0b4a71;white-space:nowrap;line-height:1.3}
+.pad-expr.sequence{font-size:1.42em}
+.pad-value{display:inline-flex;justify-content:center;align-items:center;vertical-align:middle;min-width:1.8em;min-height:1.48em;padding:0 .16em;color:#ae5209;background:#fff6bf;border:.08em solid #ffb82b;border-radius:.37em;box-shadow:inset 0 .09em .12em #eead363d}
+.pad-hint{color:#97520b;font-size:.96em;line-height:1.4;max-width:19em}
+.pad-hint img,.shiny-win img{height:1.6em;width:1.6em;vertical-align:middle;margin-right:.12em}
+.pad-foot{display:flex;gap:.64em;justify-content:center;align-items:center}
+.pad-foot .btn{white-space:nowrap;min-height:2.65em;padding-inline:.9em}
+.pad-foot .icon,.plate-entry .icon{width:1.5em;height:1.5em}
+.num-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:.55em;background:#ceeef6;padding:.7em;border-radius:1.2em;box-shadow:inset 0 .2em .25em #10457f2a}
+.num-key{min-width:0;display:grid;align-items:center;height:1.89em;font-size:2em;line-height:1;font-weight:bold;color:#115b83;padding:0 0 .09em;touch-action:manipulation;border:.08em solid white;border-radius:.38em;background:linear-gradient(white,#e3fcff);box-shadow:inset 0 -.13em #9addf5,0 .08em #2f90ac,0 .14em .11em #1e62874a}
+.num-key:active{transform:translateY(.08em);filter:brightness(.95)}
+.num-key.ok,.num-key.back{height:3.15em;font-size:1.2em;border-radius:.68em}
+.num-key.ok{background:linear-gradient(#ffe982,#ffb62c);box-shadow:inset 0 -.22em #f49d25,0 .14em #bb680e;color:#743400}
+.num-key.back{color:#984927;background:linear-gradient(#fffdeb,#ffe2cd);box-shadow:inset 0 -.22em #ffc598,0 .14em #c47a4a}
+.num-key:disabled{opacity:.62}
+.shiny-win{color:#9c5009}
+.shiny-win img {animation:letterPop .8s 2;filter:drop-shadow(0 0 .35em #ffb300)}
+@media(orientation:portrait){
+ .pad-layout{display:flex;flex-direction:column;gap:.95em}
+ .num-keys{width:100%;max-width:19em}
+ .pad-story{gap:.48em}
+ .sheet.number-pad{font-size:min(4.1vw,2.28vh,23px)}
+ .pad-array .dot-grid{--dot:.85em}
+ .pad-array .pad-hint{font-size:.88em}
+ .pad-order{top:2em;left:1.1em}
+ .pad-expr{font-size:1.85em}
+}
+@media(orientation:landscape) and (max-height:490px){
+ .sheet.number-pad{gap:.4em;font-size:min(2.28vw,4.55vh)}
+ .number-pad h2{font-size:1.45em}
+ .num-keys{padding:.57em;gap:.5em}
+ .num-key,.num-key.ok,.num-key.back{height:13.4vh}
+ .pad-story{gap:.58em}
+ .pad-story.pad-array{gap:.34em}
+ .pad-array .dot-grid{--dot:.78em}
+ .pad-array .pad-hint{font-size:.88em}
+ .pad-expr{font-size:1.85em}
+ .pad-order{top:1.38em}
+}
+@media(orientation:landscape) and (max-height:300px){
+ .pad-layout{grid-template-columns:1fr 1.2fr}
+ .pad-array .dot-grid{--dot:.72em}
+ .pad-story{gap:.42em}
+}
+@media(orientation:portrait) and (max-height:680px){
+ .sheet.number-pad {gap:.7em;font-size:min(4vw,2.28vh)}
+ .num-key{height:1.7em}
+ .num-key.ok,.num-key.back{height:2.83em}
+}
+
+
+.post-shade{padding:.55em max(1vw,env(safe-area-inset-right)) .9em max(1vw,env(safe-area-inset-left))}
+.post-shade .sheet{max-height:100%}
+@media(orientation:landscape) and (max-height:490px) {
+ .post-shade{padding-block:2.6vh 4.8vh}
+ .post-shade .number-pad{padding-block:.75em .95em}
+ .post-shade .post-letter{font-size:min(2.25vw,4.34vh);gap:.55em;padding-block:1.13em 1.1em}
+ .post-shade .post-book{font-size:min(2.25vw,4.2vh)}
+ .post-greeting>span{position:absolute;right:.48em;top:.45em}
+ .post-greeting p{line-height:1.24}
+ .post-greeting img{height:3.7em}
+ .post-wish{min-height:3.8em}
+ .pad-story .dot-grid{gap:.05em}
+}
+@media(orientation:landscape) and (max-height:300px) {
+ .post-shade .number-pad{font-size:min(2.1vw,4.4vh)}
+ .post-shade .post-letter,.post-shade .post-book{font-size:min(2.22vw,4.4vh)}
+ .post-shade .post-book{grid-template-columns:minmax(0,1fr) 15em;width:min(95vw,46em)}
+}

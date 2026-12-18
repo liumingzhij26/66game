@@ -3,8 +3,21 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 global.window = global;
 require('../lessons.js');
+require('../scouts.js');
 require('../expedition.js');
 const X = Expedition;
+test('新旧 24 种小怪在同一本图鉴中独立计数，复活和导入不重复登记', () => {
+  const e = X.blank();
+  for (const [i,creature] of X.creatures.entries()) {
+    const cp = { idx:i % 5, discoveries:[] };
+    const island = i % 9 + 1;
+    assert.ok(X.record(e,cp,island,creature.id,4));
+    assert.equal(X.record(e,cp,island,creature.id,4),false);
+    assert.deepEqual(e.seen[creature.id],{island,count:1});
+  }
+  assert.equal(Object.keys(e.seen).length,24);
+  assert.deepEqual(X.clean(e,27).seen,e.seen);
+});
 test('按手动表现调节预警，两次无伤升档，失误后恢复，固定难度不受影响', () => {
   const e = X.blank();
   X.tune(e, true, true);

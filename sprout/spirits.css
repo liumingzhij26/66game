@@ -329,3 +329,23 @@
 @media (prefers-reduced-motion:reduce) {
   .spirit-star,.spirit-scene i,.paw-target,.field .pet-caption {animation:none}
 }
+
+.spirit-footer {display:flex;align-items:center;justify-content:space-around;gap:.5em;width:100%}
+.spirit-footer [data-play=cafe] {
+  flex:none;gap:.34em;min-height:2.38em;white-space:nowrap;position:relative;
+  padding:.14em .56em;color:#7f3608;background:linear-gradient(#fff6ab,#ffc24c);
+  border:.14em solid white;border-radius:2em;box-shadow:0 .14em #c46b21,inset 0 -.13em #ffac32;
+}
+.spirit-footer [data-play=cafe] svg:first-child {width:1.8em;height:1.8em}
+.spirit-footer [data-play=cafe] svg:last-child {width:1em;height:1em}
+@media (orientation:portrait) {
+  .spirits .spirit-footer .spirit-note {font-size:.88em}
+  .spirit-footer [data-play=cafe] {gap:.12em;min-height:2.84em}
+}
+@media (orientation:landscape) {
+  .sheet.spirits {gap:.62em}
+  .spirit-footer [data-play=cafe] {min-height:2.42em;font-size:1.06em}
+}
+@media (orientation:landscape) and (max-height:460px) {
+  .spirit-footer [data-play=cafe]::after {position:absolute;content:'';inset:-.36em}
+}

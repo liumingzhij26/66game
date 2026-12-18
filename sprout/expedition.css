@@ -476,6 +476,53 @@
 .atlas-tiles.set2 {
   grid-template-columns: repeat(3, 1fr);
 }
+.scout-spread .atlas-cap small {
+  white-space: nowrap;
+  font-size: .92em;
+}
+.scout-spread .atlas-cap p {
+  text-wrap: balance;
+}
+.scout-spread .atlas-portrait canvas {
+  top: 47%;
+  height: 95%;
+  width: 100%;
+}
+.scout-loot {
+  display: flex;
+  align-items: center;
+  gap: .4em;
+  border: .1em solid #ffda75;
+  border-radius: 2em;
+  padding: .26em .98em .26em .47em;
+  color: #844215;
+  background: linear-gradient(#fffce3, #ffebb0);
+  white-space: nowrap;
+}
+.scout-loot img {
+  width: 2.2em;
+  height: 2.2em;
+}
+.monster-page {
+  color: #fff;
+  background: linear-gradient(#259fc3,#08669c);
+  border-radius: 2em;
+  padding: .3em .72em;
+  box-shadow: 0 .16em #084974;
+  font-size: .86em;
+  gap: .22em;
+  white-space: nowrap;
+}
+.monster-page svg { width: 1em; height: 1em }
+@media (orientation: landscape) {
+  .atlas-tiles.set1 button { padding-block: .37em .44em }
+}
+@media (max-height: 340px) and (orientation: landscape) {
+  .scout-spread .atlas-view { min-height: 9em }
+  .scout-spread .atlas-cap p, .scout-spread .atlas-cap small, .scout-loot { font-size: max(1em,10px) }
+  .atlas-tiles.set1 button > img { height: 3.45em }
+  .scout-spread .atlas-cap { padding: .16em .38em .42em; gap: .2em }
+}
 @media (orientation: portrait) {
   .sheet.atlas {
     font-size: clamp(11px, min(3.08vw, 1.79vh), 21px);

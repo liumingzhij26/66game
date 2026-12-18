@@ -1,0 +1,56 @@
+// node --test sprout/tests/cafe.test.cjs
+'use strict';
+const { readFileSync } = require('node:fs');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const env = {window:{}};
+require('node:vm').runInNewContext(readFileSync(require.resolve('../cafe.js'),'utf8'),env);
+const c = env.window.SproutCafe;
+const pets = ['prince','rex','drake','griffin','king','cub'].map(id => ({id,open:true}));
+const json = x => JSON.parse(JSON.stringify(x));
+
+test('食堂轮流分与直接作答每一餐都等分，初始只有王子也能玩',()=>{
+  for (let turn=0; turn<10; turn++) for (const kind of ['candy','berry']) {
+    const order = c.order(kind,'prince',pets.slice(0,1),3*turn);
+    assert.deepEqual([...order.team],['prince']);
+    const quick = json(order);
+    if (!turn) assert.deepEqual([order.total,order.groups,order.each],[12,3,4]);
+    assert.equal(c.deal(quick,1),false);
+    assert.equal(quick.taken,0);
+    assert.ok(c.deal(quick,kind==='candy'?order.each:order.total));
+    for (let i=0;i<(kind==='candy'?order.total:order.groups);i++) {
+      assert.ok(c.deal(order));
+      const pans = c.split(order);
+      if (kind==='candy') assert.ok(Math.max(...pans)-Math.min(...pans)<=1);
+      assert.equal(pans.reduce((a,b)=>a+b,0),order.taken);
+    }
+    assert.deepEqual(c.split(order),c.split(quick));
+    assert.ok(c.split(order).every(n=>n===order.each));
+    assert.equal(c.deal(order),false);
+  }
+});
+
+test('只有最后确认才花星星，切换伙伴、余额不足、重复付款和过期餐单都安全',()=>{
+  const data = {stars:2,cafe:c.clean(),gold:4};
+  const o = c.order('candy','cub',pets,0);
+  assert.equal(o.team[0],'cub');
+  assert.equal(c.pay(data,o),false);
+  c.deal(o,4);
+  assert.equal(c.pay(data,o),false);
+  assert.equal(data.stars,2);
+  data.stars = 12;
+  const stale = json(o);
+  assert.ok(c.pay(data,o));
+  assert.equal(c.pay(data,o),false);
+  assert.equal(c.pay(data,stale),false);
+  assert.deepEqual(json(data),{stars:9,gold:4,cafe:{spent:3,meals:{cub:1,prince:1,rex:1}}});
+  assert.deepEqual(json(c.clean(data.cafe)),json(data.cafe));
+  assert.deepEqual([0,1,2,3,5,6,7].map(c.rank),[0,1,1,2,2,3,3]);
+});
+
+test('旧档和异常餐费不改变已收集的星星',()=>{
+  for (const raw of [null,{}, {spent:-3},{spent:1},{spent:3,meals:{rex:2}},
+    {spent:3,meals:{rex:1,prince:1,cub:1,drake:1}},{spent:3,meals:{king:'1'}},{spent:9,meals:{rex:1}}]) {
+    assert.deepEqual(json(c.clean(raw)),{spent:0,meals:{}});
+  }
+});

@@ -3,10 +3,37 @@
   'use strict';
   const X = window.Expedition;
   const titles = ['变身衣橱', '怪物图鉴', '隐藏地图'];
-  const set = [X.forms, X.creatures, X.secrets];
+  const pageSize = 12;
+  // 点头像时只演示一次蓄力和出招。切页后旧画布会自动停下。
+  function scoutPortrait(panel, gear, reduced) {
+    const canvas = panel.querySelector('[data-scout]');
+    const weapon = panel.querySelector('.scout-loot img');
+    const c = canvas.getContext('2d');
+    function draw() {
+      const start = performance.now();
+      const frame = now => {
+        if (!canvas.isConnected) return;
+        const t = Math.max(0,(now-start)/1000);
+        const still = reduced || t >= 1.32;
+        const phase = still ? 'patrol' : t < .64 ? 'warn' : 'attack';
+        const progress = still ? 0 : phase === 'warn' ? t/.64 : (t-.64)/.68;
+        c.clearRect(0,0,canvas.width,canvas.height);
+        c.save();
+        c.translate(199,168);
+        window.ScoutArt.draw(c, { gear, r:96, phase, progress }, t, weapon, still);
+        c.restore();
+        if (!still) requestAnimationFrame(frame);
+      };
+      frame(start);
+    }
+    if (weapon.complete && weapon.naturalWidth) draw();
+    else weapon.addEventListener('load',draw,{once:true});
+  }
   const petName = (key) => ({ bee: '蜜糖小蜂', ghost: '星光幽灵', dragon: '红宝小龙' })[key];
   const reward = (key) => X.hats[key] || petName(key) || X.forms.find((f) => f.id === key).name;
-  function open({ art, svg, modal, btn, e, levels, exit, save, enter, companion = () => e.pet, islands, sound, initial, character }) {
+  function open({ art, svg, modal, btn, e, levels, exit, save, enter, companion = () => e.pet, islands, sound, initial, character, reduced }) {
+    const set = [X.forms, X.creatures, X.secrets];
+    const forge = window.SproutForge;
     let tab = 0;
     let cursors = [
       Math.max(
@@ -17,7 +44,6 @@
       0,
     ];
     const known = Object.keys(e.seen);
-    const done = known.length === 12;
     cursors[1] = Math.max(
       0,
       X.creatures.findIndex((c) => c.id === known.at(-1)),
@@ -37,6 +63,8 @@
       const panel = root.querySelector('.atlas-pages');
       const n = cursors[tab];
       const chosen = set[tab][n];
+      const offset = tab === 1 ? Math.floor(n/pageSize)*pageSize : 0;
+      const showScout = tab === 1 && chosen.gear != null && !!e.seen[chosen.id];
       const nav = titles
         .map(
           (title, i) =>
@@ -94,11 +122,22 @@
         );
       }
       if (tab === 1) {
-        heading = done ? '称号 · 浮岛探险家' : '寻找十二种小怪';
-        subtitle = known.length + ' / 12';
-        const c = chosen,
-          r = e.seen[c.id];
-        content = stage(
+        heading = known.length === X.creatures.length ? '全部点亮！' : known.length >= 12 ? '浮岛探险家' : '发现小怪';
+        subtitle = known.length + ' / ' + X.creatures.length;
+        const c = chosen, r = e.seen[c.id];
+        if (showScout) {
+          const weapon = forge.get(c.gear);
+          const island = Math.ceil(c.level / 3);
+          const location = island + '-' + ((c.level-1)%3+1) + ' · 第 ' + c.part + ' 段';
+          content = stage(
+            c.name,
+            '遇见 ' + r.count + ' 次　' + location,
+            '<canvas data-scout="' + c.gear + '" width="384" height="288" role="img" aria-label="' + c.name + '"></canvas>',
+            c.tip,
+            '<div class="scout-loot">' + art(weapon.icon) + '击败可试用 ' + weapon.name + '</div>',
+            weapon.color,
+          );
+        } else content = stage(
           r ? c.name : '神秘小怪',
           r ? islands[r.island - 1] + ' · 遇见 ' + r.count + ' 次' : '尚未遇见',
           art(c.id, r ? '' : 'silhouette'),
@@ -113,7 +152,7 @@
                 '　' +
                 Lessons.rhyme(c.a, c.b) +
                 '</div>'
-            : locked('还有 ' + (12 - known.length) + ' 种待发现'),
+            : locked('还有 ' + (X.creatures.length - known.length) + ' 种待发现'),
           '#119897',
         );
       }
@@ -154,14 +193,18 @@
           '#db842d',
         );
       }
-      const tiles = set[tab]
-        .map((item, i) => {
+      const paging = tab === 1 ? '<button class="monster-page" data-flip-monsters>' +
+        (offset ? svg('back') + '上一页' : '新小怪' + svg('right')) + '</button>' : '';
+      const entries = tab === 1 ? X.creatures.slice(offset,offset+pageSize) : set[tab];
+      const tiles = entries.map((item,pos) => {
+          const i = offset + pos;
           const seen = tab === 0 ? openForm(item) : tab === 1 ? !!e.seen[item.id] : gateFound(item.id);
+          const hidden = tab === 1 && !seen;
           const face =
             tab === 0
               ? canvas(item.id)
-              : art(tab === 1 ? item.id : 'isle' + item.id, !seen && tab === 1 ? 'silhouette' : '');
-          const text = tab === 0 ? item.name.slice(0, 2) : tab === 1 && !seen ? '？' : item.name;
+              : art(tab === 1 ? item.id : 'isle' + item.id, hidden ? 'silhouette' : '');
+          const text = tab === 0 ? item.name.slice(0, 2) : hidden ? '？' : item.name;
           const icon = !seen
             ? svg('lock')
             : (tab === 0 && e.form === item.id) || (tab === 2 && e.gates[item.id] === 3)
@@ -187,19 +230,20 @@
       panel.innerHTML =
         '<div class="atlas-tabs">' +
         nav +
-        '</div><div class="atlas-spread">' +
+        '</div><div class="atlas-spread' + (showScout ? ' scout-spread' : '') + '">' +
         content +
         '<div class="atlas-list"><div class="atlas-counter">' +
         heading +
         '<b>' +
         subtitle +
-        '</b></div><div class="atlas-tiles set' +
+        '</b>' + paging + '</div><div class="atlas-tiles set' +
         tab +
         '">' +
         tiles +
         '</div></div></div>';
+      if (showScout) scoutPortrait(panel,chosen.gear,reduced);
       panel
-        .querySelectorAll('canvas')
+        .querySelectorAll('canvas[data-form]')
         .forEach((el) => window.SproutTransform.preview(el, el.dataset.form, 0, el.dataset.hat));
     };
     function mount() {
@@ -210,6 +254,7 @@
         const b = ev.target.closest('button');
         if (!b || b.dataset.do) return;
         if (b.hasAttribute('data-page')) tab = +b.dataset.page;
+        else if (b.hasAttribute('data-flip-monsters')) cursors[1] = cursors[1] >= pageSize ? 0 : pageSize;
         else if (b.hasAttribute('data-tile')) cursors[tab] = +b.dataset.tile;
         else if (b.dataset.use === 'travel') {
           const id = cursors[2] + 1;

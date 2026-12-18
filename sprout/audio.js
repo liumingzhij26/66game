@@ -680,6 +680,19 @@
       case 'danger':
         chime([66, 66], 0.105, 0.24, 0.137, 'felt');
         break;
+      case 'chiefImpact': {
+        // 低鼓点提示落地，保留高音区给下一次跳跃提示。
+        const skill = event?.skill;
+        if (skill === 'cage' || skill === 'knife') chime([85,80], .035, .11, .085);
+        else if (['shards','pillar','pulse','eclipse','nova','meteor'].includes(skill)) {
+          chime([83,78,73], .034, .24, .077);
+          pop(56, 34, .14, .12);
+        } else if (event?.move === 'quake' || skill === 'coconut' || skill === 'stone') {
+          note(effects, 'bass', 56, now, .21, .23, 32, .004);
+          pop(52, 37, .14, .13, skill === 'twin' ? .075 : 0);
+        } else breeze(now, 1.35, .5, .39);
+        break;
+      }
       case 'dodge':
         pop(72, 87, 0.13, 0.19);
         break;

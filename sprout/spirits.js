@@ -24,7 +24,8 @@
   const paw = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="currentColor"><ellipse cx="10" cy="20" rx="5" ry="7" transform="rotate(-25 10 20)"/><ellipse cx="19" cy="11" rx="5" ry="7"/><ellipse cx="31" cy="11" rx="5" ry="7" transform="rotate(12 31 11)"/><ellipse cx="39" cy="21" rx="5" ry="7" transform="rotate(20 39 21)"/><path d="M12 31Q24 10 36 31C44 44 30 44 25 41C20 43 4 46 12 31Z"/></svg>';
   const chat = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M24 4C-1 4-2 29 10 34L7 44L20 38C50 41 53 4 24 4Z"/><path stroke="white" stroke-width="5.2" stroke-linecap="round" d="M14 21h.1m9 0h.1m9 0h.1"/></svg>';
   const friends = window.SproutCompanions, bank = window.SproutPetLines, voice = window.SproutPetSound;
-  function open(data, src, currentId, { modal, art, svg, back, choose, save, audio, sound, joining }) {
+  function open(data, src, currentId, options) {
+    const { modal, art, svg, back, choose, save, audio, sound, joining } = options;
     const pets = list(data, src);
     const active = pets.find(p => p.id === currentId && p.open);
     const featured = active || pets[0], id = featured.id;
@@ -79,7 +80,9 @@
           <div class="spirit-tiles">${tiles}</div>
         </section>
       </div>
-      <p class="spirit-note">摸头、击掌、聊天都免费。<span>请灵宠讲题花 <b>${art('star')} 3 颗星</b>，重看免费。</span></p>`;
+      <div class="spirit-footer"><p class="spirit-note">摸头、击掌、聊天都免费。<span>讲题花 <b>${art('star')} 3 颗星</b>，重看免费。</span></p>
+        <button type="button" data-play="cafe">${window.SproutCafe.snack('berry')} 星芽小食堂 ${svg('right')}</button>
+      </div>`;
     modal('灵宠乐园',html,back,'spirits','spirits');
     const root = document.querySelector('.sheet.spirits');
     const find = sel => root.querySelector(sel);
@@ -204,6 +207,12 @@
       const fromDiary = record.contains(el);
       if (fromDiary) controls();
       switch(action) {
+        case 'cafe':
+          voice.stop();
+          return window.SproutCafe.open(data, pets, featured.id, options, () => {
+            open(data, src, currentId, { ...options, joining:false });
+            document.querySelector('[data-play=cafe]')?.focus({preventScroll:true});
+          });
         case 'pet': if (waiting) high(); else if (!replies.hidden) friends.play(data,id,key); else pat(); break;
         case 'pat': pat(); break;
         case 'high':

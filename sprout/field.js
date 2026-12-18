@@ -362,6 +362,15 @@
             return;
           }
           if (type === 'death') return lose('hurt', event);
+          if (type === 'impact') {
+            cfg.sound('chiefImpact', event);
+            if (!reduced && !shake && (event.move === 'quake' || event.skill === 'coconut')) {
+              impulseX = 0;
+              impulseY = 3.1;
+              shake = .125;
+            }
+            return;
+          }
           if (type === 'touch') {
             brushed = true;
             cfg.sound('retry');
@@ -411,6 +420,7 @@
           }
           const cue = {
             pickup: 'equip',
+            loot: 'spark',
             switch: 'swap',
             cast: 'cast' + event.gear,
             hit: event.ranged || window.createBattle.melee?.(event.gear) ? '' : 'hit',
@@ -834,6 +844,7 @@
         coyote = cfg.controls?.large ? 0.18 : 0.115;
       } else coyote = max(0, coyote - dt);
       p.dx = approach(p.dx, to, accel * dt);
+      if (arena && p.on && battle?.state().cage && !keys.attack) p.dx = 0;
       if (dir && dir !== p.dir) {
         p.dir = dir;
         if (!reduced && p.on) p.turn = .12;
@@ -1503,6 +1514,8 @@
       if (!arena && island === 3 && stage === 1 && index === 4) distantBridge(time);
       if (arena) {
         if (cfg.royal) window.SproutRoyals.court(ctx, cfg.royal, time, camera, tw, lift);
+        const chief = battle?.state().monsters[0]?.chief;
+        if (chief) window.ChiefFX.court(ctx, chief, time, camera, tw, lift);
         for (let i = -2; i <= 3; i++) {
           const x = i * 496;
           tileArt({ x, end: x + 500, kind: i % 2 ? 'ground' : 'meadow', y: 505 });

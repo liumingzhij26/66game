@@ -5,9 +5,18 @@
     skip: 'm4 6 7 6-7 6m9-12 7 6-7 6',
     replay: 'M4 5v6h6M4 11a8 8 0 1 1 2 7',
     continue: 'M4 12h16m-7-7 7 7-7 7',
+    prev: 'm15 5-7 7 7 7',
+    next: 'm9 5 7 7-7 7',
   };
   const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-linejoin="round" stroke-linecap="round" stroke-width="3"><path d="${icons[name]}"/></svg>`;
+
+  // 刀口只能落在相邻两列之间。左右都可以凑十，整十的星阵也能自由分。
+  function split(a, b, at) {
+    const left = Math.max(1, Math.min(b - 1, Math.round(at)));
+    const right = b - left;
+    return { left, right, amber: a * left, mint: a * right, ten: left === 10 || right === 10 };
+  }
 
   function open({ root, a, b, reduced, art, sound, speak, done, report, crossing, canBridge, autoBridge, pendingBridge, continueLabel = '继续冒险' }) {
     const extra = b - 10;
@@ -56,10 +65,11 @@
             <div class="lab-math">${guide}${steps}</div>
             <div class="lab-choices" role="group" aria-label="选一选"></div>
             <div class="lab-actions">
+              <button type="button" data-lab="slice"><img alt="">我来切一刀</button>
               <button type="button" data-lab="try">我来试试</button>
               <button type="button" data-lab="watch">继续看演示</button>
               <button type="button" data-lab="skip">跳到结果 ${icon('skip')}</button>
-              <button type="button" data-lab="replay">${icon('replay')} 重播</button>
+              <button type="button" data-lab="replay" title="重播" aria-label="重播">${icon('replay')}</button>
               <button type="button" data-lab="continue"><span></span> ${icon('continue')}</button>
             </div>
           </div>
@@ -68,6 +78,7 @@
     const find = selector => lab.querySelector(selector);
     find('.lab-sky').src = art('field');
     find('.lab-coach img').src = art('fly');
+    find('[data-lab="slice"] img').src = art('gear5');
     find('[data-lab="continue"] span').textContent = continueLabel;
     root.append(lab);
     const phases = [
@@ -92,6 +103,157 @@
     function tell(message) {
       find('.lab-coach span').textContent = message;
       speak?.(message);
+    }
+    // 在结果页临时接管星阵，退出时把原来的列放回演示。探索不判题、不收费。
+    let cutter;
+    function explore() {
+      lab.dataset.phase = 'slice';
+      const board = find('.lab-board'), grid = find('.lab-grid');
+      const columns = [...grid.querySelectorAll('.lab-col')];
+      const track = document.createElement('div');
+      track.className = 'lab-track';
+      track.innerHTML = `
+        <span class="lab-bracket left"></span><span class="lab-bracket right"></span>
+        <div class="lab-saber"><i></i><b></b></div>`;
+      track.prepend(...columns);
+      grid.append(track);
+      board.setAttribute('role', 'slider');
+      board.setAttribute('aria-label', '光剑切开星阵，左右移动，回车切一刀');
+      board.setAttribute('aria-valuemin', '1');
+      board.setAttribute('aria-valuemax', b - 1);
+      board.tabIndex = 0;
+      const panel = document.createElement('div');
+      panel.className = 'lab-notes lab-slice-ui';
+      panel.innerHTML = `
+        <strong class="lab-cut-product"></strong>
+        <div class="lab-aim">
+          <div class="lab-split"><span class="lab-amber"></span> + <span class="lab-mint"></span></div>
+          <div class="lab-actions lab-move">
+            <button type="button" data-lab="prev" aria-label="向左移一列">${icon('prev')}</button>
+            <button type="button" data-lab="cut">切一刀</button>
+            <button type="button" data-lab="next" aria-label="向右移一列">${icon('next')}</button>
+          </div>
+        </div>
+        <div class="lab-math">
+          <div class="lab-line lab-amber"><span></span><b></b></div>
+          <div class="lab-line lab-mint"><span></span><b></b></div>
+          <div class="lab-sum" aria-live="polite"></div>
+        </div>
+        <div class="lab-actions">
+          <button type="button" data-lab="again">${icon('replay')}再切一次</button>
+          <button type="button" data-lab="back">回到结果 ${icon('continue')}</button>
+        </div>`;
+      find('.lab-book').append(panel);
+      const here = s => panel.querySelector(s);
+      let cursor = Math.floor(b / 2), finger;
+      const ready = () => !paused && !closed && !document.hidden && !lab.inert;
+      function aim(x) {
+        const { left, right } = split(a, b, x);
+        if (left === cursor && lab.dataset.cut === 'aim') return;
+        cursor = left;
+        lab.dataset.cut = 'aim';
+        track.style.setProperty('--edge', (left / b * 100) + '%');
+        columns.forEach((col, i) => col.classList.toggle('lab-blue', i >= left));
+        board.setAttribute('aria-valuenow', left);
+        board.setAttribute('aria-valuetext', `每列 ${a} 颗，左边 ${left} 列，右边 ${right} 列`);
+        find('.lab-bracket.left').textContent = here('.lab-split .lab-amber').textContent = left + ' 列';
+        find('.lab-bracket.right').textContent = here('.lab-split .lab-mint').textContent = right + ' 列';
+        here('.lab-cut-product').textContent = expression + ' = ' + total;
+        here('[data-lab="prev"]').disabled = left === 1;
+        here('[data-lab="next"]').disabled = right === 1;
+        find('.lab-coach span').textContent = `每列 ${a} 颗。点一条缝，或竖着划一刀！`;
+      }
+      function cut() {
+        if (!ready() || lab.dataset.cut !== 'aim') return;
+        const { left, right, amber, mint, ten } = split(a,b,cursor);
+        lab.dataset.cut = 'done';
+        here('.lab-cut-product').innerHTML = `${expression} = ${a} × (<b class="lab-amber">${left}</b> + <b class="lab-mint">${right}</b>)`;
+        here('.lab-amber.lab-line span').textContent = left + ' 列';
+        here('.lab-mint.lab-line span').textContent = right + ' 列';
+        here('.lab-amber.lab-line b').textContent = `${a} × ${left} = ${amber}`;
+        here('.lab-mint.lab-line b').textContent = `${a} × ${right} = ${mint}`;
+        here('.lab-sum').innerHTML = `<b class="lab-amber">${amber}</b> + <b class="lab-mint">${mint}</b> = ${total}`;
+        board.focus({ preventScroll:true });
+        sound?.(ten ? 'starlight' : 'discover');
+        const message = ten ? `凑十最省力！${a} 个十是 ${tens}！`
+          : left === right ? `平分啦！还是 ${total} 颗！` : `怎么切，都是 ${total} 颗！`;
+        tell(message);
+      }
+      function point(event) {
+        const rect = track.getBoundingClientRect();
+        aim((event.clientX - rect.left) / rect.width * b);
+      }
+      function start(event) {
+        if (!ready() || !event.isPrimary || event.button !== 0 || finger != null) return;
+        event.preventDefault();
+        finger = event.pointerId;
+        board.setPointerCapture(finger);
+        board.focus({ preventScroll:true });
+        point(event);
+      }
+      function move(event) {
+        if (finger === event.pointerId && ready()) point(event);
+      }
+      function finish(event) {
+        if (finger !== event.pointerId) return;
+        finger = null;
+        if (event.type === 'pointerup' && ready()) {
+          point(event);
+          cut();
+        }
+      }
+      function key(event) {
+        if (!ready() || event.altKey || event.metaKey || event.ctrlKey) return;
+        const k = event.key;
+        if (k === 'Escape') {
+          if (!event.repeat) action('back');
+        } else if (k === 'ArrowLeft' || k === 'ArrowRight') aim(cursor + (k === 'ArrowLeft' ? -1 : 1));
+        else if (k === 'Home' || k === 'End') aim(k === 'Home' ? 1 : b - 1);
+        else if (event.target === board && (k === ' ' || k === 'Enter')) {
+          if (!event.repeat) action(lab.dataset.cut === 'done' ? 'again' : 'cut');
+        } else return;
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      function action(name) {
+        if (name === 'back') {
+          cutter.destroy();
+          cutter = null;
+          show(last);
+          find('[data-lab="slice"]').focus({preventScroll:true});
+        } else if (name === 'again') {
+          aim(cursor);
+          board.focus({preventScroll:true});
+        } else if (name === 'cut') cut();
+        else if (name === 'prev' || name === 'next') aim(cursor + (name === 'next' ? 1 : -1));
+      }
+      board.addEventListener('pointerdown', start);
+      board.addEventListener('pointermove', move);
+      for (const name of ['pointerup','pointercancel','lostpointercapture']) board.addEventListener(name, finish);
+      lab.addEventListener('keydown', key);
+      aim(cursor);
+      board.focus({preventScroll:true});
+      speak?.(find('.lab-coach span').textContent);
+      return {
+        action,
+        cancel() { finger = null; },
+        destroy() {
+          board.removeEventListener('pointerdown', start);
+          board.removeEventListener('pointermove', move);
+          for (const name of ['pointerup','pointercancel','lostpointercapture']) board.removeEventListener(name, finish);
+          lab.removeEventListener('keydown', key);
+          for (const name of ['tabindex','aria-valuemin','aria-valuemax','aria-valuenow','aria-valuetext'])
+            board.removeAttribute(name);
+          board.setAttribute('role','img');
+          board.setAttribute('aria-label', `每列 ${a} 颗星，一共 ${b} 列`);
+          columns.forEach(col => col.classList.remove('lab-blue'));
+          find('.lab-ten').prepend(...columns.slice(0,10));
+          find('.lab-rest')?.prepend(...columns.slice(10));
+          panel.remove();
+          track.remove();
+          delete lab.dataset.cut;
+        }
+      };
     }
     function challenge() {
       clearTimeout(timer);
@@ -118,6 +280,7 @@
     }
     function presence() {
       clearTimeout(timer);
+      cutter?.cancel();
       if (!paused && !crossingNow && !document.hidden && step !== last && !guessing()) show(step);
     }
     function show(index, correct = false) {
@@ -134,6 +297,7 @@
       const focused = lab.contains(document.activeElement);
       find('.lab-fix')?.remove();
       lab.dataset.phase = phase;
+      find('[data-lab="try"]').textContent = final ? '答题' : '我来试试';
       questionLabel();
       find('.lab-coach span').textContent = message;
       find('.lab-product').textContent = final ? `${expression} = ${total}` : expression;
@@ -146,6 +310,7 @@
     function destroy() {
       closed = true;
       clearTimeout(timer);
+      cutter?.destroy();
       lab.removeEventListener('click', click);
       document.removeEventListener('visibilitychange', presence);
       lab.remove();
@@ -154,6 +319,11 @@
       event.stopPropagation();
       const action = event.target.closest('[data-lab]')?.dataset.lab;
       if (closed || paused || crossingNow || !action) return;
+      if (cutter) return cutter.action(action);
+      if (action === 'slice' && lab.dataset.phase === 'result') {
+        cutter = explore();
+        return;
+      }
       if (action === 'try' && !guessing()) return challenge();
       if (guessing()) {
         if (action === 'watch') return show(0);
@@ -200,7 +370,7 @@
       pause(value) {
         paused = value;
         if (paused) clearTimeout(timer);
-        else if (!closed && !guessing()) show(step);
+        else if (!closed && !guessing() && !cutter) show(step);
       },
       complete() {
         if (closed) return;
@@ -209,5 +379,5 @@
       },
     };
   }
-  window.SproutStarLab = { open };
+  window.SproutStarLab = { open, split };
 })();

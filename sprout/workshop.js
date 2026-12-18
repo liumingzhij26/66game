@@ -5,11 +5,11 @@
   const { items, rank } = window.Charms;
   const melee = window.createBattle.melee;
   const range = id => melee(id) ? '近战' : '远程';
-  function create({ modal, art, svg, btn, picture, sound, day, trialAnswer, trialWin }) {
+  function create({ modal, art, svg, btn, picture, sound, day, trialAnswer, trialWin, onPreview, offerRest }) {
     let data, tier, battle, back, selected, classic, frame;
     const current = () => battle?.gear ?? data.gear;
     const owned = id => data.owned.includes(id);
-    const usable = id => owned(id) || battle?.picked.includes(id);
+    const usable = id => owned(id) || battle?.picked.includes(id) || battle?.loot?.includes(id);
     function featured(ids) {
       if (ids.includes(current())) return current();
       return ids.filter(usable).pop() ?? ids[0];
@@ -18,6 +18,7 @@
       ({ data, tier, battle, back } = opts);
       classic = !!battle && current() < 5;
       selected = classic || current() >= 5 ? current() : data.owned.filter(i => i >= 5).pop() ?? 5;
+      if (opts.preview >= 5 && F.valid(opts.preview)) { classic = false; selected = opts.preview; }
       draw();
     }
     function refresh(id, acquired, stats) {
@@ -35,8 +36,11 @@
         window.SproutTrials.open({
           session, id:selected, reduced:data.reduced, modal, art, svg, sound, trialAnswer, trialWin,
           back() {
-            draw(session.won);
-            document.querySelector('.forge-trial, .forge-step[aria-pressed=true]')?.focus({preventScroll:true});
+            const returnToShop = () => {
+              draw(session.won);
+              document.querySelector('.forge-trial, .forge-step[aria-pressed=true]')?.focus({preventScroll:true});
+            };
+            if (!session.won || !offerRest?.(returnToShop)) returnToShop();
           },
         });
         return;
@@ -193,6 +197,8 @@
       }
       if (!canvas.isConnected) return;
       stage.classList.add('demonstrating');
+      button.classList.remove('mail-target');
+      onPreview?.(id);
       const ctx = canvas.getContext('2d'), paint = window.Charms.createPainter(ctx, artSet, reduced);
       const tile = { x: 0, end: 760, y: 265 };
       const hero = { x: close ? 22 : 99, y: tile.y, dx: 0, dy: 0, stride: 0, bounce: 0, on: tile, dir: 1 };

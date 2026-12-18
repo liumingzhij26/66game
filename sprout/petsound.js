@@ -1,12 +1,12 @@
-// 灵宠共用一个离线语音包。只让最后一次互动发声，口型按音频时钟推进。
+// 首领和灵宠各自按需解码，共用一个发声通道，只有正在说话的角色跟随音频时钟张口。
 window.SproutPetSound = (() => {
   'use strict';
   const sound = window.SproutSound;
-  const { src, clips } = window.SproutPetVoices;
+  const banks = new Map();
   const fade = .018;
-  let bank, current;
+  let current;
 
-  async function decode(ctx) {
+  async function decode(ctx, src) {
     let bytes;
     if (src.startsWith('data:')) {
       const raw = atob(src.slice(src.indexOf(',') + 1));
@@ -15,7 +15,7 @@ window.SproutPetSound = (() => {
       bytes = data.buffer;
     } else {
       const response = await fetch(src);
-      if (!response.ok) throw Error('缺少灵宠语音包');
+      if (!response.ok) throw Error('缺少角色语音包');
       bytes = await response.arrayBuffer();
     }
     // 保留原采样率，避免手机将整包语音升采样至 48 kHz。
@@ -47,8 +47,8 @@ window.SproutPetSound = (() => {
     return levels;
   }
 
-  function mouth() {
-    if (!current?.source) return 0;
+  function mouth(id) {
+    if (!current?.source || (id && current.id !== id)) return 0;
     const { ctx, when, levels } = current;
     const elapsed = ctx.currentTime - when;
     if (elapsed < 0 || elapsed >= current.source.buffer.duration) return 0;
@@ -84,15 +84,18 @@ window.SproutPetSound = (() => {
 
   async function play(id, key, onEnd) {
     stop();
-    const turn = current = { onEnd };
+    const turn = current = { id, onEnd };
     try {
+      const pack = window.SproutChiefVoices;
+      const chief = !!pack?.clips[id + '.' + key];
+      const {src, clips} = chief ? pack : window.SproutPetVoices;
       const clip = clips[id + '.' + key] || clips['common.' + key];
       const ctx = sound.context();
       if (!ctx || !clip || document.hidden || window.SproutNarrator?.busy?.()) return finish(turn, true);
       // 手机首次解码时允许继续点击。等太久就只保留字幕，不在几秒后补说旧台词。
-      turn.timer = setTimeout(() => finish(turn, true), 3000);
-      if (!bank) bank = decode(ctx).catch(err => { bank = null; throw err; });
-      const audio = await bank;
+      turn.timer = setTimeout(() => finish(turn, true), chief ? 450 : 3000);
+      if (!banks.has(src)) banks.set(src, decode(ctx,src).catch(err => { banks.delete(src); throw err; }));
+      const audio = await banks.get(src);
       if (turn !== current) return;
       if (document.hidden || ctx.state !== 'running' || window.SproutNarrator?.busy?.())
         return finish(turn, true);

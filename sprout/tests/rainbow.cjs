@@ -61,10 +61,26 @@ async function play(browser) {
     await act('start');
   };
   const chest = async index => {
-    await tick({ selector: '.problem' });
-    const cp = (await read()).checkpoint;
+    await tick({ selector: '.problem, .plates-sheet' });
+    const before = await read(), cp = before.checkpoint;
     assert.equal(cp.idx, index);
     const q = cp.qs[index];
+    if (await page.locator('.plates-sheet').count()) {
+      assert.equal(q.kind,'story');
+      const dishes = await page.locator('.plate-dish').evaluateAll(list =>
+        list.map(el => el.querySelectorAll('use[href="#plate-peach"]').length));
+      assert.ok(dishes.length >= 2);
+      const sign = new Set(dishes).size === 1 ? '×' : '+';
+      const options = await page.locator('.plate-op').allTextContents();
+      const correct = options.findIndex(text => text.includes(sign));
+      assert.ok(correct >= 0);
+      await act('platePick:' + correct);
+      await act('plateNext');
+      const after = await read();
+      assert.deepEqual(after.checkpoint,{...cp,plateSeen:index},'小故事不替宝箱计分，也不改彩虹门和修桥记录');
+      assert.deepEqual(after.facts,before.facts);
+      assert.equal(after.stars,before.stars);
+    }
     if (q.kind === 'memory') await act('flip');
     await act('answer:' + q.options.indexOf(q.answer));
     await act('continue');
