@@ -101,6 +101,22 @@ test('松果和魔法弹可以迎击，近战只打掉来弹，远程还能命�
   }
 });
 
+test('双枪和龙焰只分出一发拦截，其余各自瞄准发射者', () => {
+  for (const gear of [14, 18]) {
+    const w = encounter({ island: 2, index: 1, gear, owned: [gear], advanced: true, height: 440 });
+    const incoming = w.launch();
+    w.step(22);
+    w.step(1, true);
+    const outgoing = w.s.shots.filter(b => !b.enemy);
+    assert.equal(outgoing.filter(b => b.straight && b.mark === incoming).length, 1);
+    assert.equal(outgoing.filter(b => !b.straight && b.mark === w.m).length, gear === 14 ? 1 : 2);
+    w.step(85);
+    assert.equal(w.seen('parry').length, 1);
+    assert.equal(w.s.hp, 3);
+    assert.ok(w.seen('rangedHit').length > 0);
+  }
+});
+
 test('瞄准只跟随前半段，锁定后移动和起跳都不追踪，转屏、退回起点或跑过发射者会取消', () => {
   let visible = false;
   const w = encounter({ advanced: true, visible: () => visible });

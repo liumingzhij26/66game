@@ -462,3 +462,129 @@ test('剑不能代替锤子，第二拍失误会记下前招，连续按攻击�
   assert.equal(hammer.seen('parry').length, 0);
   assert.equal(hammer.seen('death')[0].move,'throw');
 });
+
+const ranged = [0, 2, 3, 4, ...projectiles];
+
+test('20 件远程各有弹道，向左射击出手、命中和击飞同向，飞行时换装不换招', () => {
+  const paths = new Set();
+  for (const gear of ranged) {
+    const w = range(gear, {hp:2, owned:[0,gear,13]}, 930);
+    w.hero.x = 548;
+    w.hero.dir = -1;
+    w.a.hp = 1;
+    const previous = { ...w.hero };
+    w.step(1,true);
+    const shot = w.s.shots[0];
+    assert.equal(w.s.kick.dir, -1);
+    assert.equal(w.s.kick.gear, gear);
+    paths.add(shot.style);
+    assert.equal(w.select(gear === 0 ? 13 : 0), true);
+    assert.equal(w.s.kick, null);
+    w.step(100);
+    assert.deepEqual(w.hero, previous, '后坐不影响跑跳');
+    assert.equal(w.s.kick, null);
+    assert.equal(w.seen('rangedHit').length, 1, gear);
+    const [hit] = w.seen('rangedHit');
+    assert.equal(hit.dir, -1);
+    assert.equal(hit.gear, gear);
+    assert.equal(hit.style, shot.style);
+    assert.ok(Number.isFinite(hit.angle + hit.x + hit.y));
+    assert.equal(w.seen('defeat')[0].knock, -1);
+    assert.ok(shot.trail.length > 0 && shot.trail.length <= 10);
+  }
+  assert.equal(paths.size, 20);
+});
+
+test('空放和打在护甲上都不触发命中声、接力、回血或爆裂', () => {
+  for (const gear of ranged) {
+    const w = range(gear, {hp:1}, 1000);
+    w.a.armored = true;
+    w.step(1, true);
+    w.step(125);
+    assert.ok(w.seen('shell').length > 0, gear);
+    assert.equal(w.a.hp, 50);
+    assert.equal(w.s.hp, 1);
+    for (const type of ['rangedHit','blast','burst','sleep']) assert.equal(w.seen(type).length, 0, gear);
+    const miss = setup(gear, {defeated:[0,1]});
+    miss.step(1, true);
+    miss.step(250);
+    assert.equal(miss.s.shots.length, 0);
+    assert.equal(miss.seen('rangedHit').length, 0);
+  }
+});
+
+test('魔杖每第三发加力，停手后重起。星豆枪每三发留一拍，双枪交叉、龙焰散开', () => {
+  const w = range(0);
+  w.step(89, true);
+  assert.deepEqual(w.seen('cast').map(e => e.charged), [false,false,true]);
+  assert.deepEqual(w.seen('rangedHit').map(e => e.charged), [false,false,true]);
+  assert.equal(w.a.hp, 46);
+  w.step(75);
+  w.step(1,true);
+  assert.equal(w.seen('cast').at(-1).volley, 1);
+  const gun = range(13);
+  gun.step(62, true);
+  const [a,b,c,d] = gun.seen('cast');
+  assert.equal(b.frame-a.frame, c.frame-b.frame);
+  assert.ok(d.frame-c.frame > b.frame-a.frame);
+  const twin = range(14);
+  twin.step(1,true);
+  twin.step(4);
+  const [top,bottom] = twin.s.shots;
+  assert.ok(top.y < bottom.y);
+  twin.step(9);
+  assert.ok(top.y > bottom.y);
+  const fire = range(18);
+  fire.step(1,true);
+  fire.step(12);
+  const [up,mid,down] = fire.s.shots;
+  assert.ok(up.y + 35 < mid.y && mid.y + 35 < down.y);
+});
+
+test('火山弹飞得比火球高，炸弹弹起两次，冰球和暴雪向前滚大，时光环逐渐加速', () => {
+  function path(gear) {
+    const w = range(gear);
+    w.a.x = w.a.home = w.a.x0 = 520;
+    w.step(1, true);
+    const b = w.s.shots[0], trace = [];
+    for (let i = 0; i < 120 && !w.seen('rangedHit').length; i++) {
+      trace.push({ height: -b.lift, radius:b.r, x:b.x });
+      w.step();
+    }
+    assert.ok(w.seen('rangedHit').length, gear);
+    return trace;
+  }
+  const maxHeight = id => Math.max(...path(id).map(p => p.height));
+  assert.ok(maxHeight(17) > maxHeight(3) + 60);
+  const bounce = path(25).map(p => p.height);
+  assert.equal(bounce.filter((h,i) => h > bounce[i-1] && h >= bounce[i+1]).length, 2);
+  for (const id of [4,21]) {
+    const trace = path(id);
+    assert.ok(trace.at(-1).radius > trace[0].radius + 10);
+  }
+  const clock = path(38);
+  assert.ok(clock[36].x - clock[30].x > clock[6].x - clock[0].x);
+});
+
+test('接力弹飞到后才炸第二次，雷电变身不抢目标，爆风不重复播放着弹声', () => {
+  for (const gear of [26,27]) for (const form of ['', 'thunder']) {
+    const w = range(gear,{form});
+    w.step(1,true);
+    for (let i=0; i<70 && w.a.hp===50; i++) w.step();
+    assert.equal(w.a.hp,47);
+    assert.equal(w.b.hp,50);
+    assert.equal(w.s.shots.filter(shot => shot.link).length,1);
+    w.step(60);
+    const hits = w.seen('rangedHit');
+    assert.equal(hits.length,2);
+    assert.equal(hits[1].link,true);
+    assert.ok(hits[1].frame-hits[0].frame > 10);
+    assert.equal(w.b.hp,47);
+    assert.equal(w.seen('blast').length,2);
+    const near = range(gear,{},186);
+    near.step(1,true);
+    near.step(75);
+    assert.equal(near.b.hp,47);
+    assert.equal(near.seen('rangedHit').length,1);
+  }
+});

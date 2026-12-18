@@ -923,9 +923,10 @@
       const charged = star || (spell.burst && !burstSpent) ||
         !!(spell.sleep && !sleepSpent && (s.hp < 3 || spell.shield));
       // 星豆枪每三发歇一小拍，三发总时长与原连发一致。
-      const delay = spell.style === 'pea' ? (third ? .25 : .1) : spell.delay;
+      const delay = auto ? .23 : spell.delay * (boss ? 1 : 1 - tier * .01);
+      const beat = spell.style === 'pea' ? (third ? 5 / 3 : 2 / 3) : 1;
       // 累积不足一帧的差值，确保按住攻击时每级的 1% 提升不会被取整吞掉。
-      cooldown += auto ? 0.23 : delay * (boss ? 1 : 1 - tier * 0.01);
+      cooldown += delay * beat;
       // 探险枪的枪口比掌心高。横向仍从身体前缘开始判定，贴身的小怪也能打中。
       const x = hero.x + s.dir * 33, y = hero.y - (gear >= 13 && gear <= 15 ? 88 : 68);
       const life = boss ? 2 : !auto && (advanced || level >= 3) && !mark ? 297 / spell.speed : spell.life;
@@ -933,22 +934,24 @@
       const force = star ? .96 : spell.force;
       s.kick = { gear, dir:s.dir, age:0, angle, force, duration:.20 };
       for (let i = 0; i < count; i++) {
+        // 齐射只分出一发正面迎击。其余光弹或龙焰保持原来的弹道，飞向发射者。
+        const focus = mark?.enemy && i !== Math.floor(count / 2) ? mark.source : mark;
         const ball = {
           enemy: false,
           age: 0, gear, form:s.form, style:spell.style, angle, dir:s.dir,
           heavy:!!spell.heavy, charged, volley, index:i, trail:[],
           r: star ? 26 : spell.r,
           life, x, y, originX:x, originY:y, distance:0, lift:0,
-          straight: !!mark?.enemy,
+          straight: !!focus?.enemy,
           vx: spell.speed * s.dir,
           vy: 0,
-          mark,
+          mark:focus,
           hits: new Set(),
           turn: boss ? 1.4 : spell.turn,
           returning: false,
           power: (spell.power + (star ? 1 : 0)) * rank,
         };
-        if (mark) aim(ball, mark.x, mark.y, spell.speed);
+        if (focus) aim(ball, focus.x, focus.y, spell.speed);
         shots.push(ball);
       }
       event('cast', { x, y }, null, gear, { count, volley, charged, angle, dir:s.dir, style:spell.style });
@@ -1079,24 +1082,22 @@
       }
       return false;
     }
-    function enchantedHit(m, ball) {
+    function enchantedHit(m, ball, body) {
       // 连发、穿透、范围技和回旋都走同一个反击窗口，首枚命中即关窗。
       if (boss && m.cue !== 'open') return;
       const spell = spells[ball.gear];
-      if (ball.style && m.armored && !auto) return impact(m, ball, ball.power);
+      if (m.armored && !auto) return impact(m, ball, ball.power);
       const wasSpent = sleepSpent;
       const burst = special(m, ball, spell);
-      if (ball.style) {
-        // 只有直接击中发出一次命中反馈。溅射共用这次爆风，避免人群里十几个声音叠起来。
-        const { dir, angle, style, volley, returning } = ball;
-        const charged = burst || wasSpent !== sleepSpent || (style === 'star' && ball.charged);
-        const spot = {
-          x:m.x - cos(angle) * m.r * .76,
-          y:m.y - sin(angle) * m.r * .76,
-        };
-        event('rangedHit', spot, m, ball.gear, { dir, angle, style, volley, returning, charged,
-          heavy: !ball.link && (ball.heavy || (burst && !spell.slow)), link:!!ball.link });
-      }
+      // 接触光贴在实际被碰到的一侧。擦过首领或击中副蜂时，光点不会跳到身体中央。
+      const { dir, angle, style, volley, returning } = ball;
+      const charged = burst || wasSpent !== sleepSpent || (style === 'star' && ball.charged);
+      const dx = ball.x - body.x, dy = ball.y - body.y;
+      const scale = min(1, body.r * .86 / max(.01, hypot(dx, dy)));
+      const spot = { x:body.x + dx * scale, y:body.y + dy * scale };
+      // 溅射共用这次爆风，避免人群里十几个声音叠起来。
+      event('rangedHit', spot, m, ball.gear, { dir, angle, style, volley, returning, charged,
+        heavy: !ball.link && (ball.heavy || (burst && !spell.slow)), link:!!ball.link });
       const power = ball.power * (burst ? 4 : 1);
       const nativeRadius = burst ? 620 : spell.blast || 0;
       const radius = max(nativeRadius, !boss && enchanted(ball.form, 'fire') ? 327 : 0);
@@ -1332,8 +1333,9 @@
         if (ball.link && ball.mark !== m) continue;
         if (!vulnerable(m) || ball.hits.has(m)) continue;
         const overlaps = (obj) => hypot(ball.x - obj.x, ball.y - obj.y) <= ball.r + obj.r;
-        if (!overlaps(m) && !m.swarm?.some(overlaps)) continue;
-        enchantedHit(m, ball);
+        const body = overlaps(m) ? m : m.swarm?.find(overlaps);
+        if (!body) continue;
+        enchantedHit(m, ball, body);
         ball.hits.add(m);
         if (!spell.turn && !spell.pierce) return false;
         if (spell.turn) ball.turn = min(ball.turn, ball.age + 0.15);
@@ -1347,6 +1349,9 @@
       const enemyStep = dt - 0.65 * min(dt, s.slow);
       time += enemyStep;
       cooldown = cooldown > 0 ? cooldown - dt : 0;
+      // 0.1 秒减去 12 个 1/120 秒仍会留下极小的正数，不应让三连射多等一帧。
+      // 只消除浮点余差，升级带来的不足一帧的攻速加成仍会累积。
+      if (abs(cooldown) < 1e-9) cooldown = 0;
       for (const key of ['invincible', 'hurt', 'cast', 'chill', 'slow']) s[key] = max(0, s[key] - dt);
       rhythm = max(0, rhythm - dt);
       if (s.kick && (s.kick.age += dt) >= s.kick.duration) s.kick = null;

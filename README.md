@@ -260,7 +260,7 @@
 **工坊左边选近战，右边选远程。** 想试试手感，先点「武器商店 → 利剑 → 试招」，然后换成锤子。试招免费。闯关时按住 **J** 或右侧红键可以连续攻击，按 **K** 或点武器名换装。
 
 - **近战**共 21 件，包含经典武器翡翠风刃。先靠近小怪，再用[利剑快斩](sprout/preview/月牙双刃.jpg)或[举锤重砸](sprout/preview/大地战锤.jpg)。弯刀回扫，钻头向前连钻，针刺和龙卷风能打到两侧。重锤的停顿更长，击退更远。开启「减少动效」可以关闭命中停顿和画面震动。
-- **远程**共 20 件。想在沟这边先打对岸的小怪，可以换探险枪或魔杖。回旋飞星飞出去和回来时都能命中。
+- **远程**共 20 件。站在沟边按住红键试试，听星豆枪三颗一组的节奏，看双枪两道光交叉。重弹击中才会轻震，后坐不会把六六推下平台。开启「减少动效」可以关掉震动。
 - **首领战**用近战时，首领露出破绽会靠近。看到「反击」就按攻击键。即使是三连斩，每轮也只结算一次反击。
 
 ![工坊左边是近战，右边是远程](sprout/preview/近战与远程.png)
@@ -284,17 +284,28 @@
 
 每关路上有三次机会捡到工坊武器，前 12 关就能遇到全部形态。爆裂和睡觉的特殊效果每段路各能触发一次。
 
+### 远程武器怎么选
+
+| 想试试什么 | 在工坊里选哪一把 |
+| --- | --- |
+| 一排小怪 | 星豆枪三发一组，流光双枪交叉射击，[银河光枪](sprout/preview/银河光枪.jpg)一束光能穿过好几只。 |
+| 空中和地面一起打 | 小火苗上下跳，熔岩火山把火球高高抛起，[飞龙吐息](sprout/preview/飞龙吐息.jpg)把三股火焰扇形喷出。 |
+| 冻住小怪再过沟 | 冰星穿过去冻住一排，霜花飞到跟前才绽开，极光暴雪越飞越宽。 |
+| 小怪离得远 | 星星炸弹落下后弹起，连环爆弹炸完能飞向下一只，追星爆弹还会拐弯找目标。 |
+| 争取跑跳时间 | 星光爆裂第一次击中时炸开一大圈星光。时光爆裂的光环会加速，击中后小怪和敌弹变慢 3 秒。 |
+| 补心或加盾 | 云朵小憩的泡泡等受伤后击中才补心。月亮深眠的月牙绕弯飞，首次击中就加盾，少了心还能补一颗。 |
+
 ### 经典武器
 
 在商店切到「经典武器」，原来拥有的五种装备都可以继续用。
 
 | 武器 | 价格 | 特点 |
 | --- | --- | --- |
-| 星光魔杖 | 初始拥有 | 快速发射星星 |
+| 星光魔杖 | 初始拥有 | 连发时每第三颗是威力更大的星星 |
 | 翡翠风刃 | 20 | 贴身横扫前方小怪 |
 | 回旋飞星 | 80 | 飞出和返回都能击中小怪 |
-| 烈焰火球 | 220 | 火花能波及附近的小怪 |
-| 冰晶球 | 400 | 短暂冻住敌人 |
+| 烈焰火球 | 220 | 火球沿弧线飞出，炸开一圈火花 |
+| 冰晶球 | 400 | 雪球越滚越大，撞上就冻住小怪 |
 
 路上捡到的武器可以用到本关结束。买下的武器永久保留，自选的永久武器优先装备。第一次通过新关卡会升 1 级，所有武器在路上连续攻击的间隔都会减少基础值的 1%，还会轮流进阶，提高对小怪的伤害。普通攻击每次有效命中扣一格，彩虹门的双倍一击能额外扣一格。
 
@@ -324,6 +335,8 @@ node sprout/tests/rainbow.cjs index.html
 SPROUT_RAINBOW=1 node sprout/tests/adventure.cjs index.html
 SPROUT_RAINBOW=1 node sprout/tests/kingdom.cjs index.html
 node sprout/tests/forge.cjs index.html
+node sprout/tests/melee.cjs index.html
+node sprout/tests/rangedplay.cjs index.html
 node sprout/tests/pets.cjs index.html
 node sprout/tests/extras.cjs index.html
 node sprout/tests/journey.cjs index.html
@@ -351,11 +364,12 @@ node sprout/tests/music.cjs index.html
 
 环境开关：`SPROUT_WEBKIT=1`（webkit 引擎）、`SPROUT_RAINBOW=1`（彩虹门路线）、`SPROUT_SHOTS=<目录>`（存截图）、`SPROUT_DRIVER=<路径>`（覆盖 playwright 解析位置）。需要 Node ≥ 18，Playwright 集成测试由 `sprout/tests/browser.cjs` 解析本地或 `../../prototype` 的安装；构建与音频生成依赖 ffmpeg（普通话音频另需 macOS `say` 的婷婷声音）。
 
-这 27 组浏览器测试使用 Playwright 和本机 Chrome，在独立的临时浏览器环境运行。实际玩游戏无需 Node 或 Playwright。
+这些浏览器测试使用 Playwright 和本机 Chrome，在独立的临时浏览器环境运行。实际玩游戏无需 Node 或 Playwright。
 
 - `gatemouse.cjs` 实测门框边缘、悬停和键盘改选。`rescue-ui.cjs` 验证整桥点击与小龙接力。`team5.cjs` 串起修桥、断点、隔天插旗和进阶题。`pause5.cjs` 检查 24 种尺寸下的暂停页。
 - `rainbow.cjs` 验证触屏、键盘、跳过、引路、错选、刷新和回看。`adventure.cjs`、`kingdom.cjs` 默认回归经典路线，设置 `SPROUT_RAINBOW=1` 后跑彩虹门路线。`rainbow.test.cjs` 和 `runway.test.cjs` 另测排题、重复结算、落点、连对及双倍一击。
 - `melee.cjs` 从起点跑到沟边，比较 21 件近战装备和星豆枪的攻击距离、触屏按键和命中停顿。
+- `rangedplay.cjs` 逐件验证 20 件远程武器隔沟出手、命中、绘制和音效合成，也检查减少动效时的飞行中换装。
 - `forge.cjs` 验证工坊试招、购买、装备与存档。`forge.test.cjs` 和 `weapons.test.cjs` 检查各路线的进化条件、招式和首领战。
 - `pets.cjs` 检查伙伴选择、星星不足、取消、扣星、刷新后重看、代答记录、进阶选答与存档导入。`spiritlab.test.cjs` 检查分步讲解的算式与答案。
 
