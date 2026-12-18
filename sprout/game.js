@@ -480,6 +480,69 @@
     if (data.warmup) return data.warmup.mode === 'bonus' ? '继续加练' : '继续隔天挑战 · 第 ' + (data.warmup.idx + 1) + ' 题';
     return '隔天挑战 · ' + Math.min(5, due().length) + ' 题';
   }
+  // 首页前四个入口顺序固定。菜单只占横屏插画左侧，不能按设备宽度直接排七列。
+  const mainEntries = ['map', 'book', 'petHome', 'shop'];
+  const extraEntries = ['machines', 'atlas', 'pack'];
+  const homeEntries = {
+    map: ['map', '地图', '冒险地图'],
+    book: ['book', '口诀', '口诀图鉴'],
+    petHome: [null, '灵宠', '灵宠乐园'],
+    shop: ['gear8', '武器', '武器商店'],
+    machines: ['isle3', '机关', '九岛机关'],
+    atlas: ['dragon', '变身', '变身图鉴'],
+    pack: ['bag', '背包', '我的背包'],
+    more: ['chest', '更多', '更多玩法'],
+  };
+  function homeEntry(id, full) {
+    const [image, short, name] = homeEntries[id];
+    const icon = image ? art(image) : '<img class="icon" alt="" src="' + window.SpiritArt.prince('happy') + '">';
+    const wallet = id === 'shop' ? '<b class="wallet"></b>' : '';
+    return btn(id, icon + '<span>' + (full ? name : short) + '</span>' + wallet, '', name,
+      id === 'more' ? 'aria-haspopup="dialog" aria-expanded="false"' : '');
+  }
+  function updateWallet() {
+    const wallet = $('.home-nav .wallet');
+    if (!wallet) return;
+    wallet.textContent = data.gold > 9999 ? '9999+' : data.gold;
+    wallet.parentElement.setAttribute('aria-label', '武器商店，' + data.gold + ' 金币');
+  }
+  function fitHomeNav() {
+    if (page !== 'home') return;
+    const nav = $('.home-nav');
+    if (!nav) return;
+    const width = nav.clientWidth;
+    const mode = width < 448 || innerHeight < 540 ? 'compact' : width < 540 ? 'short' : 'full';
+    if (nav.dataset.layout === mode) return;
+    // 转屏时只更新菜单。商店、练习等已打开的内容留在原处。
+    if (panel === 'navMore') modalBack();
+    const active = nav.contains(document.activeElement) && document.activeElement.dataset.do;
+    const restore = returnFocus && nav.contains(returnFocus) && returnFocus.dataset.do;
+    const ids = mainEntries.concat(mode === 'compact' ? ['more'] : extraEntries);
+    nav.dataset.layout = mode;
+    nav.innerHTML = ids.map(id => homeEntry(id, mode === 'full')).join('');
+    updateWallet();
+    const target = id => nav.querySelector('[data-do="' + id + '"]') || nav.children[mainEntries.length];
+    if (active) target(active).focus({ preventScroll: true });
+    if (restore) returnFocus = target(restore);
+  }
+  window.addEventListener('resize', fitHomeNav);
+  if (window.ResizeObserver) new ResizeObserver(fitHomeNav).observe($('#app'));
+
+  function showMore() {
+    const toggle = $('.home-nav [data-do="more"]');
+    if (!toggle || panel) return;
+    toggle.setAttribute('aria-expanded', 'true');
+    function closeMore() {
+      toggle.setAttribute('aria-expanded', 'false');
+      clearModal();
+    }
+    modal('更多玩法', '<div class="more-grid">' + extraEntries.map(id => homeEntry(id, true)).join('') + '</div>',
+      closeMore, 'more-panel', 'navMore');
+    returnFocus = toggle;
+    const shade = layer.firstElementChild;
+    shade.classList.add('more-shade');
+    shade.addEventListener('click', e => { if (e.target === shade) closeMore(); });
+  }
   let homeDate;
   function home() {
     homeDate = StudyTime.day();
@@ -501,29 +564,13 @@
   ${rotateTip()}
   ${btn('start', svg('play') + (preferKingdom() ? (data.voyage ? '继续进阶' : '进阶冒险') : data.checkpoint || cleared() ? '继续冒险' : '开始冒险'), 'start-btn')}
   ${practiceLink}
-  <nav class="home-nav" aria-label="冒险菜单">${[
-    ['map', 'map', '冒险地图'],
-    ['machines', 'isle3', '九岛机关'],
-    ['book', 'book', '口诀图鉴'],
-    ['atlas', 'dragon', '变身图鉴'],
-    ['pack', 'bag', '我的背包'],
-    ['petHome', null, '灵宠乐园'],
-    ['shop', 'gear8', '武器商店'],
-  ]
-    .map(([act, im, t]) =>
-      btn(
-        act,
-        (act === 'petHome' ? '<img class="icon" alt="" src="' + window.SpiritArt.prince('happy') + '">' : art(im)) +
-          '<span>' + t + '</span>' + (act === 'shop' ? ' <b class="wallet">' + data.gold + '</b>' : ''),
-        '',
-      ),
-    )
-    .join('')}</nav>
+  <nav class="home-nav" aria-label="冒险菜单"></nav>
  </div>`,
     );
     if (avatar) $('.home').classList.add('user');
     else if (data.kid) $('.home').classList.add('with-liu');
     if (practiceLink) $('.home').classList.add('unfinished');
+    fitHomeNav();
   }
   function header(title, back = 'home', right = counter()) {
     return `<div class="top sub">${round(back, 'back', '返回')}<h1>${title}</h1>${right}</div>`;
@@ -540,7 +587,7 @@
       ['reduced', '减少动效'],
     ];
     modal(
-      '游戏设置',
+      '游戏设置 · 5.5',
       `<div class="theme-picker" role="group" aria-label="冒险配乐">
         <span>冒险配乐</span>
         ${btn('theme:new', art('star') + '六六，出发啦！', 'theme-option', '六六，出发啦！', 'aria-pressed="' + data.cheerful + '"')}
@@ -599,7 +646,7 @@
       `<div class="explain"><p>${art('star')} 向右走，收集星星。空中也能一直点跳跃。过沟时按住跳跃，快掉下去会自动再跳，到了平台上方就能落地。</p>
  <p>${art('kidjump')} 点「手机操作」可以去训练场。用儿童大按键时，左手滑动换方向，右手按住攻击滑到跳跃，边打边跳。</p>
  <p>${art('gear0')} 碰到发光的武器就能捡起，点武器名切换。近战要靠近再打，按住能连招。想隔着沟打，就换魔杖或枪。</p>
- <p>${art('gear8')} 去「武器商店」免费试招。第一件基础武器任选，攒金币可以进化。暂停后打开武器库，还能换回以前的招式。</p>
+ <p>${art('gear8')} 点首页的「武器」就能进商店免费试招。第一件基础武器任选，攒金币可以进化。暂停后打开武器库，还能换回以前的招式。</p>
  <p>${art('gem')} 从第 2 关开始，彩虹门会替换部分宝箱。点数字，或按 1 选上门、2 选下门。也能跳上去，或松开再按向右走下路。直接路过也能继续。</p>
  <p>${art('star')} 独立选对得 5 颗星和 3 秒冲刺。连对 3 次得护盾，5 次迎来星星雨。提示免费，点灵宠可请它带路。过门后在暂停页能回看讲解。</p>
  <p>${art('dragon')} 刚好多一列或少一列时，点星柱或按跳跃，帮小龙修桥。小龙也能免费接力。隔天试试新故事，自己答对就能在桥上插旗！</p>
@@ -609,10 +656,11 @@
  <p>${art('rex')} 走完 5 段路后挑战首领。看到「跳！」就起跳，看到「反击！」就攻击。连招要躲两次，打赢能拿金币买武器！</p>
  <p>${art('chest')} 第 3 段路开箱后自己选路。想吸星星就去花园，想滑翔得更远就走云路。</p>
  <p>${art('crown')} 九九表 27 关通关后，地图里会出现星狮王国。进阶宝箱自动打开，第 3 段会放一次乘法动画。看完就能继续。想挑战自己可以点「我来试试」。</p>
- <p>${art('isle3')} 九座岛藏着九个乘法机关。想试试星桥选路？点首页「九岛机关」里的灯塔。主线过桥后，星光会照亮首领的第一招。</p>
+ <p>${art('bag')} 首页有「更多」宝箱时，点一下就能找到九岛机关、变身图鉴和我的背包。大屏上可以直接点它们。</p>
+ <p>${art('isle3')} 九座岛藏着九个乘法机关。想试试星桥选路？点「九岛机关」里的灯塔。主线过桥后，星光会照亮首领的第一招。</p>
  <p>${art('jump')} 首领出招太快？点「小芽慢动作」放慢躲招。第一次失败就能跟小芽练一招。用剑弹回飞弹，用锤子敲碎震波！想考考爸爸，可以去图鉴的练习场造桥。</p>
  <p>${art('cup')} 完成一关得 1 枚星章。独立答对至少 3 题、收集至少 15 颗星星，各多得 1 枚。</p>
- <p>${art('dragon')} 首页或暂停时点「变身图鉴」挑选新能力。遇见十二种小怪，收集探险家的称号。</p>
+ <p>${art('dragon')} 点「变身图鉴」挑选新能力，暂停时也能换。遇见十二种小怪，收集探险家的称号。</p>
  <p>${art('gem')} 打开第一个宝箱，看看天空中发光的小岛。点它去找隐藏宝藏，也能在图鉴中回来继续。</p>
  <p>${art('bulb')} 点「星光魔法」暂停时间。算出小怪总数，清除当前路段的小怪，或在首领战恢复爱心并获得保护。</p>
  <p>${art('bag')} 收集的星星能解锁背包里的新拖尾。点口诀图鉴可以自由练习。</p></div>
@@ -1403,8 +1451,7 @@
     if (panel !== 'armory' || page === 'field') return;
     const before = data.gold;
     if (!F.buy(data, i)) return;
-    const wallet = $('.wallet');
-    if (wallet) wallet.textContent = data.gold;
+    updateWallet();
     equip(i, true);
     if (!data.reduced && before > data.gold)
       window.SproutFeel.spend($('.forge-wallet img'), $('.forge-feature'));
@@ -2277,8 +2324,7 @@
           if (n === 3) {
             data.gold += site.gold;
             if (page === 'victory' && run?.n && islandOf(run.n) === id) $('.detour')?.remove();
-            const wallet = $('.home-nav .wallet');
-            if (wallet) wallet.textContent = data.gold;
+            updateWallet();
           }
         }
         save();
@@ -3216,7 +3262,11 @@
       ].includes(name)
     )
       S.play(name === 'close' || name === 'home' ? 'back' : 'click');
+    if (panel === 'navMore' && extraEntries.includes(name)) modalBack();
     switch (name) {
+      case 'more':
+        showMore();
+        break;
       case 'atlas':
         openAtlas(arg);
         break;

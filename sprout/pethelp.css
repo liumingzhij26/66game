@@ -74,8 +74,6 @@
   .lab-coach span{font-size:1.06em;white-space:normal;line-height:1.35;padding-inline:.66em}
   .lab-coach .pet-call img.icon{height:2em;width:2em}
 }
-.home-nav [data-do="petHome"] img.icon {width:4em;height:3.62em}
-.home-nav [data-do="shop"] img.icon {width:3.55em;height:3.48em;margin-block:0}
 
 /* 答题时，灵宠本人和对话气泡共享原来的求助按钮。答题后的重看和机关入口沿用小按钮。 */
 .quiz:not(.correct) .q-progress .pet-call {

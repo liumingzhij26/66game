@@ -9,7 +9,11 @@ async function mouseTest(browser) {
   const p=await browser.newPage({viewport:{width:1024,height:768},offline:!process.env.SPROUT_WEBKIT});
   p.setDefaultTimeout(8000);
   await p.goto(pathToFileURL(resolve(process.argv[2] || 'index.html')).href);
-  for (const id of ['skipIntro','machines','machine:3']) await p.locator('[data-do="'+id+'"]').first().click();
+  const click = id => p.locator('[data-do="'+id+'"]').click();
+  await click('skipIntro');
+  if (await p.locator('.home-nav [data-do="more"]').isVisible()) await click('more');
+  await click('machines');
+  await p.locator('.machine-tile[data-do="machine:3"]').click();
   const move=p.locator('[data-mx="move:2"]');
   await p.evaluate(()=>document.fonts.ready);
   const box=await move.boundingBox();
@@ -60,6 +64,7 @@ async function test(browser) {
   };
   await page.goto(pathToFileURL(file).href);
   await act('skipIntro');
+  await act('more');
   await act('machines');
   const answers = [0, 4, 8, 15, 20, 25, 36, 56, 3, 45];
   const before = await saved();

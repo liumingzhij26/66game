@@ -13,6 +13,10 @@ async function test(page) {
   const file = process.argv[2] ? resolve(process.argv[2]) : resolve(__dirname, '../index.html');
   await page.goto(pathToFileURL(file).href);
   const click = (id) => page.locator(`[data-do="${id}"]`).click();
+  const openPack = async () => {
+    if (await page.locator('.home-nav [data-do="more"]').isVisible()) await click('more');
+    await click('pack');
+  };
   const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('starseed.v1')));
   const chooseFile = async (button, file) => {
     const [picker] = await Promise.all([page.waitForEvent('filechooser'), click(button)]);
@@ -21,7 +25,7 @@ async function test(page) {
   assert.equal(await state(), null);
   await click('skipIntro');
 
-  await click('pack');
+  await openPack();
   await chooseFile('upload', resolve(__dirname, '../assets/star.webp'));
   const photo = await page.locator('.pack-top img[alt="我的角色"]').getAttribute('src');
   assert.match(photo, /^data:image\/webp;base64,/);
@@ -44,7 +48,7 @@ async function test(page) {
   await page.waitForFunction(() => window.sawCustomPlayer);
   await click('pause');
   await click('home');
-  await click('pack');
+  await openPack();
   await click('original');
   assert.equal(await page.locator('.pack-top img[alt="小芽"]').count(), 1);
   await page.reload();

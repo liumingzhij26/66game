@@ -75,7 +75,8 @@ async function test(page) {
   await press('[data-difficulty="1"]');
   assert.equal((await read()).expedition.mode, 1);
   await click('close');
-  await click('atlas');
+  await press('.home-nav [data-do="more"]');
+  await press('.more-grid [data-do="atlas"]');
   await press('[data-use="form"]');
   await click('close');
   assert.equal((await read()).expedition.form, 'fire');

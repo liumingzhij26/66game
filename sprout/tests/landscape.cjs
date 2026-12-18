@@ -21,6 +21,7 @@ async function check(browser) {
   await page.evaluate(() => document.fonts.ready);
   for (const kid of [true,false]) {
     if (!kid) {
+      await tap('more');
       await tap('pack');
       await tap('original');
       await tap('close');

@@ -88,6 +88,9 @@ async function play(browser) {
   const file=pathToFileURL(resolve(process.argv[2]||'sprout/index.html')).href;
   await page.goto(file);await act('skipIntro');
   await layout('home','.home-nav button,.start-btn');
+  await act('more');
+  assert.deepEqual(await page.locator('.more-grid button').evaluateAll(list=>list.map(el=>el.dataset.do).sort()),
+    ['atlas','machines','pack']);
   await act('machines');
   assert.equal(await page.locator('.machine-tile').count(),9);
   await layout('isles','.machine-guide button');
@@ -140,7 +143,7 @@ async function play(browser) {
   assert.equal(await page.locator('.story-line').count(),5);
   await act('lookFriends');await wait('.atlas');await act('close');await wait('.journal-sheet');await act('close');
   await act('detour');await wait('.vault');await act('close');
-  await act('home');await act('machines');
+  await act('home');await act('more');await act('machines');
   assert.equal(await page.locator('.earned-stamp').count(),1);
   assert.deepEqual(errors,[]);
   console.log('九岛入口、亲子补桥和反问、首关选题与切回、结算手记、星章和秘境、窗口布局与结算页防误拖均通过');

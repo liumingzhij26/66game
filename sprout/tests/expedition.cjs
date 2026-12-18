@@ -58,6 +58,10 @@ async function check(browser) {
       b.click();
     }, selector);
   const act = (id) => click('[data-do="' + id + '"]');
+  const openAtlas = async () => {
+    await page.locator('.home-nav [data-do="more"]').tap();
+    await page.locator('.more-grid [data-do="atlas"]').tap();
+  };
   const openTab = (id) => click('[data-page="' + id + '"]');
   const pick = (i) => click('[data-tile="' + i + '"]');
   const use = (name) => click('[data-use="' + name + '"]');
@@ -66,7 +70,7 @@ async function check(browser) {
 
   await page.goto(pathToFileURL(resolve(process.argv[2] || 'sprout/index.html')).href);
   await act('skipIntro');
-  await act('atlas');
+  await openAtlas();
   assert.equal(await counter(), '1 / 7');
   await pick(6);
   assert.equal(await count('[data-use="form"]'), 0);
@@ -87,7 +91,7 @@ async function check(browser) {
     expedition: { seen },
   });
   await page.reload();
-  await act('atlas');
+  await openAtlas();
   assert.equal(await counter(), '7 / 7');
   assert.equal(await count('.atlas-tiles .found'), 7);
   for (const [i, f] of forms.entries()) {
@@ -139,7 +143,7 @@ async function check(browser) {
     const after = await read();
     for (const key of ['levels', 'facts', 'stars', 'gold', 'expedition'])
       assert.deepEqual(after[key], before[key], key);
-    await act('atlas');
+    await openAtlas();
     await openTab(2);
   }
 
@@ -175,7 +179,7 @@ async function check(browser) {
       assert.equal((await read()).gold, gold);
       if (id === 1 && step === 0) {
         await page.reload();
-        await act('atlas');
+        await openAtlas();
         await openTab(2);
         await pick(index);
         await use('travel');

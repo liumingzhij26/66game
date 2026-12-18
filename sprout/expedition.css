@@ -1,44 +1,7 @@
 /* 星芽奇旅 2.0 */
-.home-nav {
-  gap: 0.76em;
-}
-.home-nav button {
-  min-width: 4.78em;
-}
-.home-nav [data-do='atlas'] img {
-  width: 4em;
-}
-.home-nav [data-do='map']::after {
-  content: '5.5';
-  color: #fff9cf;
-  background: linear-gradient(#fa734b, #ea344e);
-  font-size: 0.77em;
-  line-height: 1.32;
-  padding: 0 0.42em;
-  border: 2px solid white;
-  border-radius: 1em;
-  position: absolute;
-  right: 0.02em;
-  top: -0.45em;
-  transform: rotate(8deg);
-  box-shadow: 0 0.17em #a5303f;
-}
 @media (orientation: portrait) {
-  .home-nav {
-    font-size: min(3.55vw, 2.17vh);
-    gap: 0.57em;
-  }
-  .home-nav button {
-    min-width: 4.56em;
-  }
   .home.with-liu .sky {
     object-position: 91% 50%;
-  }
-}
-@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 14/10) {
-  .home-nav {
-    font-size: min(1.74vw, 2.44vh);
-    gap: 0.45em;
   }
 }
 .new-form {

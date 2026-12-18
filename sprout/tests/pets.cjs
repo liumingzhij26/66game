@@ -51,6 +51,7 @@ async function check(browser) {
   assert.deepEqual((await status()).drill.assists,[]);
   await action('close'); await action('leavePractice'); await action('home');
   await seed({stars:15,fx:1,levels:{1:3,2:2,3:1}});
+  await action('more');
   await action('pack');
   await action('spirits');
   await page.locator('.spirit-tile').first().waitFor();
@@ -83,7 +84,7 @@ async function check(browser) {
   assert.equal(solved.facts[q.key].total,1);
   await ask(); await finish();
   for (const key of ['facts','stars','gold','petLessons','drill']) assert.deepEqual((await status())[key], solved[key]);
-  await page.reload(); await action('pack');
+  await page.reload(); await action('more'); await action('pack');
   assert.match(await read('[data-do="fx:1"]'),/樱花/);
   await action('fx:0'); await action('fx:1');
   assert.equal((await status()).fx,1);
