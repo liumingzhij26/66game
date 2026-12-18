@@ -45,6 +45,10 @@
     });
   }
   const bridge = window.StarBridge.mount(rescue, {reduced, mute, openMaker});
+  document.addEventListener('keydown', e => {
+    if (e.repeat || !rescue.isConnected || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (/^[123]$/.test(e.key)) rescue.querySelectorAll('.br-choice')[Number(e.key)-1]?.click();
+  });
 </script>
 </body>
 </html>

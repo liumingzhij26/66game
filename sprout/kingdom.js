@@ -59,7 +59,7 @@ window.SproutKingdom = (() => {
       const state = lock ? '未解锁' : cp?.chapter === b ? '继续' : done ? '已通关' : '出发';
       const badge = lock ? svg('lock') : cp?.chapter === b ? svg('play') : done ? svg('check') : art('star');
       return btn('selectStar:' + b, art(i === 9 ? 'crown' : 'isle' + island, 'orbit-isle') +
-        '<span>× ' + b + '</span><i>' + badge + '</i>', 'orbit-stop' + (lock ? ' sealed' : done ? ' lit' : ''),
+        (window.StarTrail?.stamp(data.trail,b,true) || '') + '<span>× ' + b + '</span><i>' + badge + '</i>', 'orbit-stop' + (lock ? ' sealed' : done ? ' lit' : ''),
         title + ' × ' + b + '，' + state, 'style="left:' + x + '%;top:' + y + '%" aria-pressed="' +
         (selected === b) + '" aria-disabled="' + lock + '"');
     }).join('');

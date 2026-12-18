@@ -274,3 +274,31 @@
 @media (prefers-reduced-motion:reduce) {
   .machine-host *, .machine-host *::before {animation:none!important;transition:none!important}
 }
+
+/* 星桥选路的两种铺法对应数字键 1、2，鼠标移到按钮边缘也不改变位置。 */
+@media (any-pointer:fine) {
+  .machine-host[data-island="3"] .mx-actions [data-mx-key]:enabled:is(:hover,:active) {
+    transform:none;
+    outline:.1em solid #fffbd3;
+    outline-offset:.11em;
+    filter:brightness(1.08);
+  }
+}
+@media (any-pointer:fine) and (min-width:680px) {
+  .machine-host[data-island="3"] .mx-actions [data-mx^="move:"] {
+    min-width:min(36%,13em);
+    min-height:3em;
+    white-space:nowrap;
+  }
+  .machine-host[data-island="3"] .mx-actions [data-mx^="move:"]::before {
+    content:'1';
+    background:#fffbe5;
+    color:#814414;
+    font-size:.76em;
+    line-height:1.48;
+    width:1.5em;
+    border-radius:.3em;
+    box-shadow:0 .13em #be711f;
+  }
+  .machine-host[data-island="3"] .mx-actions [data-mx="move:2"]::before {content:'2'}
+}

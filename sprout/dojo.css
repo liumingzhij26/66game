@@ -117,12 +117,31 @@
   box-shadow: 0 0 0.5em #fff06e;
 }
 .dojo[data-mode='clear'] .dojo-call { background: #036f66; }
+.dojo-tip {
+  display: inline-block;
+  margin-bottom: .1em;
+  padding: .08em .78em;
+  border-radius: 1em;
+  background: #ffebac;
+  color: #8e470e;
+}
+.dojo .dojo-attack {
+  right: calc(max(var(--pad), env(safe-area-inset-right)) + 2.6em);
+  background: linear-gradient(#ffbc58,#f9654e);
+  box-shadow: inset 0 -0.14em #d54530, 0 0.12em #97412d;
+}
+.dojo .dojo-attack .icon { width: 1.6em; height: 1.6em; }
+.dojo[data-cue='jump'][data-defense=''] .dojo-attack { opacity: .55; box-shadow: none; }
+.dojo[data-cue='done'] .dojo-call { background: #026d72; }
+.dojo[data-beat='2'] .dojo-tutor { background: #fff3a4; color: #843d07; }
+.dojo-controls:has(.dojo-attack) .dojo-safe { margin-right: min(14vw, 10em); }
 .dojo[data-paused='true'] .dojo-call { visibility: hidden; }
 .dojo[data-paused='true'] .dojo-field { opacity: 0.63; }
 @media (orientation: portrait) {
   .dojo-move { top: calc(var(--safe-t) + 7em); left: auto; }
   .dojo-foot { bottom: max(7vh, var(--safe-b)); gap: 1.15em; }
   .dojo-jump.round { font-size: 28px; }
+  .dojo-controls:has(.dojo-attack) .dojo-safe { display: none; }
   .dojo-tutor { font-size: min(4vw, 1em); }
   .dojo-controls { gap: 0.46em; font-size: clamp(13px,3.8vw,18px); }
   .dojo-controls .btn { padding-inline: 0.72em; }

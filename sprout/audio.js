@@ -374,6 +374,7 @@
   const cooldown = {
     star: 0.045,
     cast: 0.17,
+    contact: 0.065,
     hit: 0.1,
     poof: 0.14,
     danger: 0.56,
@@ -388,7 +389,7 @@
   };
   function play(name) {
     if (!effects || away) return;
-    const group = /^cast\d+$/.test(name) ? 'cast' : name;
+    const group = /^(cast|contact)\d+$/.exec(name)?.[1] || name;
     const now = ctx.currentTime,
       gap = now - (last[group] ?? -100);
     if (gap < (cooldown[group] ?? 0.075)) return;
@@ -397,6 +398,31 @@
       note(effects, 'round', key, now + offset, length, volume, to, 0.006);
     const chime = (keys, spacing = 0.09, length = 0.52, volume = 0.21, voice = 'mallet', offset = 0) =>
       keys.forEach((key, i) => note(effects, voice, key, now + offset + i * spacing, length, volume));
+    // 起手只留风声。碰到目标才有材质声和短促低音，同一拍扫到多只只响一次。
+    if (group === 'contact') {
+      const style = window.createBattle?.melee?.(Number(name.slice(7)));
+      if (style === 'hammer') {
+        breeze(now, .87, .24, .7);
+        note(effects, 'bass', 58, now, .24, .32, 31, .003);
+        pop(55, 37, .10, .23);
+        chime([58, 65], .027, .15, .083);
+      } else if (style === 'sword' || style === 'crescent') {
+        breeze(now, 2.6, .82, .48);
+        pop(65, 43, .095, .19);
+        chime(style === 'sword' ? [87, 94] : [82, 89], .014, .13, .09);
+      } else {
+        breeze(now, 1.75, .46, .33);
+        pop(style === 'drill' ? 54 : 65, 38, .095, .18);
+        if (style === 'spike') chime([89, 93], .025, .12, .08);
+        if (style === 'vortex') pop(60, 72, .13, .10);
+      }
+      return;
+    }
+    if (group === 'cast' && window.createBattle?.melee?.(Number(name.slice(4)))) {
+      const hammer = window.createBattle.melee(Number(name.slice(4))) === 'hammer';
+      breeze(now, hammer ? .43 : .83, hammer ? 1.2 : 2.1, hammer ? .52 : .39);
+      return;
+    }
     // 进化后保留家族的音色，每阶把尾音向上抬一点。
     const weapon = group === 'cast' && window.SproutForge?.get(Number(name.slice(4)));
     if (weapon) {

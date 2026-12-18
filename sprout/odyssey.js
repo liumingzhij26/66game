@@ -25,7 +25,7 @@
       day, kind: q.kind,
       solo: independent || (before?.day === day && before.solo),
       trouble: !independent || (!nextDay && !!before?.trouble),
-      retained: independent ? (nextDay ? day : before?.retained || '') : '',
+      retained: independent ? (nextDay && !notes.revealed ? day : before?.retained || '') : '',
     };
     // 同一天先用过提示又独立完成，两种努力都保留。翻错位置不算乘法错误。
     for (const event of events) {

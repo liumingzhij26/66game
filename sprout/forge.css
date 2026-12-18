@@ -41,7 +41,13 @@
 .forge-wallet img{height:1.82em;width:1.82em}
 .forge-main{flex:1; min-height:0;gap:1em;align-items:stretch}
 .forge-collection{width:51%;display:flex;flex-direction:column;min-width:0}
-.forge-grid{display:grid; grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:.68em;flex:1;min-height:0;padding:.2em .12em}
+.forge-racks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1em;min-height:0;flex:1}
+.forge-rack{display:flex;flex-direction:column;gap:.52em;min-height:0}
+.forge-heading,.forge-range{color:#0c5585;background:#bbecff;box-shadow:0 .13em #81c6e0,inset 0 0 0 .1em #fff9}
+.forge-heading{border-radius:.72em;line-height:1.75;white-space:nowrap}
+.forge-range{display:inline-block;vertical-align:.21em;border-radius:.52em;padding:.23em .55em .26em;margin-right:.55em;font-size:.85em}
+.close-range .forge-heading,.forge-range.close-range{color:#893808;background:#ffdfa4;box-shadow:0 .13em #efae68,inset 0 0 0 .1em #fff9}
+.forge-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:.68em;flex:1;min-height:0;padding:.2em .12em}
 .forge-tile,.forge-old,.forge-step{
   min-height:0;position:relative;border-radius:1.04em;
   background:linear-gradient(white,#e8f8ff);
@@ -113,7 +119,7 @@
 .forge-grid.classics{grid-template-columns:1fr;grid-template-rows:repeat(5,minmax(0,1fr))}
 .forge-old{padding:.05em .65em .05em .38em}
 .forge-look{height:100%;flex:1;justify-content:flex-start;gap:.72em}
-.forge-look small{font-size:.8em;color:#4a7194}
+.forge-look small{display:block;font-size:.8em;color:#4a7194}
 .forge-look>img{width:3.28em;height:96%}
 .forge-old:has([aria-pressed=true]){background:#fff3bd}
 .forge-price{flex:none;min-width:6em;font-size:.93em}
@@ -131,6 +137,7 @@
   .forge-choices{padding-top:.09em}
   .forge-stage>b{top:.36em}
   .forge-grid{gap:.55em}
+  .forge-racks{gap:.85em}
   .forge-step{width:3.24em;height:2.91em}
   .forge-tile span{display:none}
   .forge-tile strong{font-size:1.06em}
@@ -150,4 +157,10 @@
   .forge-step{width:3.85em;height:3.37em}
   .forge .forge-desc p{font-size:1em}
   .forge-head{padding-right:2.9em}
+}
+@media (max-height:290px) and (orientation:landscape) {
+  .forge-heading{line-height:1.47}
+  .forge-rack{gap:.31em}
+  .forge-count{margin-top:.48em}
+  .forge-look small{font-size:.75em}
 }

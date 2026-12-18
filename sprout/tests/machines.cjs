@@ -5,6 +5,28 @@ const assert = require('node:assert/strict');
 const { resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium, webkit } = require('./browser.cjs');
+async function mouseTest(browser) {
+  const p=await browser.newPage({viewport:{width:1024,height:768},offline:!process.env.SPROUT_WEBKIT});
+  p.setDefaultTimeout(8000);
+  await p.goto(pathToFileURL(resolve(process.argv[2] || 'index.html')).href);
+  for (const id of ['skipIntro','machines','machine:3']) await p.locator('[data-do="'+id+'"]').first().click();
+  const move=p.locator('[data-mx="move:2"]');
+  await p.evaluate(()=>document.fonts.ready);
+  const box=await move.boundingBox();
+  await p.mouse.move(box.x+box.width-5,box.y+box.height/2);
+  await p.waitForTimeout(250);
+  assert.deepEqual(await move.boundingBox(),box);
+  assert.equal(await move.evaluate(el=>getComputedStyle(el,'::before').content),'"2"');
+  await p.mouse.down();
+  await p.mouse.up();
+  assert.equal(await p.locator('.mx-vacant').count(),1);
+  await p.keyboard.press('1');
+  const correct=p.locator('.mx-number[aria-label="选择 15"]');
+  await p.keyboard.press(String(1+Number(await correct.getAttribute('data-mx-key'))));
+  assert.equal(await p.locator('.machine-host').getAttribute('data-step'),'won');
+  await p.close();
+  console.log('电脑星桥选路悬停、边缘点击、数字键切换铺法与选择总数通过');
+}
 async function test(browser) {
   const file = resolve(process.argv[2] || resolve(__dirname, '../index.html'));
   const page = await browser.newPage({
@@ -135,5 +157,5 @@ async function test(browser) {
 (async()=>{
   const browser = process.env.SPROUT_WEBKIT ? await webkit.launch({executablePath:process.env.SPROUT_WEBKIT}) :
     await chromium.launch({channel:'chrome'});
-  try { await test(browser); } finally { await browser.close(); }
+  try { await mouseTest(browser); await test(browser); } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

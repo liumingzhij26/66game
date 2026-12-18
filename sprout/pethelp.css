@@ -76,3 +76,134 @@
 }
 .home-nav [data-do="petHome"] img.icon {width:4em;height:3.62em}
 .home-nav [data-do="shop"] img.icon {width:3.55em;height:3.48em;margin-block:0}
+
+/* 答题时，灵宠本人和对话气泡共享原来的求助按钮。答题后的重看和机关入口沿用小按钮。 */
+.quiz:not(.correct) .q-progress .pet-call {
+  pointer-events:auto; position:relative; height:auto; padding:0; border:none;
+  background:none; box-shadow:none; border-radius:1.1em; transform:none;
+  isolation:isolate; touch-action:manipulation;
+}
+.quiz:not(.correct) .q-progress .pet-call:enabled:is(:hover,:active) { transform:none }
+.quiz:not(.correct) .q-progress .pet-call img.icon {
+  position:relative; width:100%; height:auto; aspect-ratio:1/1; object-fit:contain;
+  animation:pet-peek 3.7s ease-in-out infinite;
+  filter:drop-shadow(0 .14em .04em #fff9) drop-shadow(0 .25em .22em #11376066);
+}
+.quiz:not(.correct) .pet-call b {
+  position:relative; font-size:0; color:#562879;
+  filter:drop-shadow(0 3px 0 #9d6bc5) drop-shadow(0 3px 4px #49337644);
+}
+.quiz:not(.correct) .pet-call b::after {
+  content:'点我帮忙'; display:block; padding:.48em .77em .52em;
+  font-size:var(--pet-text); line-height:1.15;
+  background:linear-gradient(#fffef8,#fff4bf); border:.14em solid white; border-radius:2em;
+}
+.quiz:not(.correct) .pet-call[data-known] b::after,
+.quiz:not(.correct) .pet-call[title="免费重看"] b::after { content:'免费重看' }
+.quiz:not(.correct) .pet-call b::before {
+  content:''; position:absolute; width:.89em; height:.68em; font-size:var(--pet-text);
+  top:calc(100% - .18em); left:42%; background:#fff9dd;
+  clip-path:polygon(0 0,100% 0,30% 100%);
+}
+.quiz:not(.correct) .pet-call:enabled:is(:hover,:focus-visible) b::after {
+  background:linear-gradient(#fff8b8,#ffd453); color:#773a04;
+}
+.quiz:not(.correct) .pet-call:enabled:active img.icon { filter:drop-shadow(0 0 .56em #fff79a) brightness(1.1) }
+@keyframes pet-peek {
+  0%,55%,100% {transform:translateY(0) rotate(0)}
+  32% {transform:translateY(-3%)}
+  70% {transform:translateY(-6%) rotate(-5deg)}
+  83% {transform:translateY(-2%) rotate(2deg)}
+}
+.reduced .quiz:not(.correct) .pet-call img.icon { animation:none }
+@media(prefers-reduced-motion:reduce) {
+  .quiz:not(.correct) .pet-call img.icon {animation:none}
+}
+
+/* 横屏把灵宠放到题卡左侧，和整张卡一起居中。背景层保留对超高题目的滚动支持。 */
+@media (min-width:520px) and (min-aspect-ratio:7/5), (min-width:780px) and (orientation:landscape) {
+  .shade:has(.quiz:not(.correct) .pet-call) {
+    padding-inline:max(1em,env(safe-area-inset-left)) max(1em,env(safe-area-inset-right));
+  }
+  .quiz:not(.correct):has(.pet-call) {
+    --pet-lane:min(22vw,39dvh,310px);
+    --pet-text:clamp(13px,min(3vw,5.24dvh),34px);
+    overflow:visible; max-height:none; left:calc(var(--pet-lane) / 2);
+    max-width:calc(100% - var(--pet-lane));
+  }
+  .quiz:not(.correct) .q-progress:has(.pet-call) {
+    position:absolute; inset:0; display:block; pointer-events:none; font-size:1em;
+  }
+  .quiz:not(.correct) .q-progress:has(.pet-call) > span {
+    position:absolute; top:1.36em; left:1.2em; color:#126284;
+    background:#e2f5fb; padding:.16em .68em; border-radius:2em;
+  }
+  .quiz:not(.correct) .q-progress .pet-call {
+    position:absolute; flex-direction:column-reverse; gap:.96em;
+    right:calc(100% + 1.37em); top:50%; translate:0 -50%; width:calc(var(--pet-lane) - 1.55em);
+  }
+  .quiz:not(.correct) .pet-call::before {
+    content:''; position:absolute; z-index:-1; inset:18% -2% 0;
+    background:radial-gradient(ellipse closest-side,#ffffb3c4,#fffabb45 63%,transparent);
+  }
+}
+@media (max-height:550px) and (orientation:landscape) {
+  .quiz:not(.correct) .q-progress:has(.pet-call) > span { top:.66em }
+}
+
+/* 竖屏或窄窗口下，灵宠与题目标题共用独立一行，题干、选项仍占整行。 */
+@media (max-width:519px), (max-width:779px) and (max-aspect-ratio:7/5), (orientation:portrait) {
+  .quiz:not(.correct):has(.pet-call) {
+    --pet-text:clamp(12px,3.65vw,17px);
+    display:grid; grid-template-columns:auto minmax(0,1fr) 2.45em;
+    grid-template-rows:auto auto auto; gap:0 .2em; padding-top:.83em;
+  }
+  .quiz:not(.correct) .q-progress:has(.pet-call) { display:contents; font-size:1em }
+  .quiz:not(.correct) .q-progress .pet-call {
+    grid-area:1 / 1 / 3 / 2; min-height:44px; width:auto; gap:.42em;
+  }
+  .quiz:not(.correct) .q-progress .pet-call img.icon {
+    height:clamp(44px,15vw,76px); width:clamp(44px,15vw,76px);
+  }
+  .quiz:not(.correct) .pet-call b::before { top:31%; left:-.62em; rotate:90deg }
+  .quiz:not(.correct) .pet-call b::after { padding-inline:.49em }
+  .quiz:not(.correct):has(.pet-call) > h2 {
+    grid-area:1 / 2 / 2 / 3; align-self:end; font-size:clamp(14px,4.28vw,22px); white-space:nowrap;
+  }
+  .quiz:not(.correct) .q-progress:has(.pet-call) > span {
+    position:static; grid-area:2 / 2 / 3 / 3; align-self:start;
+    justify-self:center; font-size:.88em; color:#146185; line-height:1.35;
+    background:#e2f5fb; padding:.1em .65em; border-radius:2em; margin-top:.25em;
+  }
+  .quiz:not(.correct):has(.pet-call) .problem { grid-area:3 / 1 / 4 / -1; margin-top:.75em }
+}
+@media (orientation:landscape) and (max-width:519px),
+  (orientation:landscape) and (max-width:779px) and (max-aspect-ratio:7/5) {
+  .quiz:not(.correct) .q-progress .pet-call img.icon { height:3.4em; width:3.4em }
+  .quiz:not(.correct):has(.pet-call) { --pet-text:clamp(12px,4.2dvh,17px); padding-top:.35em }
+  .quiz:not(.correct):has(.pet-call) > h2 { font-size:1.25em }
+  .quiz:not(.correct):has(.pet-call) .problem { margin-top:.27em }
+}
+/* 横屏地址栏占去部分高度时，让点阵和数字并排，九行星星仍能全部看见。 */
+@media (orientation:landscape) and (max-height:375px) {
+  .quiz:not(.correct):has(.pet-call) .problem:has(.dot-grid) {
+    display:grid; grid-template-columns:36% 1fr; justify-items:center; gap:.49em .35em;
+  }
+  .quiz:not(.correct):has(.pet-call) .problem .dot-grid {
+    grid-area:2 / 1 / 4 / 2; margin:0;
+    --dot:min(1.65em,calc((min(40dvh,8em) - 2.2em) / var(--groups)),calc(7.5em / var(--size)));
+  }
+  .quiz:not(.correct):has(.pet-call) .problem .dot-row { gap:.16em; padding-inline:.23em }
+  .quiz:not(.correct):has(.pet-call) .problem:has(.dot-grid) :is(.ask,.hint-area) { grid-column:1 / -1 }
+  .quiz:not(.correct):has(.pet-call) .problem:has(.dot-grid) .switch-back {
+    grid-area:4 / 1 / 5 / 2; padding-inline:.48em;
+  }
+  .quiz:not(.correct):has(.pet-call) .problem:has(.switch-back) .hint-area { grid-area:4 / 2 / 5 / 3 }
+  .quiz:not(.correct):has(.pet-call) .problem:has(.dot-grid) .answers { gap:.64em }
+  .quiz:not(.correct):has(.pet-call) .problem:has(.dot-grid) .choice { width:28% }
+}
+@media (orientation:landscape) and (max-height:285px) {
+  .shade:has(.quiz:not(.correct) .pet-call) { padding-block:.57em }
+  .quiz:not(.correct):has(.pet-call) { padding-block:.62em .91em; gap:.39em }
+  .quiz:not(.correct):has(.pet-call) .problem { gap:.38em }
+}

@@ -93,6 +93,10 @@
       if (order) {
         deck.innerHTML = order.map((n, i) => action('pick' + i, String(n), 'br-choice')).join('') +
           action('count', img('bulb') + '数一数', 'br-count');
+        deck.querySelectorAll('.br-choice').forEach((button,i) => {
+          button.dataset.key = i + 1;
+          button.setAttribute('aria-label', button.textContent);
+        });
         for (const n of tries) el('[data-bridge="pick' + order.indexOf(n) + '"]').disabled = true;
         notify(mission ? '直接选答案，或点桥板看提示。' :
           stage === 0 ? '点一点桥板，或直接选答案。' : '原来有 12 颗，再添一组。');
@@ -221,7 +225,13 @@
         sound.play('hint');
       }
     }
+    // 桥板之间的窄缝也归最近的桥板，避免鼠标按在边界没有反应。
     root.addEventListener('click', e => {
+      if (!solved && e.target === el('.br-boards')) {
+        const r = e.target.getBoundingClientRect();
+        press('tile' + Math.max(0, Math.min(task.count - 1, Math.floor((e.clientX - r.left) * task.count / r.width))));
+        return;
+      }
       const button = e.target.closest('[data-bridge]');
       if (button && !button.disabled) press(button.dataset.bridge);
     });

@@ -1,0 +1,206 @@
+/* 场地的天空和操作区保留，安全路段替换为一座会随题目变化的星桥。 */
+.in-rescue :is(#world,.buffs,.magic-dock,.secret-door,.guide,.encounter,.rg-result,.play-rotate,.lab-lesson),
+#view:has(.in-rescue) ~ #notice { visibility:hidden }
+.in-rescue .control-bar [data-do=attack] { visibility:hidden }
+.in-rescue .control-bar [data-do=jump] {
+  opacity:1; outline:.095em solid #fffba4; filter:drop-shadow(0 0 .32em #fff38f);
+}
+.star-rescue {
+  position:absolute; inset:0; z-index:4; pointer-events:none; container-type:size;
+  overflow:hidden; line-height:1.17; white-space:nowrap; text-align:center;
+  color:#124369; font-weight:900;
+}
+.star-rescue button { pointer-events:auto; touch-action:none }
+.sr-sky {
+  position:absolute; inset:0;
+  background:linear-gradient(#58b9fd26,transparent 40%,#65e3ef18 65%,#095a9845);
+}
+.sr-sky::before, .sr-sky::after {
+  content:''; position:absolute; inset:-5%;
+  background:
+    radial-gradient(circle at 21% 17%,#ffffda 0 .24em,transparent .29em),
+    radial-gradient(circle at 71% 34%,#ffefd6 0 .13em,transparent .18em),
+    radial-gradient(circle at 53% 61%,#fff4b9 0 .17em,transparent .21em);
+  background-size:29cqw 52cqh; opacity:.85;
+  animation:sr-sweep 7s linear infinite;
+}
+.sr-sky::after { background-size:37cqw 71cqh; animation-duration:15s; animation-delay:-8s }
+.sr-status, .sr-bottom {
+  position:absolute; left:50%; transform:translateX(-50%);
+  font-size:clamp(13px,min(2.08cqw,4.12cqh),40px);
+}
+.sr-status {
+  top:var(--safe-t); z-index:1; padding:.28em 1.23em .44em;
+  background:linear-gradient(#fff,#fff9de) padding-box,
+    linear-gradient(115deg,#ff796b,#ffdc51,#9af8af,#5ce6f6,#888bfd) border-box;
+  border:.21em solid transparent; border-radius:1.25em;
+  box-shadow:inset 0 -.12em #ffda7b,0 0 0 .11em white,0 .23em #116da1,0 .35em .52em #25446f68;
+}
+.sr-status b { display:block; font-size:1.8em; letter-spacing:.012em }
+.sr-status span { display:block; font-size:1.05em; color:#017769; margin-top:.09em }
+.sr-crossing {
+  --width:min(56cqw,124cqh);
+  position:absolute; width:var(--width); height:39cqh; top:34cqh;
+  left:50%; transform:translateX(-50%); font-size:min(2.05cqw,4.2cqh);
+}
+.sr-bank {
+  position:absolute; top:0; width:100cqw; height:32cqh;
+  background:var(--sr-bank) no-repeat; background-size:auto 100%;
+  transform:translateY(-36%); filter:drop-shadow(0 .4em .45em #14426c4f);
+}
+.sr-left { right:99%; background-position:right }
+.sr-right { left:99%; background-position:left }
+.sr-runner, .sr-dragon {
+  position:absolute; bottom:100%; z-index:2; transform-origin:bottom;
+  filter:drop-shadow(0 .18em .14em #1641715e);
+}
+.sr-runner { left:-24%; width:17%; animation:sr-arrive .58s ease-out both }
+.sr-dragon { left:105%; width:18% }
+.sr-runner img, .sr-dragon img { width:100%; height:auto }
+.sr-runner img { animation:sr-hover 1.24s ease-in-out infinite alternate }
+.sr-dragon img { animation:sr-hover 1.36s ease-in-out -.67s infinite alternate }
+.sr-span {
+  position:relative; height:100%; padding:.64em .34em .32em; border-radius:.56em .56em .84em .84em;
+  background:linear-gradient(#064175,#125988 70%,#137795);
+  border:.15em solid #ffdd75;
+  box-shadow:0 .16em #bb6c1e,0 .42em .67em #10376447,inset 0 .15em .7em #00165e91;
+  animation:sr-assemble .36s ease-out;
+  transform-origin:top;
+}
+.sr-span::before {
+  position:absolute; z-index:1; content:''; top:-.26em; left:-.55em; right:-.55em; height:.57em;
+  border:.08em solid #c07e29; border-radius:.55em;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(100% / var(--sr-cols) - .13em),#b77638bb 0 calc(100% / var(--sr-cols))),
+    linear-gradient(#fffcd9 16%,#ffd975 35%,#ffac43 70%,#e77d21);
+  box-shadow:inset 0 -.08em #ae4d17,0 .14em .18em #06163c6e;
+}
+.sr-columns {
+  display:flex; height:100%; container-type:size;
+  gap:min(.23em,1.7cqw / var(--sr-cols) + .05em);
+}
+.sr-col {
+  position:relative; min-width:0; display:grid; flex:1;
+  grid-template:repeat(var(--sr-rows), minmax(0,1fr)) / minmax(0,1fr);
+  border-radius:.42em; gap:0; padding:.08em 0;
+  background:#43cfff21;
+}
+.sr-col:nth-child(even) { background:#85e4ff36 }
+.sr-col:nth-child(11) { margin-left:.44em }
+.sr-col i {
+  display:block; width:100%; height:100%;
+  background:var(--sr-star) center/min(93%,89cqh / var(--sr-rows)) auto no-repeat;
+}
+.sr-col.sr-mint i { filter:hue-rotate(122deg) brightness(1.12) }
+.star-rescue .sr-col:is(.sr-empty,.sr-extra) {
+  outline:.15em dashed #fffaac; outline-offset:-.09em;
+  background:#ffef9726; animation:sr-pulse 1.05s ease-in-out infinite alternate;
+}
+.star-rescue .sr-col.sr-extra { background:#fc701d80 }
+.star-rescue .sr-col.sr-empty i { filter:brightness(0) invert(1); opacity:.51 }
+.star-rescue:not([data-result]) .sr-span:has(.sr-empty)::before { right:calc(100% / var(--sr-cols)) }
+.star-rescue:not([data-result]) .sr-col:is(.sr-extra,.sr-empty)::after {
+  content:''; position:absolute; top:-1em; width:100%; height:.63em; z-index:2;
+  border-radius:.45em; background:linear-gradient(#ffdb82,#ff6c23);
+  outline:.08em solid white;
+}
+.star-rescue:not([data-result]) .sr-col.sr-empty::after {
+  background:#17446856; outline-style:dashed;
+}
+/* 最密的 19 列仍可用指腹点中；热区只向桥两侧扩大，不覆盖下方按键。 */
+.star-rescue .sr-col:is(.sr-empty,.sr-extra)::before {
+  content:''; position:absolute; width:max(100%,50px); height:max(100%,44px);
+  left:50%; top:50%; transform:translate(-50%,-50%);
+}
+.star-rescue .sr-col:enabled:is(:hover,:active) { transform:none }
+.star-rescue .sr-col:focus-visible { outline:.2em solid #fff; outline-offset:.05em }
+.sr-bottom { bottom:max(var(--safe-b),5cqh) }
+.sr-actions { display:flex; align-items:center; gap:.81em }
+.sr-actions button, .sr-thanks {
+  background:linear-gradient(#fff,#def8ff);
+  border:.16em solid white; color:#0a5582; border-radius:3em;
+  padding:.25em 1.05em .31em .36em; gap:.24em; font-size:1.1em;
+  box-shadow:inset 0 -.16em #98def5,0 .18em #16648f,0 .33em .53em #15487851;
+  min-height:max(2.85em,42px);
+}
+.sr-actions img { width:2.1em; height:1.83em }
+.sr-actions [data-rescue=jump] {
+  background:linear-gradient(#fff797,#ffc52a 80%,#ffa821);
+  padding-inline:.84em 1.12em; color:#7a3906;
+  box-shadow:inset 0 -.16em #fe9c18,0 .18em #b25b12,0 .31em .48em #74400d4d;
+}
+.sr-actions svg { width:1.34em; height:1.34em }
+.sr-thanks { display:none; color:#007468; line-height:1.35; min-height:0; padding:.51em 1.22em .63em }
+.star-rescue[data-result] .sr-actions { display:none }
+.star-rescue[data-result] .sr-thanks { display:block; animation:sr-appear .33s ease-out both }
+.star-rescue[data-result] .sr-dragon { animation:sr-cross 1.32s ease-in-out .11s both }
+.star-rescue[data-result] .sr-runner { animation:sr-hurray .68s ease-in-out }
+.star-rescue[data-result] .sr-col.sr-empty {
+  animation:sr-appear .36s ease-out; background:#65ffe385; outline:solid .13em #94fff9;
+}
+.star-rescue[data-result] .sr-col.sr-empty i { opacity:1; filter:none }
+.star-rescue[data-result] .sr-col.sr-empty.sr-mint i { filter:hue-rotate(122deg) brightness(1.12) }
+.star-rescue[data-result] .sr-span { box-shadow:0 0 .85em #fff481, 0 .2em #c9963b }
+.star-rescue[data-result] .sr-status span { font-size:1.26em }
+@keyframes sr-sweep { to { background-position:-29cqw 0 } }
+@keyframes sr-hover { to { transform:translateY(-.5em) rotate(-4deg) } }
+@keyframes sr-arrive { from { transform:translate(-132%,25%) } 58% { transform:translate(-25%,-19%) } }
+@keyframes sr-hurray { 48% { transform:translateY(-35%) rotate(8deg) } }
+@keyframes sr-cross {
+  0% { left:105% }
+  37% { left:64%; transform:translateY(-8%) rotate(-6deg) }
+  76% { left:12%; transform:translateY(0) rotate(5deg) }
+  100% { left:-6%; transform:translateY(-4%) }
+}
+@keyframes sr-assemble { from { transform:scaleY(.34); opacity:0 } }
+@keyframes sr-pulse { from { box-shadow:0 0 .12em #ffffb6 } to { box-shadow:0 0 .88em #ffe848, inset 0 0 .55em #ffcf45 } }
+@keyframes sr-appear { from { transform:translateY(-.35em) scale(.93); opacity:.5 } }
+@container (max-aspect-ratio: 8/5) {
+  .sr-crossing { top:37cqh; height:35cqh; font-size:2.3cqw }
+  .sr-status, .sr-bottom { font-size:clamp(13px,2.48cqw,34px) }
+}
+@container (max-aspect-ratio: 1/1) {
+  .sr-crossing { top:38cqh; height:min(31cqh,57cqw); --width:71cqw; font-size:3.2cqw }
+  .sr-status { top:13cqh; font-size:clamp(15px,min(4.1cqw,2.34cqh),36px) }
+  .sr-bottom { bottom:auto; top:73cqh; font-size:clamp(14px,3.8cqw,34px) }
+  .sr-runner { left:-19% }
+  .sr-dragon { left:102% }
+  .sr-bank { height:22cqh }
+}
+@container (min-aspect-ratio: 5/2) {
+  .sr-crossing { top:36cqh; height:38cqh }
+  .sr-status { font-size:4cqh }
+}
+@media (orientation:landscape) {
+  .in-rescue :is(.adventure-stats,.tools .starcounter) { visibility:hidden }
+}
+@media (orientation:landscape) and (max-width:700px) {
+  .in-rescue .control-bar .move { visibility:hidden }
+}
+@media (orientation:portrait) {
+  .in-rescue .life-board { visibility:hidden }
+}
+.sr-paused *, .sr-paused ::before, .sr-paused ::after { animation-play-state:paused!important }
+.reduced .star-rescue *, .sr-still *, .sr-still ::before, .sr-still ::after { animation:none!important }
+.sr-still[data-result] .sr-dragon { left:-5% }
+
+/* 鼠标悬停只改变描边和亮度，不移动按钮或星柱，沿桥边点击也能落在原处。 */
+.star-rescue button:enabled:is(:hover,:active) { transform:none }
+.sr-desktop:not([data-result]) .sr-span {
+  pointer-events:auto; cursor:pointer; transition:box-shadow .14s, border-color .14s;
+}
+.sr-desktop:not([data-result]) .sr-span:hover {
+  border-color:white;
+  box-shadow:0 0 0 .19em #ffdd47,0 0 1.05em .12em #fff98a,inset 0 0 1.2em #49fff977;
+}
+.sr-desktop:not([data-result]) .sr-span:hover button { outline-color:white; background-color:#ffcf5c91 }
+.sr-desktop:not([data-result]) .sr-span:hover .sr-empty i { opacity:.84 }
+.sr-desktop .sr-status small {
+  position:absolute; left:50%; top:calc(100% + .7em); transform:translateX(-50%);
+  font-size:.9em; letter-spacing:.04em; line-height:1.2; color:white;
+  padding:.28em .96em .37em; border-radius:2em; background:#075284ee;
+  box-shadow:inset 0 0 0 .085em #cef6ff;
+}
+.sr-desktop[data-result] .sr-status small { display:none }
+@container (max-height:320px) and (orientation:landscape) {
+  .sr-desktop .sr-status { font-size:min(4cqh,13px) }
+}

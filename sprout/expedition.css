@@ -9,7 +9,7 @@
   width: 4em;
 }
 .home-nav [data-do='map']::after {
-  content: '4.0';
+  content: '5.0';
   color: #fff9cf;
   background: linear-gradient(#fa734b, #ea344e);
   font-size: 0.77em;

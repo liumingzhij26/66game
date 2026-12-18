@@ -6,6 +6,31 @@ const { resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium, webkit } = require('./browser.cjs');
 const url = path => pathToFileURL(resolve(path)).href;
+async function desktop(browser) {
+  const p=await browser.newPage({viewport:{width:1366,height:768},offline:!process.env.SPROUT_WEBKIT});
+  p.setDefaultTimeout(8000);
+  await p.goto(url(process.argv[3] || '星桥救援试玩.html'));
+  await p.evaluate(() => document.fonts.ready);
+  const planks=p.locator('.br-plank');
+  const lit=()=>p.locator('.br-plank .lit').count();
+  const a=await planks.nth(1).boundingBox(), b=await planks.nth(2).boundingBox();
+  // 点在两块桥板中间的空隙内，靠近右侧那一块。
+  await p.mouse.click(b.x-(b.x-a.x-a.width)*.2,b.y+b.height/2);
+  assert.equal(await lit(),9);
+  const digit=await planks.nth(0).locator('b').boundingBox();
+  await p.mouse.click(digit.x+2,digit.y+digit.height*.8);
+  assert.equal(await lit(),3);
+  const choice=p.locator('.br-choice').filter({hasText:/^12$/});
+  const rect=await choice.boundingBox();
+  await p.mouse.move(rect.x+6,rect.y+rect.height/2);
+  await p.waitForTimeout(230);
+  assert.deepEqual(await choice.boundingBox(),rect);
+  await p.keyboard.press(await choice.getAttribute('data-key'));
+  assert.equal(await lit(),12);
+  assert.equal(await p.locator('.br-crossed').count(),1);
+  await p.close();
+  console.log('电脑桥板缝隙、桥下数字、悬停和数字快捷键通过');
+}
 async function play(browser) {
   const page = await browser.newPage({
     viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true, offline: !process.env.SPROUT_WEBKIT,
@@ -119,5 +144,5 @@ async function play(browser) {
   const browser=process.env.SPROUT_WEBKIT
     ? await webkit.launch({executablePath:process.env.SPROUT_WEBKIT})
     : await chromium.launch({channel:'chrome'});
-  try { await play(browser); } finally { await browser.close(); }
+  try { await desktop(browser); await play(browser); } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

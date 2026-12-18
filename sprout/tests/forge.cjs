@@ -105,7 +105,7 @@ async function play(browser) {
     await advance(12);
     const events = await page.evaluate(() => window.demoEvents);
     const has = type => events.some(e => e.type === type && e.gear === id);
-    assert.ok(has('cast') && (has('hit') || has('defeat')), title + ' 应实际发射并命中 ' + JSON.stringify(events));
+    assert.ok(has('cast') && (has('hit') || has('defeat')), title + ' 应实际出手并命中 ' + JSON.stringify(events));
     if (id >= 19 && id <= 21) assert.ok(has('freeze'), title);
     if ([8, 18, 36].includes(id)) assert.equal(events.find(e => e.type === 'cast').count, 3);
     if ([11, 12, 16, 17, 18, 20, 21, 25, 26, 27, 32].includes(id)) assert.ok(has('blast'), title);
@@ -140,7 +140,7 @@ async function play(browser) {
   const after = await read();
   for (const key of ['owned', 'gear', 'gold', 'stars', 'levels', 'facts', 'checkpoint'])
     assert.deepEqual(after[key], baseline[key], '试招不应改变 ' + key);
-  console.log('12 条路线的 36 个形态均有独立图标，逐一实际发射、命中、换招，不改存档');
+  console.log('12 条路线的 36 个形态均有独立图标，逐一实际出手、命中、换招，不改存档');
 
   const owned = [0];
   async function buy(id, cost, scope = '.forge-buy') {

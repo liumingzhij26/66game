@@ -9,6 +9,7 @@
   const cache = new Map();
   const limit = n => max(0, min(1, n));
   const ease = f => f * f * (3 - 2 * f);
+  const cloudLift = s => ease((s.cloud || 0) * (1 - limit(s.after / .47)));
   // 角色与坐骑共用这个系数，入场时升起，出门后在下一次起跳之前落地。
   const riding = s => s.reduced ? Number(s.after < 0) : ease(limit(s.age * 4) * (1 - limit(s.after * 5)));
   const cy = lane => lane ? -75 : -255;
@@ -210,24 +211,46 @@
       c.translate(x, y(x) - 28);
       c.rotate(Math.atan2(y(x + 4) - y(x - 4), 8));
       c.globalAlpha *= limit((x + 286) / 40) * limit((-118 - x) / 40);
-      shape(c, 'M-5-9L5 0L-5 9', null, lane ? '#653591' : '#0b6c9e', 11);
-      shape(c, 'M-5-9L5 0L-5 9', null, active ? '#ffef73' : white, 6);
+      if (active) {
+        // 两条路都可走，只有主动选中的那条留下金色爪印。
+        c.translate(0, j % 2 ? 6 : -5);
+        oval(c, -4, 0, 9, 11, '#ffdc47', '#743c1b', 3);
+        for (const y of [-10, 0, 10]) oval(c, y ? 6 : 10, y, 5, 4.7, '#fff584', '#743c1b', 2.5);
+      } else {
+        shape(c, 'M-5-9L5 0L-5 9', null, lane ? '#653591' : '#0b6c9e', 11);
+        shape(c, 'M-5-9L5 0L-5 9', null, white, 6);
+      }
       c.restore();
     }
+    c.restore();
+  }
+
+  // 同时提示两扇门的触点，避免通过动效暗示正确答案。
+  function tapCue(c, t) {
+    const beat = (1 + cos(5 * t)) / 2;
+    c.save();
+    c.translate(-101, 7);
+    oval(c, 0, 0, 15 + beat * 8, 15 + beat * 8, '#4abaff85', white, 3);
+    c.translate(-10 + 10 * beat, 4);
+    c.rotate(-.22);
+    shape(c, 'M-49-9Q-39-19-31-14L-21-7L-5-7C5-7 5 6-5 6H-21Q-18 10-22 15Q-20 22-26 24Q-29 32-43 29Q-57 28-57 17V-1Z',
+      tint(c, -12, 44, white, white, '#97d9ff'), '#12467b', 4);
+    shape(c, 'M-22 6H-30M-22 15H-30', null, '#699cc6', 2.5);
+    shape(c, 'M-65-8H-52V25H-65Z', gold(c, -8, 32), bronze, 3);
     c.restore();
   }
 
   function gate(c, s, lane, t) {
     const selected = s.lane === lane;
     const correct = s.correct === lane;
-    const highlighted = s.after >= 0 || s.guide ? correct : selected;
+    const highlighted = s.after >= 0 ? s.lane >= 0 && correct : s.guide ? correct : selected;
     c.save();
     c.translate(0, cy(lane));
     if (!s.reduced && highlighted) {
       const zoom = 1.045 + 0.022 * sin(t * 6);
       c.scale(zoom, zoom);
     }
-    if (s.after >= 0 && !correct) c.globalAlpha *= 0.45;
+    if (s.after >= 0 && !highlighted) c.globalAlpha *= 0.45;
     glow(c, 0, 1, highlighted ? 179 : 137, highlighted ? '#fff591' : '#d5ffffe0');
     if (highlighted) {
       oval(c, 0, 4, 105, 86, '#fff88772', '#ffcf26', 6);
@@ -247,6 +270,7 @@
     c.strokeText(value, 0, 5, 115);
     c.fillStyle = highlighted ? tint(c, -26, 60, white, '#ffed5d', '#ffa92b') : white;
     c.fillText(value, 0, 5, 115);
+    if (s.teaching && s.lane < 0 && s.remaining > 360) tapCue(c, t);
     if (highlighted) {
       // 开门前的标记只表示孩子的选择，不提前判断对错。
       const x = 112 + sin(t * 6) * 4;
@@ -260,6 +284,34 @@
       const scale = 6 + 5 * sin(4 * t + 3 * i);
       glint(c, cos(a) * 103, sin(a) * 81, scale * (highlighted ? 1.5 : 1), highlighted ? '#fff892' : white);
     }
+    c.restore();
+  }
+
+  // 未作答的第三条路线。云朵载着六六从两个数字之间经过，不能在下门留下选中光圈。
+  // 人物、宠物和云共用同一变换，窄屏时也不移动车道上的触摸目标。
+  function passenger(c, s) {
+    const f = cloudLift(s);
+    const ride = s.style === 'dragon' ? riding(s) * (1 - f) : 0;
+    const {x, y} = s.hero;
+    c.translate(x, y + (s.y - 119 - y) * f - 33 * ride);
+    c.scale(1 - f * .32, 1 - f * .32);
+    c.translate(-x, -y);
+  }
+
+  function cloudRide(c, s, t) {
+    const f = cloudLift(s);
+    if (!f) return;
+    c.save();
+    passenger(c, s);
+    c.translate(s.hero.x, s.hero.y);
+    c.globalAlpha *= f;
+    for (let i = 0; i < 3; i++) {
+      const u = (i / 3 + t * .9) % 1;
+      oval(c, -68 - 129 * u, 14 + 4 * sin(i * 7 + t), 21 * (1-u), 10 * (1-u), '#e4fcff');
+    }
+    shape(c, 'M-74 21Q-99-1-61 1Q-53-17-28-7Q-17-15 6-7Q33-19 48-5Q78-11 80 9Q83 35 46 30Q32 43 8 33Q-12 41-34 31Q-65 36-74 21Z',
+      tint(c, -7, 46, white, '#e1fbff', '#75c6ff'), '#2b79b6', 4);
+    shape(c, 'M-66 14Q-54 24-43 19M45 18Q60 20 67 10', null, white, 5);
     c.restore();
   }
 
@@ -349,7 +401,7 @@
     const rise = riding(s);
     if (!rise) return;
     c.save();
-    c.globalAlpha *= rise;
+    c.globalAlpha *= rise * (1 - cloudLift(s));
     c.translate(s.hero.x, s.hero.y);
     if (s.style === 'dragon') {
       // 沿用伙伴插画，角色位于龙背上。飞行时留一小串火星。
@@ -387,6 +439,7 @@
     challenge(c, s, t);
     guide(c, s, t);
     c.restore();
+    cloudRide(c, s, t);
   }
 
   function front(c, s) {
@@ -396,5 +449,5 @@
     c.restore();
   }
 
-  window.SproutGateArt = { draw, front, upper, riding };
+  window.SproutGateArt = { draw, front, passenger, upper, riding };
 })();

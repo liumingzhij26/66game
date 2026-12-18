@@ -18,7 +18,179 @@
       c.lineCap = 'round';
       c.stroke();
     }
-    // 掌心和施法帧采用 motion.js 中的出手时机。剑柄和锤柄绕手腕挥出。
+    // 剑与弯刀的弧光围绕手腕展开。每拍交替上下挥，回手时不会在远处留下剑气。
+    function sweep(m, pose, color) {
+      const { swing, dir, dt } = pose;
+      const r = m.reach - 59;
+      if (!reduced) {
+        c.save();
+        c.scale(1, dir);
+        const at = swing * dir;
+        const span = min(1.62, max(0, at + 1.15));
+        c.globalAlpha *= 1 - min(1, max(0, dt - 0.045) / 0.078);
+        c.beginPath();
+        c.arc(0, 0, r * 0.94, at - span, at);
+        c.lineTo(r * 0.61 * cos(at), r * 0.61 * sin(at));
+        c.quadraticCurveTo(r * 0.98 * cos(at - span / 2), r * 0.98 * sin(at - span / 2),
+          r * 0.94 * cos(at - span), r * 0.94 * sin(at - span));
+        c.fillStyle = color + 'a5';
+        c.fill();
+        arc(r * 0.94, at - span, span, '#fffbdc', 3);
+        arc(r * 0.65, at - span * 0.83, span * 0.82, color, 3);
+        if (m.gear === 8) {
+          for (let i = 1; i <= 3; i++) {
+            const a = at - span * i / 3;
+            diamond(r * cos(a), r * sin(a), 9, '#fff3a1', a);
+          }
+        }
+        c.restore();
+      }
+      c.rotate(swing);
+      if (m.kind === 'sword') {
+        // 原画以 45° 放置，柄心在图标原点左下 46 个设计单位处。
+        c.rotate(PI / 4);
+        const size = r * 1.08;
+        icon(m.gear, size * 0.23, -size * 0.23, size);
+      } else if (m.gear === 1) {
+        c.rotate(PI * 0.72);
+        icon(1, -r * 0.23, -r * 0.31, r * 1.03);
+      } else {
+        ray(0, 0, r * 0.53, 0, '#68374a', 10);
+        ray(0, 0, r * 0.53, 0, '#ffcc51', 6);
+        c.translate(r * 0.42, 0);
+        c.rotate(m.gear === 22 ? PI + 0.3 : reduced ? 0 : m.age * 18);
+        icon(m.gear, 0, 0, r * 1.23);
+      }
+    }
+
+    function hammer(m, pose, color) {
+      const { swing, dt, weight } = pose;
+      const size = 96 + (m.reach - 110) * 0.75;
+      if (!reduced && weight > 0.02) {
+        const span = min(1.58, 1.96 * weight);
+        arc(size * 0.58, swing - span, span, color + '99', 13);
+        arc(size * 0.64, swing - span * 0.78, span * 0.78, '#fff8bd', 4);
+      }
+      c.rotate(swing);
+      if (m.gear === 12 && !reduced && abs(dt) < 0.085) {
+        for (let i = -1; i <= 1; i++) {
+          const y = i * 23;
+          ray(53, y, 17, 0.55, '#d7fdff', 4);
+          ray(67, y + 9, 18, -0.77, '#ffec80', 4);
+        }
+      }
+      // 反解原画锤柄的 34° 斜角，支点始终落在掌心。
+      c.rotate(56 * PI / 180);
+      icon(m.gear, size * 0.19, -size * 0.26, size);
+    }
+
+    function drill(m, pose, color) {
+      const size = (m.reach - 60) * (m.gear === 33 ? 1.32 : 1.08);
+      c.rotate(m.tilt ?? .12);
+      c.save();
+      c.rotate(PI / 4);
+      icon(m.gear, size * 0.24, -size * 0.24, size);
+      c.restore();
+      if (reduced) return;
+      for (let i = 0; i < 3; i++) {
+        const turn = (m.age * 5 + i / 3) % 1;
+        const r = size * (0.34 - 0.15 * turn);
+        const x = size * (0.22 + turn * 0.51);
+        ellipse(x, 0, r * 0.35, r, null, color + 'af', 3, 0.16);
+        diamond(x, r * sin(turn * tau), 6 + pose.weight * 4, '#fffdeb');
+      }
+    }
+
+    // 环身招式跟随六六，只在腰部和两侧画亮线，脸和落脚处留白。
+    function surround(m, pose, color) {
+      const r = m.reach * (0.62 + 0.38 * pose.weight);
+      const time = reduced ? 0 : m.age;
+      if (m.kind === 'vortex') {
+        for (let i = 0; i < 3; i++) {
+          const angle = time * 19 + i * 2.1;
+          const w = r * (0.55 + 0.19 * i), h = 12 + 3 * i, y = -25 - 17 * i;
+          ellipse(0, y, w, h, color + '16', color + 'bb', 6, -0.04);
+          ellipse(0, y + 2, w, h, null, '#efffff', 2, -0.04);
+          if (!reduced) diamond(w * cos(angle), y + h * sin(angle), 14, '#fff4a3');
+        }
+        icon(m.gear, r * 0.66, -71, 65);
+      } else {
+        const radius = max(56, r * 0.67);
+        for (let side of [-1, 1]) {
+          c.save();
+          c.scale(side, 1);
+          c.beginPath();
+          c.ellipse(0, -62, radius, 45, 0, -0.8, 0.8);
+          c.strokeStyle = color + 'cc';
+          c.lineWidth = 4;
+          c.stroke();
+          for (let i = -2; i <= 2; i++) {
+            const angle = i * 0.4;
+            c.save();
+            c.translate(radius * cos(angle), -62 + 45 * sin(angle));
+            if (i === 0) {
+              c.rotate(PI / 4);
+              icon(m.gear, 0, 0, r * 0.56);
+            } else {
+              c.rotate(angle);
+              const len = r * (abs(i) === 1 ? 0.27 : 0.2);
+              c.beginPath();
+              c.moveTo(-3, -7);
+              c.lineTo(len, 0);
+              c.lineTo(-3, 7);
+              c.closePath();
+              c.lineJoin = 'round';
+              c.strokeStyle = '#473995';
+              c.lineWidth = 4;
+              c.stroke();
+              c.fillStyle = color;
+              c.fill();
+              ray(0, -2, len * 0.64, 0.08, '#fff', 3);
+            }
+            c.restore();
+          }
+          c.restore();
+        }
+      }
+    }
+
+    function melee(m, hero) {
+      const pose = window.SproutMotion.meleePose(m, reduced);
+      const color = items[m.gear].color;
+      c.save();
+      c.translate(hero.x, hero.y);
+      c.scale(m.dir, 1);
+      c.translate(pose.x, pose.y);
+      c.rotate(pose.angle);
+      if (m.kind === 'vortex' || m.kind === 'spike') surround(m, pose, color);
+      else {
+        if (m.kind === 'crescent' && m.beat > 0 && !reduced) {
+          // 弯刀回手能扫到身后，腰间的环弧指示回扫范围。
+          c.beginPath();
+          c.ellipse(12, -67, 93, 27, -0.16, -0.43, 3.59);
+          c.strokeStyle = color + 'b3';
+          c.lineWidth = 8;
+          c.stroke();
+          c.strokeStyle = '#fffad4';
+          c.lineWidth = 2;
+          c.stroke();
+        }
+        c.translate(54, -81);
+        c.save();
+        if (m.kind === 'hammer') hammer(m, pose, color);
+        else if (m.kind === 'drill') drill(m, pose, color);
+        else sweep(m, pose, color);
+        c.restore();
+        // 盖住施法时展开的手指，握紧武器的金边小手套放到柄前。
+        ellipse(1, -2, 13, 11, '#99571d', '#572b27', 2, -0.5);
+        ellipse(2, -4, 11, 9, '#ffcc58', '#ffe69f', 1.5, -0.5);
+        ellipse(-4, -5, 5, 7, '#ffe789', '#b56322', 1.3, 0.68);
+        ray(4, -8, 5, 0.9, '#b56322', 1.6);
+        ray(0, -5, 6, 0.9, '#b56322', 1.6);
+      }
+      c.restore();
+    }
+
     function hand(s, hero, t) {
       const moving = hero.on && abs(hero.dx) > 25;
       const phase = (1 - s.cast / 0.24) / (moving ? 0.46 : 0.82);
@@ -32,26 +204,10 @@
       if (!reduced && !hero.on) c.rotate(max(-0.11, min(0.11, (hero.dy || 0) * 0.00022)));
       c.translate(51, -79);
       if (!reduced) halo(5, 0, 32, color);
-      if (id <= 8) {
-        const size = id === 6 ? 97 : 77;
-        const sweep = reduced ? 0.4 : 1 - (1 - phase) ** 2;
-        c.rotate(-0.49 + sweep * 1.58);
-        if (!reduced) {
-          arc(size * 0.87, -1.86, 0.93, color + '99', 10);
-          arc(size * 0.87, -1.66, 0.76, '#fffad3', 4);
-        }
-        icon(id, size * 0.3, -size * 0.3, size);
-      } else if (id <= 12) {
-        // 锤子本身已经飞出，手中只留下投掷弧线。
-        if (!reduced) arc(31, -1.8, 2.1, '#fff9ae', 4);
-        diamond(1, 0, 12, '#fff9c6');
-      } else if (id <= 15) {
+      if (id >= 13 && id <= 15) {
         c.rotate((id === 14 ? 0.23 : 0.46) - release * 0.1);
         icon(id, 9, -15, id === 14 ? 74 : 67);
         if (!reduced) diamond(34, id === 14 ? -15 : -29, 6 + release * 10, '#fffbc5');
-      } else if (id >= 31 && id <= 36) {
-        c.rotate(0.61);
-        icon(id, 15, -15, 64);
       } else {
         c.translate(17, -5);
         if (!reduced) arc(30, t * 5, PI * 0.72, '#fffacd', 3);
@@ -78,40 +234,6 @@
         c.fill();
       }
     }
-    function slash(id, r, color, time) {
-      c.save();
-      c.scale(r, r);
-      // 蝶翼的上下两片翅瓣跟随同一束剑气。
-      if (id === 8) {
-        for (const side of [-1, 1]) {
-          const a = side * (0.57 + 0.19 * sin(time * 14));
-          ellipse(-0.25, side * 0.45, 0.69, 0.27, '#ed8affca', '#fff8ee', 0.055, a);
-          ellipse(-0.34, side * 0.17, 0.43, 0.15, '#8f7df8', '#ffd2fa', 0.05, -a * 0.3);
-          diamond(-0.5, side * 0.59, 0.15, '#fff690');
-        }
-      }
-      const tip = id === 6 ? -0.79 : -0.54;
-      const fill = c.createLinearGradient(-0.65, 0, 0.92, 0);
-      fill.addColorStop(0, color + '66');
-      fill.addColorStop(0.65, color);
-      fill.addColorStop(1, '#ffffd7');
-      c.beginPath();
-      c.moveTo(tip, -1.12);
-      c.bezierCurveTo(1.4, -0.97, 1.4, 0.97, tip, 1.12);
-      c.quadraticCurveTo(id === 6 ? 1.02 : 1.31, 0, tip, -1.12);
-      c.lineJoin = 'round';
-      c.strokeStyle = '#27318c9e';
-      c.lineWidth = 0.16;
-      c.stroke();
-      c.strokeStyle = '#fffce8';
-      c.lineWidth = 0.072;
-      c.stroke();
-      c.fillStyle = fill;
-      c.fill();
-      if (id === 7) arc(0.9, -1.07, 2.14, '#ffe75c', 0.075);
-      diamond(0.74, -0.18, 0.29, '#ffffed', 0.24);
-      c.restore();
-    }
     function laser(b, color) {
       // 光束从枪口射出。连发时每道光只留一小段，避免旧光束横跨整个屏幕。
       const dx = b.originX + Math.sign(b.vx) * 62 - b.x, dy = b.originY - 25 - b.y;
@@ -125,27 +247,6 @@
         diamond(i, sin(i) * 11, 8, '#fff59f', i);
       diamond(0, 0, b.r * 1.3, '#ffffff');
     }
-    function needle(id, r, color) {
-      if (id === 35) {
-        arc(r, 2.26, 1.76, '#fff9ae', 5);
-        arc(r * 1.6, 2.48, 1.32, '#82f6ff', 4);
-      }
-      c.scale(r, r);
-      c.beginPath();
-      c.moveTo(-1.34, 0);
-      c.lineTo(-0.49, -0.53);
-      c.lineTo(1.67, 0);
-      c.lineTo(-0.49, 0.53);
-      c.closePath();
-      c.fillStyle = color;
-      c.lineJoin = 'round';
-      c.strokeStyle = id === 36 ? '#532091' : '#103c7b';
-      c.lineWidth = 0.32;
-      c.stroke();
-      c.fill();
-      ray(-0.73, -0.14, 1.87, 0.05, '#fff', 0.18);
-      diamond(-0.44, 0, 0.72, '#fffdd2');
-    }
     function projectile(b, t) {
       const { gear: id, r } = b, color = items[id].color;
       const time = reduced ? 0 : t;
@@ -154,14 +255,7 @@
       c.rotate(atan2(b.vy, b.vx));
       if (b.vx < 0) c.scale(1, -1);
       if (!reduced) trail(b, color);
-      if (id <= 8) {
-        slash(id, r, color, time);
-      } else if (id <= 12) {
-        c.rotate(time * (id === 10 ? 13 : 8));
-        arc(r, -2.4, 1.85, '#ffe79e', 5);
-        icon(id, 0, 0, 2.23 * r);
-        if (id === 12) diamond(r * 0.8, -r * 0.58, 14, '#fff');
-      } else if (id <= 14) {
+      if (id <= 14) {
         ellipse(0, 0, 1.52 * r, r * 0.8, color, '#30338e', 3);
         ellipse(2, -1, r, r * 0.49, '#ffffeb');
         diamond(r, 0, r * 0.92, '#fffac4');
@@ -181,27 +275,10 @@
           diamond(r * 1.09, 0, 7, '#edffff');
           c.rotate(tau / 5);
         }
-      } else if (id <= 24) {
-        c.rotate(time * (b.returning ? -11 : 11));
-        arc(r * 1.14, 0, 2.57, '#fffce1', 3);
-        arc(r * 1.14, PI, 2.57, b.returning ? '#ffe357' : '#fffce1', 3);
-        icon(id, 0, 0, 2.2 * r);
       } else if (id <= 27) {
         c.rotate(0.15 * sin(time * 12));
         icon(id, 0, 0, 2.23 * r);
         if (id === 27) arc(1.2 * r, -0.8, 1.6, '#fffbc4', 4);
-      } else if (id <= 30) {
-        icon(id, 0, 0, 2.18 * r);
-        for (let j = -1; j <= 1; j++) {
-          const x = (0.86 - 0.2 * j) * r * cos(time * 10 + j * 2.4);
-          ellipse(x, j * r * 0.54, 0.24 * r, 0.054 * r, '#ecffff', null, 0, -0.27);
-        }
-      } else if (id <= 33) {
-        ellipse(-7, 0, r * 0.47, r, null, '#fffacd', 3, 0.2 * sin(time * 22));
-        c.rotate(PI / 4);
-        icon(id, 0, 0, 2.63 * r);
-      } else if (id <= 36) {
-        needle(id, r, color);
       } else if (id <= 38) {
         arc(r * 1.16, time * 6, 4.38, '#fffec5', 3);
         icon(id, 0, 0, 2.27 * r);
@@ -292,6 +369,6 @@
       } else icon(a.gear, x, y, 46);
       if (!reduced) text('z', x - 23, y - 21, 20, '#fff', '#6653ad');
     }
-    return { hand, projectile, wave, status, sleep };
+    return { hand, melee, projectile, wave, status, sleep };
   };
 })();

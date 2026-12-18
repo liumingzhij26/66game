@@ -85,82 +85,164 @@ test('快捷键每条路线只经过最高形态，手动仍可选中任一已�
   assert.equal(w.s.gear, 12);
 });
 
-test('36 种形态都可按住连发，成长提高单发威力，弹数和扩张半径参与碰撞', () => {
-  for (const gear of weapons) {
+const styles = {sword:[5,6,7,8], hammer:[9,10,11,12], crescent:[1,22,23,24],
+  vortex:[28,29,30], drill:[31,32,33], spike:[34,35,36]};
+const handheld = Object.values(styles).flat();
+const projectiles = weapons.filter(id => !handheld.includes(id));
+
+test('21 种近战挥空不打远敌，能连续出招，升级增加伤害，换装收招', () => {
+  for (const [style,ids] of Object.entries(styles)) for (const gear of ids) {
+    assert.equal(host.window.createBattle.melee(gear),style);
     const w = range(gear);
-    w.step(1, true);
-    const count = [8, 18, 36].includes(gear) ? 3 : [7, 14, 23, 24, 29, 33, 34, 35].includes(gear) ? 2 : 1;
-    const first = w.s.shots[0], radius = first.r;
-    assert.equal(w.s.shots.length, count, gear);
-    assert.equal(w.seen('cast').length, 1);
-    assert.equal(w.seen('cast')[0].count, count);
+    w.step(1,true);
+    const first=w.s.melee;
+    assert.equal(first.gear,gear);
+    assert.equal(first.kind,style);
+    assert.equal(w.seen('cast')[0].count,first.beats.length);
+    w.step(245,true);
+    assert.ok(w.seen('cast').length >= 4,gear);
+    assert.equal(w.seen('contact').length,0,gear);
+    assert.equal(w.a.hp,50);
+    assert.equal(w.b.hp,50);
+    const enhanced=range(gear,{tier:26});
+    enhanced.step(1,true);
+    assert.equal(enhanced.s.melee.power,first.power*6);
+    enhanced.hero.x=165;
+    enhanced.select(0);
+    enhanced.step(70);
+    assert.equal(enhanced.s.melee,null);
+    assert.equal(enhanced.seen('contact').length,0);
+  }
+});
+
+test('贴身时按武器的真实拍数命中，每拍只伤一次，不发射弹体或串到远处', () => {
+  const counts=[1,1,2,3, 1,2,1,1, 1,2,3,3, 2,3,4, 2,3,4, 1,2,3];
+  for (const [i,gear] of handheld.entries()) {
+    const w=range(gear,{form:'rainbow'});
+    w.hero.x=175;
+    w.step(1,true);
+    const first=w.s.melee;
+    assert.equal(w.seen('contact').length,0);
+    for (let j=0;j<62;j++) {
+      w.step();
+      assert.equal(w.s.shots.length,0);
+    }
+    const hits=w.seen('contact');
+    assert.equal(hits.length,counts[i],gear);
+    assert.equal(w.a.hp,50-first.power*counts[i]);
+    assert.ok(w.a.frozen>0);
+    assert.equal(w.b.hp,50);
+    assert.equal(w.seen('chain').length,counts[i]);
+    assert.equal(hits[0].heavy, first.kind==='hammer');
+    assert.ok(hits.every(h=>h.hitStop>0 && h.style===first.kind && h.gear===gear));
+    assert.equal(w.s.melee,null);
+  }
+});
+
+test('重砸比快斩更晚落下，击退更远，停顿更久。挥空、打在盾上不触发命中反馈', () => {
+  const results=[5,9].map(gear=>{
+    const w=range(gear);
+    w.hero.x=158;
+    w.step(1,true);
+    while(w.s.melee && !w.seen('contact').length) w.step();
+    const [hit]=w.seen('contact');
+    assert.equal(w.a.phase,'recoil');
+    w.step(12);
+    return { ...hit, gap:w.a.x-240 };
+  });
+  const [sword,hammer]=results;
+  assert.ok(hammer.frame>sword.frame && hammer.hitStop>sword.hitStop && hammer.gap>sword.gap);
+  const shell=range(5);
+  shell.hero.x=160;
+  shell.a.armored=true;
+  shell.step(1,true);
+  shell.step(30);
+  assert.equal(shell.a.hp,50);
+  assert.equal(shell.seen('contact').length,0);
+  assert.equal(shell.seen('shell').length,1);
+});
+
+test('近战跟随身体，可在空中反身。挥刀不能隔着身位打中背后，环身风和针能打两面', () => {
+  for (const gear of [5,28,34]) {
+    const w=range(gear,{},160);
+    w.hero.x=320;
+    w.hero.y=502;
+    w.step(1,true);
+    w.step(12);
+    assert.equal(w.a.hp<50,gear!==5);
+    assert.ok(w.b.hp<50);
+  }
+  const w=range(9);
+  w.hero.x=155;
+  w.step(1,true);
+  w.hero.x=0;
+  w.step(42);
+  assert.equal(w.a.hp,50);
+  w.hero.x=302;
+  w.hero.y=462;
+  w.step(50,true);
+  assert.equal(w.s.dir,-1);
+  assert.ok(w.a.hp<50);
+});
+
+test('工坊远程形态保持弹数、成长、连发与命中，银河光枪可穿透多个目标', () => {
+  for (const gear of projectiles) {
+    const w=range(gear);
+    w.step(1,true);
+    const count=gear===18?3:gear===14?2:1;
+    const first=w.s.shots[0];
+    assert.equal(w.s.melee,null);
+    assert.equal(w.s.shots.length,count,gear);
+    assert.equal(w.seen('cast')[0].count,count);
     assert.ok(w.s.shots.every(b => b.gear === gear && Number.isFinite(b.vx + b.vy + b.r)));
-    if (gear === 15) assert.deepEqual([first.originX, first.originY], [33, 467]);
-    const upgraded = range(gear, { tier: 25 });
-    upgraded.step(1, true);
-    assert.equal(upgraded.s.shots[0].power, first.power * 6);
-    w.step(10, true);
-    if ([5, 6, 7, 8, 30].includes(gear)) assert.ok(first.r > radius);
-    w.step(245, true);
-    assert.ok(w.seen('cast').length >= 4, gear);
-    assert.ok(w.seen('hit').length >= 3, gear);
+    if (gear===15) assert.deepEqual([first.originX,first.originY],[33,467]);
+    const upgraded=range(gear,{tier:25});
+    upgraded.step(1,true);
+    assert.equal(upgraded.s.shots[0].power,first.power*6);
+    w.step(255,true);
+    assert.ok(w.seen('cast').length>=4,gear);
+    assert.ok(w.seen('hit').length>=3,gear);
   }
+  const laser=range(15);
+  laser.step(1,true);
+  laser.step(90);
+  for (const id of [0,1]) assert.equal(laser.seen('hit').filter(e=>e.id===id).length,1);
 });
 
-test('利剑、激光、龙卷和钻头逐个穿透，弯刀飞回时能再次命中', () => {
-  for (const gear of [5, 6, 7, 8, 15, 28, 29, 30, 31, 32, 33]) {
-    const w = range(gear);
-    w.step(1, true);
-    const count = w.s.shots.length;
-    w.step(140);
-    for (const id of [0, 1]) assert.equal(w.seen('hit').filter(e => e.id === id).length, count, gear);
-  }
-  for (const gear of [22, 23, 24]) {
-    const w = range(gear);
-    w.step(1, true);
-    const count = w.s.shots.length;
-    w.step(105);
-    assert.equal(w.seen('hit').length, 2 * count, gear);
-    assert.equal(w.s.shots.length, 0);
-  }
-});
-
-test('弹跳锤、雷击和连爆能跨过普通震波的边缘，火、冰与泼彩只波及范围内的目标', () => {
-  for (const gear of [9, 10, 11, 12, 25, 26, 27]) {
+test('连爆能跨过普通爆风的边缘，火、冰只波及范围内的目标', () => {
+  for (const gear of [25, 26, 27]) {
     const w = range(gear);
     w.step(1, true);
     w.step(135);
     assert.equal(w.a.hp, 47);
-    assert.equal(w.b.hp < 50, [10, 12, 26, 27].includes(gear), gear);
-    if (gear === 12) assert.equal(w.seen('chain').length, 2);
+    assert.equal(w.b.hp < 50, [26, 27].includes(gear), gear);
     if (gear >= 26) assert.equal(w.seen('blast').length, 2);
   }
-  for (const gear of [11, 16, 17, 18, 19, 20, 21, 32]) {
+  for (const gear of [16, 17, 18, 19, 20, 21]) {
     const w = range(gear, {}, 245);
     w.step(1, true);
     for (let frame = 0; frame < 80 && w.a.hp === 50; frame++) w.step();
     assert.ok(w.a.hp < 50, gear);
-    assert.equal(w.b.hp < 50, [11, 17, 18, 21].includes(gear), gear);
+    assert.equal(w.b.hp < 50, [17, 18, 21].includes(gear), gear);
     assert.equal(w.a.frozen, ({ 19: 1, 20: 1.6, 21: 2 })[gear] || 0);
     assert.equal(w.b.frozen, gear === 21 ? 2 : 0);
-    if (gear === 32) assert.equal(w.seen('blast')[0].radius, 160);
   }
 });
 
-test('追踪炸弹与磁针可锁定更远的目标，晶针可在穿透后转向，多弹迎击只结算一次', () => {
+test('追踪炸弹可以锁定更远的目标，针刺只在身边生效，多弹迎击只结算一次', () => {
   for (const gear of [26, 27, 34, 35, 36]) {
     const w = range(gear, { advanced: true }, 300);
     Object.assign(w.a, { x: 485, x0: 485, home: 485 });
     w.step(1, true);
     w.step(100);
-    assert.equal(w.a.hp < 50, [27, 35, 36].includes(gear), gear);
+    assert.equal(w.a.hp < 50, gear === 27, gear);
   }
   const w = range(36, {}, 380);
   w.b.tile.y -= 145;
   w.b.y0 -= 145;
   w.step(1, true);
   w.step(120);
-  assert.ok(w.b.hp < 50);
+  assert.equal(w.b.hp,50);
   const parry = setup(14, { island: 2, index: 1, advanced: true });
   parry.hero.x = 150;
   for (let i = 0; i < 200 && !parry.s.shots.some(s => s.enemy); i++) parry.step();
@@ -245,7 +327,7 @@ test('回心与深眠共用一次机会，回心不会浪费在满血时，深�
 });
 
 test('飞行中换装和变身仍按出手时的彩虹效果结算，分裂小蘑菇不会被同一发伤害', () => {
-  for (const gear of weapons) {
+  for (const gear of projectiles) {
     const w = range(gear, { form: 'rainbow' });
     w.step(1, true);
     w.select(0);
@@ -313,4 +395,70 @@ test('每种形态打首领时都须按信号反击，单点、按住和自动�
       }
     }
   }
+});
+
+function reach(w, predicate) {
+  const [m] = w.s.monsters;
+  for (let t = 0; t < 650 && !predicate(m); t++) w.step();
+  assert.ok(predicate(m), '未到达指定招式');
+  return m;
+}
+const showdown = { boss: true, island: 9, stage: 3, wave: 2 };
+
+test('利剑四个阶段都能在跳跃提示时弹回三颗首领飞弹，飞弹碰盾不会偷扣血', () => {
+  for (const gear of [5,6,7,8]) for (const royal of ['', 'king']) {
+    const w = setup(gear, { ...showdown, royal });
+    const m = reach(w, m => m.cue === 'jump');
+    assert.equal(m.move, 'throw');
+    w.step(1, true);
+    reach(w, m => m.countered === 'reflect');
+    const returned = w.s.shots.filter(b => b.reflected);
+    assert.equal(returned.length, 3);
+    assert.ok(returned.every(b => !b.enemy && b.gear === gear));
+    const d = returned.map(b => Math.abs(m.x - b.x));
+    w.step(14);
+    assert.ok(returned.every((b,i) => Math.abs(m.x - b.x) < d[i]));
+    reach(w, m => m.cue === 'open');
+    assert.equal(w.seen('parry').length, 1);
+    assert.equal(w.s.hp, 3);
+    assert.equal(m.hp, 5);
+    w.step(1, true);
+    reach(w, m => m.hp === 4);
+    assert.equal(w.seen('hit').length, 1);
+  }
+});
+
+test('锤子四个阶段能在第二拍震波时击碎地刺，换招仍要重新防守', () => {
+  for (const gear of [9,10,11,12]) for (const royal of ['', 'king']) {
+    const w = setup(gear, { ...showdown, remaining: 1, royal });
+    reach(w, m => m.combo === 1 && m.cue === 'jump');
+    w.hero.y = 300;
+    const m = reach(w, m => m.combo === 2 && m.cue === 'jump');
+    assert.equal(m.move, 'quake');
+    w.hero.y = 505;
+    w.step(48);
+    w.step(1, true);
+    reach(w, m => m.cue === 'open');
+    assert.equal(w.seen('parry').length, 1);
+    assert.equal(w.seen('parry')[0].countered, 'smash');
+    assert.equal(w.s.hp, 3);
+    assert.equal(m.hp, 1);
+    reach(w, m => m.combo === 1 && m.cue === 'jump');
+    assert.equal(m.countered, '');
+    w.step(96);
+    assert.equal(w.s.hp, 2);
+  }
+});
+
+test('剑不能代替锤子，第二拍失误会记下前招，连续按攻击不会多次反弹', () => {
+  const w = setup(5, { ...showdown, royal: 'king', remaining: 1, hp: 1 });
+  w.step(720, true);
+  assert.equal(w.seen('parry').length,1);
+  const death = w.seen('death')[0];
+  assert.deepEqual([death.move, death.combo, death.previous], ['quake',2,'throw']);
+  assert.equal(w.seen('hit').length,0);
+  const hammer = setup(9, { ...showdown, royal: 'king', remaining: 1, hp: 1 });
+  hammer.step(720, true);
+  assert.equal(hammer.seen('parry').length, 0);
+  assert.equal(hammer.seen('death')[0].move,'throw');
 });

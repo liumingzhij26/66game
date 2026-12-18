@@ -10,13 +10,30 @@
 }
 .rainbow-run {inset:0;overflow:hidden;}
 .rainbow-run button,.rg-review {pointer-events:auto; touch-action:none}
-.rg-target,.rg-target:active,.rg-target:hover {
-  position:absolute; transform:translate(-50%,-50%); padding:0;
-  min-width:46px; min-height:43px; background:transparent;
-  color:transparent; border:0; border-radius:28%; box-shadow:none;
+/* 门的位置由画布给出。禁用通用按钮的悬停、按压位移，光效单独绘制，不挪动命中区。 */
+.rainbow-run button.rg-target:enabled {
+  position:absolute; transform:none; transition:none; padding:0; background:transparent;
+  color:transparent; border:0; border-radius:0; box-shadow:none;
   -webkit-text-fill-color:transparent;
 }
 .rg-target:focus-visible {outline:3px dashed white;outline-offset:.05em}
+.rg-mouse .rg-target::before {
+  content:"按 1"; position:absolute; left:0; top:50%; transform:translateY(-50%);
+  width:3em; padding:.22em 0 .32em; line-height:1.1;
+  background:linear-gradient(#ffffff,#d4f3ff); border:.13em solid white;
+  color:#17497b; -webkit-text-fill-color:currentColor; font-size:min(2.55dvh,3.25vw);
+  border-radius:.52em; box-shadow:inset 0 -.18em #96cee7,0 .17em #23598c,0 .24em .32em #18478c55;
+}
+.rg-mouse .rg-target[data-lane="1"]::before {content:"按 2"}
+.rg-mouse .rg-target:is(:hover,:focus-visible,[aria-pressed=true])::before {
+  color:#643510;background:linear-gradient(#fffdb9,#ffd23b);
+  box-shadow:inset 0 -.18em #ff9b13,0 .17em #b45919,0 0 .62em #fff968;
+}
+.rg-mouse .rg-target:is(:hover,:focus-visible)::after {
+  content:""; position:absolute; inset:1% 18%; pointer-events:none;
+  border:.16em solid white; border-radius:52% 52% 26% 26% / 63% 63% 18% 18%;
+  box-shadow:0 0 0 .15em #ffc121,0 0 .85em .22em #fffb86,inset 0 0 .6em #fff997;
+}
 .rg-sign,.rg-check,.rg-hint,.rg-result {
   border:.19em solid #fff; color:#104974;
   background:linear-gradient(#fffef5,#fffadd);
@@ -44,6 +61,9 @@
 .rg-chain .lit,.rg-rain i,.rg-groups i {background:linear-gradient(#fff13e,#ffac00 60%,#f98006)}
 .rainbow-math {display:block; color:#133f68;font-size:2.18em;line-height:1.16;font-weight:900;white-space:nowrap}
 .rg-sign small {display:block;color:#007a78; font-size:.91em;line-height:1.28;white-space:nowrap}
+.rainbow-run[data-state=chosen] .rg-sign small {
+  color:#734004;background:#ffe377;border-radius:1em;
+}
 .rg-tools,.rg-check {
   position:absolute; left:max(var(--pad),env(safe-area-inset-left)); top:calc(var(--safe-t) + max(5.6em, var(--control) * 2));
   gap:.55em;
@@ -77,6 +97,21 @@
 .rg-result strong {font-size:1.4em;line-height:1.2}
 .rg-result small {display:block;color:#00796a;font-size:.95em}
 .rg-result > div {white-space:nowrap}
+.rg-result[data-result=pass] {
+  background:linear-gradient(#fff,#e0f9ff);
+  box-shadow:inset 0 -.18em #b8ebf8,0 .18em #287eb2,0 .32em .52em #2046745c;
+}
+.rg-result[data-result=pass] small {color:#156498}
+.rg-result[data-result=miss] small:first-child {color:#945419}
+.rg-array {
+  display:flex;gap:.095em;align-items:center;
+  background:#11416c;padding:.32em;border-radius:.6em;
+}
+.rg-array>div {display:grid;gap:.08em}
+.rg-array i {width:.35em;height:.35em;border-radius:50%;background:#ffdb51}
+.rg-array>div:nth-child(even) i {background:#fff7aa}
+.rg-array>div:nth-child(n+11) i {background:#41ffee}
+.rg-array>div:nth-child(11) {margin-left:.24em}
 .rg-win > img {animation:rg-star .8s ease-out}
 .rg-result .rg-chain {font-size:.93em}
 .rg-rain {position:absolute;left:50%;bottom:0;}

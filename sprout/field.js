@@ -287,6 +287,8 @@
       winning = arena && cfg.remaining === 0 ? 0.6 : 0;
     const painter = cfg.combat && window.Charms.createPainter(ctx, art, reduced);
     let battle = null;
+    // 震动只作用于场景。操作键、题牌、物理坐标不受影响，连击取最强的一次。
+    let hitStop = 0, shake = 0, impulseX = 0, impulseY = 0;
     // 从亮起跳跃提示到露出反击机会，共用一个场景时钟，整组连招只进出一次慢动作。
     // 敌我运动、护佑、冷却一起放慢，暂停与答题计时仍用真实时间。
     let dodging = false;
@@ -303,6 +305,7 @@
       dodging = false;
       showSpeed();
       painter.reset();
+      hitStop = shake = 0;
       battle = window.createBattle({
         ...equipment,
         island,
@@ -363,6 +366,18 @@
             return;
           }
           painter.event(type, event);
+          if (type === 'contact') {
+            cfg.sound('contact' + event.gear);
+            if (!reduced) {
+              const light = ['vortex','spike','drill'].includes(event.style);
+              const strength = event.heavy ? 6 : light ? 1.8 : 3.3;
+              hitStop = max(hitStop, event.hitStop);
+              impulseX = -event.dir * strength * (event.heavy ? .48 : 1);
+              impulseY = strength * (event.heavy ? 1 : .34);
+              shake = .125;
+            }
+            return;
+          }
           // 大范围魔法可能在窄屏或出门恢复镜头时先命中屏外小怪。
           // 按原来的槽位补登记一次，图鉴仍会按关卡和路段去重。
           if (!arena && type === 'defeat' && !battle.state().monsters.some(m => m.id === event.id && m.logged))
@@ -382,7 +397,7 @@
             pickup: 'equip',
             switch: 'swap',
             cast: 'cast' + event.gear,
-            hit: 'hit',
+            hit: window.createBattle.melee?.(event.gear) ? '' : 'hit',
             hurt: 'hurt',
             defeat: 'poof',
             warn: 'danger',
@@ -599,7 +614,7 @@
       const slot = cfg.rainbows[index];
       fork = {
         slot, x: road.gate - gateReach, y: road.landing.y,
-        lane: -1, age: 0, after: -1, guideTime: 0, rise: 0, settle: 0, held: false,
+        lane: -1, age: 0, after: -1, guideTime: 0, rise: 0, cloud: 0, settle: 0, held: false,
       };
       lastFloor = road.landing;
       lastX = road.forkStart;
@@ -612,9 +627,11 @@
         const s = battle.state();
         s.shots.length = s.monsters.length = 0;
         s.chill = s.cast = s.hurt = s.invincible = 0;
+        s.melee = null;
+        hitStop = shake = 0;
         painter.reset();
       }
-      cfg.onFork?.(index);
+      cfg.onFork?.(index, keys.jump || keys.right);
       if (slot.guide) guideLane();
     }
     function forkHold(hold) {
@@ -659,13 +676,15 @@
       if (fork && cfg.forkTargets && (f.width !== tw || f.height !== th)) {
         f.width = tw;
         f.height = th;
+        // 包住左右翼尖、手势和门顶，两个热区在中线相接。最窄视口宽 550，右边仍有余量。
         cfg.forkTargets([255, 75].map(offset => ({
-          x: (x - camera) / tw, y: (f.y - offset + lift) / th, w: 196 / tw, h: 156 / th,
+          x: (x - camera) / tw, y: (f.y - offset + lift) / th, w: 336 / tw, h: 180 / th,
         })));
       }
       return {
         ...f.slot, art, x, y: f.y, camera, tw, th, lift, time, reduced, hero,
         age: f.age, lane: f.lane, guideTime: f.guideTime, after: f.after, remaining: f.x - hero.x,
+        cloud: f.cloud,
       };
     }
     function stepFork(dt) {
@@ -682,6 +701,8 @@
       p.x = min(f.x, p.x + p.dx * dt);
       p.stride += p.dx * dt * 0.021;
       f.rise = approach(f.rise, f.lane === 0 ? 1 : 0, dt / 0.28);
+      // 还没选门时由小云托着从中间飞过。仅改变演出位置，不改脚下的安全平台与存档落点。
+      f.cloud = approach(f.cloud, f.lane < 0 ? clamp((450 - remaining) / 225, 0, 1) : 0, dt / 0.25);
       const rel = p.x - min(f.x, camera + tw * 0.68);
       const upper = window.SproutGateArt?.upper?.(rel) ?? -180;
       const y = f.y + upper * f.rise * f.rise * (3 - 2 * f.rise);
@@ -1215,24 +1236,9 @@
 
     function player(time) {
       const p = hero;
-      if (cfg.companion && art[cfg.companion] && !lost && !fork?.slot.guide) {
-        const x = p.x - (cfg.buddy ? 143 : 92) * p.dir;
-        const prince = cfg.companion === 'prince';
-        const y = p.y - 67 + (reduced ? 0 : sin(time * 3) * 10);
-        ctx.save();
-        glow(x, y, 40, '#fef6aa99');
-        ctx.translate(x, y);
-        ctx.scale(prince ? p.dir : -p.dir, 1);
-        const pet = prince && !reduced && art.princeWink && (time % 4 < .23 || hero.bounce > .35)
-          ? art.princeWink : art[cfg.companion];
-        const size = prince ? 78 : ['rex','drake','griffin','king','cub'].includes(cfg.companion) ? 69 : 53;
-        icon(pet, 0, 0, size, (size * pet.height) / pet.width);
-        icon(art.heart || art.star, -3, -size * .55, 18, 18);
-        ctx.restore();
-      }
       if (cfg.buddy && !lost) {
-        const x = p.x - 97 * p.dir + sin(time * 2.1) * 9;
-        const y = p.y - 118 + cos(time * 3.2) * 10;
+        const x = clamp(p.x - 97 * p.dir + sin(time * 2.1) * 9, camera + 42, camera + tw - 42);
+        const y = p.y - (cfg.companion ? 161 : 118) + cos(time * 3.2) * 10;
         glow(x, y, 39, '#ffff8fb8');
         ctx.save();
         ctx.translate(x, y);
@@ -1271,7 +1277,8 @@
       if (!reduced && !lost && battleState?.invincible > 0 && !battleState.hurt) {
         ctx.globalAlpha = 0.75 + 0.2 * cos(t * 16);
       }
-      const poseHero = battleState?.cast > 0 && !lost ? { ...p, dir: battleState.dir } : p;
+      const melee = lost || winning ? null : battleState?.melee;
+      const poseHero = (melee || battleState?.cast > 0) && !lost ? { ...p, dir: melee?.dir ?? battleState.dir } : p;
       window.SproutMotion.draw(ctx, art, poseHero, {
         time,
         reduced,
@@ -1283,12 +1290,33 @@
         cheering: !!winning,
         arena,
         wing: wing(),
-        attack: lost ? 0 : min(1, (battleState?.cast || 0) / 0.24),
+        melee,
+        attack: lost || winning ? 0 : min(1, (battleState?.cast || 0) / 0.24),
         hurt: min(1, (battleState?.hurt || 0) / 0.28),
         fall: min(1, fadeTime / 0.65),
         gear: battleState?.gear || 0,
       });
       ctx.restore();
+      if (cfg.companion && art[cfg.companion] && !lost && !fork?.slot.guide) {
+        // 围巾会随着动作向后扬起。把伙伴留在独立的侧翼，窄屏或靠边时换到空旷的一侧。
+        const left = p.x - camera, right = tw - left;
+        const facing = poseHero.dir;
+        const side = (fork || departure) ? -1 : (facing > 0 ? left : right) < 120 ? facing : -facing;
+        const gap = cfg.buddy ? 160 : cfg.kid && !cfg.custom ? 142 : 119;
+        const x = clamp(p.x + side * gap, camera + 46, camera + tw - 46);
+        const prince = cfg.companion === 'prince';
+        const y = clamp(p.y - 58 + (reduced ? 0 : sin(time * 3) * 7), 65 - lift, th - lift - 46);
+        ctx.save();
+        glow(x, y, 40, '#fef6aa99');
+        ctx.translate(x, y);
+        ctx.scale(prince ? -side : side, 1);
+        const pet = prince && !reduced && art.princeWink && (time % 4 < .23 || hero.bounce > .35)
+          ? art.princeWink : art[cfg.companion];
+        const size = prince ? 78 : ['rex','drake','griffin','king','cub'].includes(cfg.companion) ? 69 : 53;
+        icon(pet, 0, 0, size, (size * pet.height) / pet.width);
+        icon(art.heart || art.star, -3, -size * .55, 18, 18);
+        ctx.restore();
+      }
     }
 
     function paintEffects() {
@@ -1416,6 +1444,10 @@
       const time = reduced ? 0 : t;
       if (ambience) ambience.back(time, camera, tw, th, lift);
       else scenery(time);
+      if (shake > 0) {
+        const power = (shake / .125) ** 2 * cos((.125 - shake) * 106);
+        ctx.translate(impulseX * power, impulseY * power);
+      }
       if (!arena && island === 3 && stage === 1 && index === 4) distantBridge(time);
       if (arena) {
         if (cfg.royal) window.SproutRoyals.court(ctx, cfg.royal, time, camera, tw, lift);
@@ -1434,14 +1466,13 @@
       if (battle && !winning) painter.world(battle.state(), time, camera, tw, platforms);
       if (arena && cfg.bridgeLight && !winning && !lost) bridgeBeam(time);
       const scene = forkState(time);
-      if (scene) window.SproutGateArt?.draw(ctx, scene);
-      const riding = scene?.style === 'dragon' && window.SproutGateArt?.riding?.(scene);
-      if (riding) {
+      if (scene) {
+        window.SproutGateArt?.draw(ctx, scene);
         ctx.save();
-        ctx.translate(0, -33 * riding);
+        window.SproutGateArt?.passenger?.(ctx, scene);
       }
       player(time);
-      if (riding) ctx.restore();
+      if (scene) ctx.restore();
       if (scene) window.SproutGateArt?.front(ctx, scene);
       if (battle) painter.front(battle.state(), time, hero, lost);
       paintEffects();
@@ -1455,8 +1486,14 @@
       if (last !== null) elapsed += clamp((now - last) / 1000, 0, 0.12) * rate;
       last = now;
       while (elapsed >= step && running && !paused && !pending) {
-        t += step;
         elapsed -= step;
+        shake = max(0, shake - step);
+        // 临时停住攻防双方，动作输入仍然由正常的按键缓冲接收。
+        if (hitStop > 1e-8) {
+          hitStop = max(0, hitStop - step);
+          continue;
+        }
+        t += step;
         if (winning) {
           winning += step;
           painter.tick(step);

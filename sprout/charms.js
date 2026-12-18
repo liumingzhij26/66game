@@ -5,7 +5,7 @@
     tau = PI * 2;
   const classics = [
     ['星光魔杖', '快速连发小星星', '#ffd44a'],
-    ['翡翠风刃', '月牙风刃能穿过小怪', '#35ecb7'],
+    ['翡翠风刃', '近战 · 贴身横扫前方小怪', '#35ecb7'],
     ['回旋飞星', '飞出去再飞回来，能打两次', '#ed86ff'],
     ['烈焰火球', '炸开一圈火花，击中附近的小怪', '#ff8b2d'],
     ['冰晶球', '冻住小怪，趁机通过', '#56e2ff'],
@@ -351,7 +351,17 @@
       const side = r * 2.56,
         h = r * 2.26;
       const under = m.tile.y + 2;
-      if (m.move === 'quake' && (act || warn)) quake(m);
+      if (m.move === 'quake' && (act || warn) && !m.countered) quake(m);
+      // 脚下两盏小灯标明连招进度。红色落点和伤害范围仍由同一套坐标决定。
+      if (boss && m.combo && (warn || act) && !m.countered) {
+        const y = m.tile.y + 37;
+        for (let i = 1; i <= 2; i++) {
+          const x = m.aimX + (i === 1 ? -21 : 21);
+          const active = i === m.combo;
+          ellipse(x, y, 17, 17, active ? '#ffca28' : '#204568', '#fff7d2', 3);
+          text(i, x, y + 1, 23, active ? '#67320d' : '#fff', active ? '#ffe793' : '#173856');
+        }
+      }
       if (!m.bolt && kind === 'snowman' && !cold && (warn || act)) icePatch(m, t);
       if (!m.bolt && kind === 'dragon' && !cold && (warn || act)) breath(m, t);
       if (!airborne || abs(x - m.home) < 165) ellipse(x, under, r * 1.02, r * 0.218, '#35202040');
@@ -475,10 +485,11 @@
     function shot(b, t) {
       c.save();
       c.translate(b.x, b.y);
-      const icy = b.enemy && !b.source.royal && b.source.kind === 'drake';
-      const col = icy ? '#80eaff' : b.enemy ? '#ff7350' : items[b.gear].color,
+      const lob = b.enemy || b.reflected;
+      const icy = lob && !b.source.royal && b.source.kind === 'drake';
+      const col = b.reflected ? '#4dffe0' : icy ? '#80eaff' : b.enemy ? '#ff7350' : items[b.gear].color,
         r = b.r;
-      const forged = !b.enemy && b.gear >= classics.length;
+      const forged = !lob && b.gear >= classics.length;
       if (!reduced && !forged) {
         c.save();
         c.rotate(Math.atan2(b.vy, b.vx));
@@ -490,11 +501,12 @@
         c.restore();
         halo(0, 0, r * 1.84, col);
       }
+      if (b.reflected) ellipse(0, 0, r + 8, r + 8, '#92ffeb91', '#a9fff3', 5);
       if (icy) {
         ellipse(0, 0, r, r, '#edfdff', '#ff751a', 6);
         c.rotate(t * 5);
         stamp('gear4', 0, 0, 2 * r);
-      } else if (b.enemy) {
+      } else if (lob) {
         if (b.source.royal) {
           c.rotate(t * 5);
           // 危险的日轮有橘红外圈和白尖芒，和沿途的金色收集星区分。
@@ -525,12 +537,14 @@
       c.restore();
     }
     function event(type, e) {
-      if (type === 'cast' && fx && e.gear >= classics.length) return;
+      if (type === 'cast' && fx && (e.gear === 1 || e.gear >= classics.length)) return;
+      if (type === 'hit' && window.createBattle?.melee?.(e.gear)) return;
       const life = {
         switch: 0.36,
         cast: 0.16,
         pickup: 0.87,
         hit: 0.21,
+        contact: e.heavy ? 0.2 : 0.15,
         defeat: 0.56,
         blast: e.gear >= classics.length ? 0.42 : 0.33,
         burst: 0.71,
@@ -546,7 +560,7 @@
       }[type];
       if (
         life &&
-        (!reduced || ['pickup', 'hurt', 'defeat', 'freeze', 'block', 'parry', 'chain', 'shell', 'split', 'sleep', 'burst'].includes(type))
+        (!reduced || ['pickup', 'hurt', 'defeat', 'freeze', 'block', 'parry', 'chain', 'shell', 'split', 'sleep', 'burst', 'contact'].includes(type))
       )
         events.push({ ...e, age: 0, type, life });
     }
@@ -559,11 +573,31 @@
       c.save();
       // 大范围冲击波在角色和落点预告后面，留出躲闪提示。
       if (fx) for (const a of events) if (a.radius && a.gear >= classics.length) fx.wave(a);
+      // 最后一击先让小怪在原处吃力，随后翻身弹开化成星星。只留绘制数据，不再参与碰撞。
+      if (!reduced) for (const a of events) if (a.knock && a.age < .27 && art[a.kind]) {
+        const p = a.age / .27;
+        const lift = (a.heavy ? 86 : 53) * 4 * p * (1 - p);
+        const size = a.size * (1 - p * p * .75);
+        c.save();
+        c.globalAlpha *= 1 - p * p;
+        c.translate(a.x + a.knock * (a.heavy ? 112 : 73) * p, a.y - lift);
+        c.rotate(a.knock * p * (a.heavy ? 3.3 : 1.85));
+        c.scale(a.knock, .8 + .24 * min(1,p * 7));
+        stamp(a.kind,0,0,size*2.56,size*2.26);
+        c.restore();
+      }
       if (state.pickup) drop(state.pickup, time);
       for (const m of state.monsters) if (m.x > camera - 130 && m.x < camera + tw + 130) critter(m, time);
       c.restore();
     }
-    function lightning({ x, y, toX, toY }) {
+    function lightning({ x, y, toX, toY, gear }) {
+      if (window.createBattle?.melee?.(gear)) {
+        // 近身雷光从武器一侧跳到命中点，避开角色的脸和胸徽。
+        const dx = toX - x, dy = toY - y;
+        const shift = min(0.63, 54 / max(1, Math.hypot(dx, dy)));
+        x += dx * shift;
+        y += dy * shift;
+      }
       const steps = reduced ? 1 : Math.ceil(Math.hypot(toX - x, toY - y) / 30);
       c.beginPath();
       c.moveTo(x, y);
@@ -584,14 +618,37 @@
       }
       diamond(toX, toY, 28, '#ffffc4');
     }
+    // 接触帧直接亮起。停顿期间留下清晰的着力点，短光线随后向外散开。
+    function contact(a, f, color) {
+      const r = a.heavy ? 33 : 23;
+      if (reduced) {
+        diamond(a.x, a.y, 14, color);
+        diamond(a.x, a.y, 9, '#fffef2');
+        return;
+      }
+      c.translate(a.x, a.y);
+      c.scale(a.dir || 1, 1);
+      c.rotate(a.style === 'hammer' ? 0.68 : -0.24);
+      halo(0, 0, r * 1.55, color);
+      const count = a.heavy ? 7 : 5;
+      for (let i = 0; i < count; i++) {
+        const angle = i * tau / count;
+        const d = r * (0.48 + f * 0.94), len = r * (1 - f) * (i % 2 ? 0.48 : 0.88);
+        ray(d * cos(angle), d * sin(angle), len, angle, color, 6);
+        ray(d * cos(angle), d * sin(angle), len, angle, '#fffbe8', 2.5);
+      }
+      diamond(0, 0, r * (1 - f), color, PI / 4);
+      diamond(0, 0, r * (1 - f), '#fffef0');
+    }
     function front(s, t, hero, lost) {
       if (lost) return;
       c.save();
       const leader = s.monsters[0];
-      if (leader?.boss && leader.move === 'throw') landingMarks(leader);
+      if (leader?.boss && leader.move === 'throw' && !leader.countered) landingMarks(leader);
       if (leader?.boss && leader.cue === 'jump' && hero.on) {
-        const repeat = leader.twinDive && leader.combo === 2;
-        text(repeat ? '再跳！' : '跳！', hero.x + 9, hero.y - (s.form ? 208 : 168), 39, '#fff98b', '#9d3519');
+        const defense = window.createBattle?.defense?.(s.gear, leader.move);
+        const prompt = defense ? '跳或打！' : leader.combo === 2 ? '再跳！' : '跳！';
+        text(prompt, hero.x + 9, hero.y - (s.form ? 208 : 168), 39, '#fff98b', '#9d3519');
       }
       if (hero.on && s.shots.some((b) => b.enemy && !b.source.boss)) {
         text('跳或打！', hero.x, hero.y - (s.form ? 194 : 156), 32, '#fff98b', '#9d3519');
@@ -605,7 +662,8 @@
         }
       }
       const forged = fx && s.gear >= classics.length;
-      if (!forged && s.cast / 0.24 > (hero.on && abs(hero.dx) > 25 ? 0.54 : 0.18)) {
+      const close = window.createBattle?.melee?.(s.gear);
+      if (!forged && !close && s.cast / 0.24 > (hero.on && abs(hero.dx) > 25 ? 0.54 : 0.18)) {
         let ax = hero.x + s.dir * 54,
           ay = hero.y - 79;
         const col = items[s.gear].color;
@@ -614,7 +672,9 @@
       }
       if (fx) fx.status(s, hero, t);
       for (const b of s.shots) shot(b, t);
-      if (forged) fx.hand(s, hero, t);
+      if (fx && s.melee) {
+        if (s.hurt <= 0.28 * 0.28) fx.melee(s.melee, hero);
+      } else if (forged && !close) fx.hand(s, hero, t);
       for (const a of events) {
         if (fx && a.radius && a.gear >= classics.length) continue;
         const u = a.age / a.life,
@@ -631,11 +691,22 @@
           fx.sleep(a, hero, f);
         } else if (type === 'hurt') {
           text('−1', x, y - 80 - f * 44, 36, '#fff8d8', '#bd3547');
+        } else if (type === 'contact') {
+          contact(a, f, col);
         } else if (type === 'chain') {
           lightning(a);
         } else if (type === 'parry') {
+          if (a.countered === 'smash') {
+            const py = y + 62;
+            ellipse(x, py, 72 + f * 54, 17, null, '#c7fffa', 6 * (1 - u));
+            if (!reduced) for (let j = -3; j <= 3; j++) {
+              const dy = (70 - abs(j) * 10) * 4 * u * (1 - u);
+              diamond(x + j * (18 + 22 * f), py - dy, 14 * (1 - u), j % 2 ? '#fff39a' : '#a3fffa', j * f);
+            }
+          }
           ellipse(x, y, 18 + f * 44, 18 + f * 44, null, '#fff9aa', 7 * (1 - u));
-          text('击落！', x, y - 36 - 28 * f, 28, '#fffac0', '#03668c');
+          text(a.countered === 'smash' ? '震波碎啦！' : a.countered ? '弹回去！' : '击落！',
+            x, y - (a.countered ? (s.form ? 142 : 102) : 36) - 28 * f, 28, '#fffac0', '#03668c');
         } else if (type === 'block' || type === 'shell') {
           const shield = type === 'block';
           const radius = (shield ? 72 : 34) + f * 35;

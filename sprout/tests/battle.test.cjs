@@ -67,6 +67,7 @@ test('起点安全，走过才拾取，拾取后可轮换，单次按键也能�
   w.cycle();
   assert.equal(w.s.gear, 0);
   w.cycle();
+  w.hero.x = 413;
   w.step(1, true);
   w.step(80);
   assert.equal(w.seen('cast').length, 1);
@@ -172,7 +173,7 @@ test('五种装备依次强化，只有对应装备的等级发生变化', () =>
     function power(tier) {
       const w = setup({ tier, gear, owned: [0, gear] });
       w.step(1, true);
-      return w.s.shots[0].power;
+      return (w.s.melee || w.s.shots[0]).power;
     }
     for (let n = 1; gear + n * 5 <= 27; n++) {
       const tier = gear + 5 * n;
@@ -182,13 +183,15 @@ test('五种装备依次强化，只有对应装备的等级发生变化', () =>
   }
 });
 
-test('风刃穿透、回旋星来回命中、火球波及邻近小怪、冰球冻结后解冻', () => {
+test('风刃只斩近敌、回旋星来回命中、火球波及邻近小怪、冰球冻结后解冻', () => {
   const wind = setup({ tier: 1, gear: 1, owned: [0, 1] });
   wind.hero.x = 389;
   wind.hero.y = 535;
   wind.step(1, true);
   wind.step(113);
-  assert.equal(wind.seen('defeat').length, 2);
+  assert.equal(wind.seen('defeat').length, 1);
+  assert.equal(wind.s.shots.length, 0);
+  assert.equal(wind.s.monsters[0].hp, 2);
 
   const spin = setup({ tier: 2, gear: 2, owned: [0, 2] });
   spin.hero.x = 320;

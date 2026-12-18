@@ -3,6 +3,8 @@
   'use strict';
   const F = window.SproutForge;
   const { items, rank } = window.Charms;
+  const melee = window.createBattle.melee;
+  const range = id => melee(id) ? '近战' : '远程';
   function create({ modal, art, svg, btn, picture, sound }) {
     let data, tier, battle, back, selected, classic, frame;
     const current = () => battle?.gear ?? data.gear;
@@ -58,19 +60,26 @@
       const badge = lit ? '<i>' + svg('check') + '</i>' : !owned(id) && usable(id) ? '<em>试用</em>' : '';
       const gems = ids.map(i => '<b' + (owned(i) ? ' class="lit"' : '') + '></b>').join('');
       return btn('forge:' + id, art(items[id].icon) + '<strong>' + title + '</strong><span>' + gems + '</span>' + badge,
-        'forge-tile', title + '，已获得 ' + got + ' 种形态' + (lit ? '，已装备' : ''),
+        'forge-tile', range(id) + '，' + title + '，已获得 ' + got + ' 种形态' + (lit ? '，已装备' : ''),
         'aria-pressed="' + ids.includes(selected) + '" style="--tint:' + items[id].color + '"');
+    }
+    // 只调整武器架的位置，路线、装备编号与进化顺序保持不变。
+    function rack(close) {
+      const title = close ? '近战 · 靠近打' : '远程 · 站远打';
+      const lines = F.routes.filter(line => !!melee(line.ids[0]) === close);
+      return '<div class="forge-rack' + (close ? ' close-range' : '') + '" role="group" aria-label="' + title + '">' +
+        '<div class="forge-heading">' + title + '</div><div class="forge-grid">' + lines.map(tower).join('') + '</div></div>';
     }
     function classicRow(it, id) {
       const use = usable(id), cost = F.price(data.owned, id), active = current() === id;
-      const detail = use ? (owned(id) ? rank(tier, id) + ' 阶' : '本关拾取') : '';
+      const detail = range(id) + (use ? ' · ' + (owned(id) ? rank(tier, id) + ' 阶' : '本关拾取') : '');
       const button = btn((use ? 'equip:' : 'buy:') + id,
         use ? (active ? svg('check') + '已装备' : '装备') : battle ? svg('lock') : art('gold') + cost,
         'forge-price' + (active ? ' worn' : ''), use ? '装备' + it.name : '购买' + it.name + '，' + cost + '金币',
         use ? 'aria-pressed="' + active + '"' : battle || data.gold < cost ? 'disabled' : '');
       return '<div class="forge-old">' + btn('forge:' + id,
         art(it.icon) + '<span>' + it.name + ' <small>' + detail + '</small></span>', 'forge-look',
-        '查看' + it.name, 'aria-pressed="' + (selected === id) + '"') + button + '</div>';
+        '查看' + it.name + '，' + detail, 'aria-pressed="' + (selected === id) + '"') + button + '</div>';
     }
     function option(id, line) {
       const cost = F.price(data.owned, id);
@@ -110,9 +119,8 @@
         </div>
         <div class="forge-main">
           <div class="forge-collection">
-            <div class="forge-grid${classic ? ' classics' : ''}">
-              ${classic ? items.slice(0, 5).map(classicRow).join('') : F.routes.map(tower).join('')}
-            </div>
+            ${classic ? '<div class="forge-grid classics">' + items.slice(0, 5).map(classicRow).join('') + '</div>'
+              : '<div class="forge-racks">' + rack(true) + rack(false) + '</div>'}
             <div class="forge-count"><span>${art('bag')} ${classic ? data.owned.length - got + ' / 5' : got + ' / ' + F.items.length}</span>${helper}</div>
           </div>
           <div class="forge-side${acquired ? ' forged' : ''}" style="--tint:${item.color}">
@@ -122,8 +130,8 @@
               ${art(item.icon, 'forge-feature', item.name)}
               <b role="status">${caption}</b>
             </div>
-            <div class="forge-desc"><strong>${item.name}</strong><p>${item.tip}</p></div>
-            <div class="forge-path">${line ? path(line) : '<span>第 ' + (tier + 1) + ' 级 · 施法间隔缩短 ' + tier + '%</span>'}</div>
+            <div class="forge-desc"><span class="forge-range${melee(id) ? ' close-range' : ''}">${range(id)}</span><strong>${item.name}</strong><p>${item.tip}</p></div>
+            <div class="forge-path">${line ? path(line) : '<span>第 ' + (tier + 1) + ' 级 · 出招间隔缩短 ' + tier + '%</span>'}</div>
             <div class="forge-choices">${btn('forge:try', svg('play') + '试招', 'forge-test', '免费试招')}
               ${option(id, line)}</div>
           </div>
@@ -133,7 +141,7 @@
     async function demo() {
       const stage = document.querySelector('.forge-stage');
       if (!stage) return;
-      const id = selected, reduced = data.reduced;
+      const id = selected, reduced = data.reduced, close = !!melee(id);
       const canvas = document.createElement('canvas');
       canvas.width = 960;
       canvas.height = 440;
@@ -145,6 +153,7 @@
       const artSet = {};
       const keys = ['kididle', 'actstep1', 'actcast', 'star', 'heart', 'hedgehog', 'hedgehog2', 'squirrel', 'squirrel2',
         'gear' + id, 'gear3', 'gear4', 'owl', 'owl2'];
+      if (close) keys.push('actstep2', 'actstep3', 'actstep4', 'actstep5', 'actstep6');
       try {
         await Promise.all(keys.map(async k => { artSet[k === 'kididle' ? 'idle' : k] = await picture(k); }));
       } catch {
@@ -155,20 +164,34 @@
       stage.classList.add('demonstrating');
       const ctx = canvas.getContext('2d'), paint = window.Charms.createPainter(ctx, artSet, reduced);
       const tile = { x: 0, end: 760, y: 265 };
-      const hero = { x: 99, y: tile.y, dx: 0, dy: 0, stride: 0, bounce: 0, on: tile, dir: 1 };
-      let previous = 0, time = 0;
+      const hero = { x: close ? 22 : 99, y: tile.y, dx: 0, dy: 0, stride: 0, bounce: 0, on: tile, dir: 1 };
+      let previous = 0, time = 0, hitStop = 0;
       const game = window.createBattle({
         island: 1, stage: 1, hero, hp: 2, gear: id, owned: [id], picked: [id], training: true,
-        platforms: [296, 446, 574].map(x => ({ x, end: x + 120, y: tile.y })),
+        platforms: (close ? [152, 230] : [296, 446, 574]).map(x => ({ x, end: x + (close ? 90 : 120), y: tile.y })),
         road: { tile, start: 0, landing: { x: 800 }, gate: 945 },
         emit(type, e) {
           paint.event(type, e);
           if (type === 'cast') sound.play('cast' + id);
+          if (type === 'contact') {
+            sound.play('contact' + e.gear);
+            if (!reduced) hitStop = e.hitStop;
+          }
           if (type === 'burst' || type === 'sleep') sound.play(type === 'sleep' ? 'heal' : 'burst');
         },
       });
       // 木桩多接几次招。冰冻和回旋不能在第一个接触点就消失。
-      for (const target of game.state().monsters) target.hp = target.maxHp = 5;
+      for (const target of game.state().monsters) target.hp = target.maxHp = close ? 8 : 5;
+      // 近战先走到小怪跟前。打完一只再前进，演示跟冒险使用一样的攻击距离。
+      function approach(dt) {
+        const { monsters, melee: swing } = game.state();
+        const gap = monsters.length ? monsters[0].x - hero.x - 96 : 0;
+        const step = swing ? 0 : Math.min(270 * dt, Math.max(0, gap));
+        hero.dx = step / dt;
+        hero.x += step;
+        hero.stride += step * .021;
+        return gap <= 6;
+      }
       function animate(now) {
         if (!canvas.isConnected) return;
         const dt = previous && !document.hidden ? Math.min((now - previous) / 1000, 0.05) : 0;
@@ -176,14 +199,22 @@
         time += dt;
         for (let t = 0; t < dt; t += 1 / 90) {
           const step = Math.min(1 / 90, dt - t);
+          if (hitStop > 1e-8) {
+            hitStop -= step;
+            continue;
+          }
           paint.tick(step);
-          game.update(step, time > 0.35 && time < 3.45 && game.state().monsters.length > 0, false);
+          const inReach = !close || approach(step);
+          game.update(step, inReach && time > 0.35 && time < 3.45 && game.state().monsters.length > 0, false);
         }
         const state = game.state();
-        ctx.setTransform(1.2, 0, 0, 1.2, 12, 0);
-        ctx.clearRect(-10, 0, 800, 370);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (close) ctx.setTransform(1.5, 0, 0, 1.5, 195, -65);
+        else ctx.setTransform(1.2, 0, 0, 1.2, 12, 0);
         paint.world(state, time, 0, 800);
-        window.SproutMotion.draw(ctx, artSet, hero, { time, kid: true, reduced, gear:id, attack:state.cast / 0.24 });
+        const pose = state.melee ? { ...hero, dir:state.melee.dir } : hero;
+        window.SproutMotion.draw(ctx, artSet, pose, { time, kid: true, reduced, gear:id, attack:state.cast / 0.24, melee:state.melee });
         paint.front(state, time, hero, false);
         if (time < 4.2) frame = requestAnimationFrame(animate);
         else draw();

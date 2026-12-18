@@ -12,7 +12,7 @@ async function test(page, scenario) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.setDefaultTimeout(16000);
-  await page.addInitScript(({ level, assisted }) => {
+  await page.addInitScript(({ level, assisted, scenario }) => {
     // 先让游戏生成真实题目和装备，再从五题已答完的断点开始。
     const key = 'starseed.v1';
     const save = JSON.parse(localStorage.getItem(key)) || {
@@ -36,6 +36,12 @@ async function test(page, scenario) {
         remaining: level === 7 ? 3 : 5,
       });
       if (level === 7) save.checkpoint.bridgeLight = true;
+      if (scenario === 'counter') {
+        save.owned = [0, 5, 9];
+        save.gear = save.checkpoint.battle.gear = 5;
+        save.gold = 30;
+        Object.assign(save.checkpoint, { wave: 1, goldWon: 30, remaining: 1 });
+      }
       delete save.checkpoint.position;
       save.stars = 10;
     }
@@ -72,7 +78,7 @@ async function test(page, scenario) {
         }
       }
     };
-  }, { level, assisted });
+  }, { level, assisted, scenario });
   const button = (name) => page.locator('[data-do="' + name + '"]');
   const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('starseed.v1')));
   const start = async (action) => {
@@ -88,6 +94,39 @@ async function test(page, scenario) {
   await page.reload();
   await start('start');
   assert.equal((await read()).checkpoint.boss, true);
+
+  if (scenario === 'counter') {
+    // 末关第二波最后一次连招，利剑接锤子，全程不跳。反弹和击碎都不自动扣血。
+    const until = async selector => {
+      const found = await page.evaluate(query => {
+        for (let n = 0; n < 300; n++) {
+          if (document.querySelector(query)) return true;
+          window.stepBattle(1);
+        }
+        return false;
+      }, selector);
+      assert.ok(found, '没等到 ' + selector + ' ' + errors.join(' '));
+    };
+    const call = page.locator('.battle-call');
+    for (const result of [/弹回/, /击碎/]) {
+      await until('.battle-call[data-defense="now"]');
+      assert.match(await call.innerText(), /攻击/);
+      await button('attack').tap();
+      await until('.battle-call[data-defense="done"]');
+      assert.match(await call.innerText(), result);
+      const cp = (await read()).checkpoint;
+      assert.equal(cp.battle.hp,3);
+      assert.equal(cp.remaining,1);
+      if (cp.battle.gear === 5) await button('cycle').tap();
+    }
+    await until('.boss-meter[data-state="open"]');
+    await button('attack').tap();
+    await until('.boss-meter[data-wave="3"]');
+    assert.equal((await read()).gold,60);
+    assert.deepEqual(errors, []);
+    console.log('横屏触摸利剑弹开三颗飞弹，切锤击碎震波，最后反击只结算一次。');
+    return page.close();
+  }
 
   if (scenario === 'bridge') {
     const meter = page.locator('.boss-meter');
@@ -216,7 +255,7 @@ async function test(page, scenario) {
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
-    for (const scenario of ['normal', 'slow', 'bridge']) {
+    for (const scenario of ['normal', 'slow', 'bridge', 'counter']) {
       await test(
         await browser.newPage({
           viewport: { width: 844, height: 390 },

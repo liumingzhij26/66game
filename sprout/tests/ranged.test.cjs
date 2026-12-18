@@ -84,17 +84,19 @@ test('十一种远攻先示警，抛物线与预告一致，站着不动会受�
   }
 });
 
-test('松果和魔法弹都能用五种武器击落，迎击后继续飞向发射者', () => {
+test('松果和魔法弹可以迎击，近战只打掉来弹，远程还能命中发射者', () => {
   for (const [island, index] of [[2, 1], [7, 0], [8, 2]]) {
     for (let gear = 0; gear < 5; gear++) {
       const w = encounter({ island, index, gear, owned: [gear], advanced: true, height: 440 });
       w.launch();
-      w.step(22);
+      if (gear === 1) {
+        while (w.s.shots.some(b => b.enemy && b.x - w.hero.x > 185)) w.step();
+      } else w.step(22);
       w.step(1, true);
       w.step(83);
       assert.deepEqual(w.seen('parry').map((e) => e.gear), [gear]);
       assert.equal(w.s.hp, 3);
-      assert.ok(w.m.hp < w.m.maxHp, w.m.kind + ' ' + gear);
+      assert.equal(w.m.hp < w.m.maxHp, gear !== 1, w.m.kind + ' ' + gear);
     }
   }
 });

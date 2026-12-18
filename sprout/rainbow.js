@@ -17,14 +17,14 @@
   const question = (run, i) => run.chapter
     ? { kind: 'advanced', a: run.factor, b: run.chapter, answer: run.factor * run.chapter }
     : run.qs[i];
-  function option(q, tier) {
+  function option(q, tier, bridge) {
     const {a, b, answer} = q;
     if (q.kind === 'missing') return b === 9 ? 8 : b + 1;
     // 先把两个答案拉开，再逐渐过渡到相邻口诀和相邻因数。
-    const gap = tier === 0 ? 3 : 1;
+    const gap = tier === 0 && !bridge ? 3 : 1;
     const high = q.kind === 'advanced' ? 19 : 9;
     const sign = b + gap > high || (b > gap && Math.random() < .5) ? -1 : 1;
-    if (tier === 2 && a !== b && Math.random() < .5) return (a === 9 ? 8 : a + 1) * b;
+    if (!bridge && tier === 2 && a !== b && Math.random() < .5) return (a === 9 ? 8 : a + 1) * b;
     return answer + sign * gap * a;
   }
   function gate(run, i, correct, other, slow) {
@@ -49,9 +49,11 @@
     if (!data.rainbow) return;
     const tier = Math.floor((chapterOf(run) - 1) / 3);
     let last = data.gateSides || '';
-    for (const i of places(run)) {
-      // 旧存档已经站在宝箱前时，保持这道题、提示状态和开箱操作不变。
-      if (i < run.idx || (i === run.idx && run.atGate) || run.paid[i]) continue;
+    // 旧存档已经站在宝箱前时，保持这道题、提示状态和开箱操作不变。
+    const open = places(run).filter(i => i >= run.idx && !(i === run.idx && run.atGate) && !run.paid[i]);
+    // 每关最后一道求积门保留一次补桥机会，找因数的门仍比较组数。
+    const bridgeAt = [...open].reverse().find(i => run.chapter || tier !== 2 || i !== 3);
+    for (const i of open) {
       if (!run.chapter) {
         const q = run.qs[i];
         const kind = tier === 2 && i === 3 ? 'missing' : 'calc';
@@ -60,7 +62,7 @@
       const q = question(run, i);
       const correct = last === '11' ? 0 : last === '00' ? 1 : Number(Math.random() < .5);
       const slow = !run.chapter && !data.facts[q.key]?.first;
-      rain.slots[i] = gate(run, i, correct, option(q, tier), slow);
+      rain.slots[i] = gate(run, i, correct, option(q, tier, i === bridgeAt), slow);
       last = (last + correct).slice(-2);
     }
     data.gateSides = last;
@@ -95,8 +97,11 @@
     const {rain, idx} = run;
     const slot = rain.slots[idx];
     const seen = rain.results[idx];
-    const helped = rain.hints.includes(idx) || rain.guides.includes(idx);
-    const result = lane === -1 ? 'pass' : helped ? 'help' : lane === slot.correct ? 'hit' : 'miss';
+    const hinted = rain.hints.includes(idx), guided = rain.guides.includes(idx);
+    // 看提示只说明用过帮助。选错依旧是一次尝试，不能写成「借助完成」。
+    const choice = slot.options[lane] ?? null;
+    const result = choice == null ? 'pass' : lane !== slot.correct ? 'miss' : hinted || guided ? 'help' : 'hit';
+    if (choice != null && !guided) data.gateLearned = true;
     // 路过时没有提交答案。若掉落后重跑，仍可主动选择并领一次奖励。
     const fresh = !seen || seen === 'pass';
     const win = result === 'hit';
@@ -116,7 +121,7 @@
       data.stars += prize;
       run.earned += prize;
     }
-    return { fresh, result, prize, combo, win, slot };
+    return { fresh, result, prize, combo, win, slot, choice, hinted, guided };
   }
   window.SproutRainbow = { places, prepare, question, restore, settle };
 })();

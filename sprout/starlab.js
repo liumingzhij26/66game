@@ -9,7 +9,7 @@
   const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-linejoin="round" stroke-linecap="round" stroke-width="3"><path d="${icons[name]}"/></svg>`;
 
-  function open({ root, a, b, reduced, art, sound, speak, done, continueLabel = '继续冒险' }) {
+  function open({ root, a, b, reduced, art, sound, speak, done, report, crossing, canBridge, autoBridge, pendingBridge, continueLabel = '继续冒险' }) {
     const extra = b - 10;
     const tens = a * 10, ones = a * extra, total = a * b;
     const expression = `${a} × ${b}`;
@@ -77,7 +77,15 @@
     if (extra) phases.push(['ones', `剩下 ${extra} 列，有 ${ones} 颗。`]);
     phases.push(['result', extra ? `${tens} 加 ${ones}，一共 ${total} 颗星！` : `${a} 个十，就是 ${total} 颗星！`]);
     const last = phases.length - 1;
-    let timer, closed = false, paused = false, step = 0;
+    let timer, closed = false, paused = false, step = 0, solved = false, tried = false, crossingNow = false;
+    function bridge(spec) {
+      clearTimeout(timer);
+      crossingNow = true;
+      crossing(spec, () => {
+        crossingNow = false;
+        if (!closed) show(last);
+      });
+    }
     // 切到后台就停在当前步骤。回到游戏后重新给足这一段的观看时间。
     // 自愿挑战复用同一星阵，选错可直接回到演示。无倒计时，不另发星星。
     const guessing = () => lab.dataset.phase === 'try';
@@ -110,7 +118,7 @@
     }
     function presence() {
       clearTimeout(timer);
-      if (!paused && !document.hidden && step !== last && !guessing()) show(step);
+      if (!paused && !crossingNow && !document.hidden && step !== last && !guessing()) show(step);
     }
     function show(index, correct = false) {
       clearTimeout(timer);
@@ -119,7 +127,12 @@
       const [phase, line] = phases[index];
       const message = correct ? '答对啦！' + line : line;
       const final = index === last;
+      if (final && !solved) {
+        solved = true;
+        if (!correct) report?.('view');
+      }
       const focused = lab.contains(document.activeElement);
+      find('.lab-fix')?.remove();
       lab.dataset.phase = phase;
       questionLabel();
       find('.lab-coach span').textContent = message;
@@ -140,18 +153,33 @@
     function click(event) {
       event.stopPropagation();
       const action = event.target.closest('[data-lab]')?.dataset.lab;
-      if (closed || paused || !action) return;
+      if (closed || paused || crossingNow || !action) return;
       if (action === 'try' && !guessing()) return challenge();
       if (guessing()) {
         if (action === 'watch') return show(0);
         if (action !== 'pick') return;
         const button = event.target.closest('[data-lab]');
         const choice = Number(button.value);
-        if (choice === total) return show(last, true);
+        if (choice === total) {
+          report?.(solved ? 'help' : tried ? 'correct' : 'solo');
+          return show(last, true);
+        }
+        tried = true;
+        report?.('attempt');
         button.disabled = true;
         sound?.('retry');
         const difference = Math.abs(total - choice) / a;
         tell((choice < total ? '少了 ' : '多了 ') + difference + ' 列，每列 ' + a + ' 颗。');
+        const spec = canBridge?.() && window.StarRescue.plan(a,b,choice);
+        if (spec) {
+          if (autoBridge) return bridge(spec);
+          const fix = document.createElement('button');
+          fix.className = 'lab-fix';
+          fix.textContent = '帮小龙' + (choice > total ? '收回一列' : '补上一列');
+          fix.onclick = () => bridge(spec);
+          find('.lab-fix')?.remove();
+          find('.lab-board').append(fix);
+        }
         return;
       }
       if (lab.dataset.phase !== 'result') {
@@ -166,6 +194,7 @@
     lab.addEventListener('click', click);
     show(0);
     find('[data-lab="skip"]').focus({ preventScroll: true });
+    if (pendingBridge) bridge(pendingBridge);
     return {
       destroy,
       pause(value) {

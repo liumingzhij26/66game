@@ -256,3 +256,18 @@
   .br-feedback { padding: 0.48em 0.9em; font-size: 1.12em; }
   .br-controls .br-go, .br-controls .br-add { padding-inline: 0.8em; font-size: 1.14em; }
 }
+/* 让桥板、星星和下方数字组成连续的鼠标热区，悬停不移动命中范围。 */
+@media (any-pointer:fine) {
+  .star-bridge button.br-plank:enabled:is(:hover,:active),.star-bridge .br-controls button:enabled:is(:hover,:active) {
+    transform:none;outline:.12em solid #fff5a4;outline-offset:.09em;filter:brightness(1.13);
+  }
+  .star-bridge .br-plank:enabled:before { inset:-.9em -.31cqw -1.7em; }
+  .star-bridge .br-plank:enabled:hover {background:linear-gradient(#299ec5,#154888)}
+  .star-bridge .br-plank:enabled:hover .br-stars img:not(.lit){opacity:.83;filter:brightness(1.15) saturate(.62)}
+  .star-bridge .br-plank:enabled:hover b{color:#fff293}
+  .star-bridge .br-controls .br-choice {position:relative}
+  .star-bridge .br-controls .br-choice:before {
+    content:attr(data-key);position:absolute;top:.4em;left:.4em;width:1.5em;height:1.5em;
+    font-size:.38em;line-height:1.5;background:#fff7c2;color:#a95612;border-radius:50%;
+  }
+}

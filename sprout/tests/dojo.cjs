@@ -68,8 +68,14 @@ async function test(page) {
   await wait('.boss-meter[data-wave="2"]');
   await wait('[data-do="auto"][aria-pressed="false"]');
   await until('.retry', 220);
-  assert.equal(await page.locator('[data-do="dojo"]').count(),0);
-  assert.equal((await read()).checkpoint.bossLosses,1);
+  assert.equal(await page.locator('[data-do="dojo"]').count(),1);
+  const first = (await read()).checkpoint;
+  assert.equal(first.bossLosses,1);
+  assert.match(await page.locator('.dojo-tip').innerText(), /这一招/);
+  assert.equal(await entry(), first.missedAttack.move);
+  await page.locator('.dojo [data-do="close"]').tap();
+  await wait('.can-coach');
+  assert.deepEqual((await read()).checkpoint, first);
   await tap('retryFlag');
   await wait('[data-do="auto"][aria-pressed="false"]');
   await until('.can-coach', 220);
@@ -139,8 +145,49 @@ async function test(page) {
     assert.equal((await read()).gold,30);
     await tap('home');
   }
+  // 5.0 存档会保留连招的前一拍。可用跳跃接锤击，也可用剑反弹后再跳。
+  for (const gear of [5, 9]) {
+    await page.setViewportSize({width:568,height:320});
+    loss.owned = [0, gear];
+    loss.gear = loss.checkpoint.battle.gear = gear;
+    loss.checkpoint.bossLosses = 1;
+    loss.checkpoint.missedAttack = {move:'quake',combo:2,previous:'throw'};
+    await tap('settings');
+    await tap('backup');
+    const [picker] = await Promise.all([page.waitForEvent('filechooser'),tap('import')]);
+    await picker.setFiles({name:'dojo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(loss))});
+    await page.locator('#confirm').tap();
+    await tap('start');
+    await wait('.can-coach');
+    const before = await read();
+    assert.deepEqual(before.checkpoint.missedAttack, loss.checkpoint.missedAttack);
+    assert.match(await page.locator('.dojo-tip').innerText(), /第 2 下 · 震地/);
+    assert.equal(await entry(),'quake');
+    const firstCue = '.dojo[data-cue="jump"][data-beat="1"]';
+    const secondCue = '.dojo[data-cue="jump"][data-beat="2"]';
+    await until(firstCue);
+    await until(secondCue);
+    await until('.dojo[data-mode="ready"]');
+    await coach('try');
+    await until(firstCue);
+    if (gear === 5) {
+      await coach('attack');
+      await until('.dojo[data-cue="done"]');
+    } else await coach('jump');
+    await until(secondCue);
+    if (gear === 9) {
+      await page.keyboard.press('j');
+      await until('.dojo[data-cue="done"]');
+    } else await coach('jump');
+    await until('.dojo[data-mode="clear"]');
+    await page.locator('.dojo [data-do="close"]').tap();
+    await wait('.can-coach');
+    const after = await read();
+    for (const key of ['checkpoint','facts','levels','gold','stars']) assert.deepEqual(after[key],before[key]);
+    await tap('home');
+  }
   assert.deepEqual(errors,[]);
-  console.log('首领连败陪练通过，含记录致败招式、半速与原速、切后台、退出与重载、四种招式、同波再战和金币防重复。');
+  console.log('首领首败陪练通过，含记录致败招式、半速与原速、切后台、退出与重载、四种招式、同波再战和金币防重复。');
 }
 
 (async () => {

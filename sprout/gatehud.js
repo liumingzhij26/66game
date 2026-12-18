@@ -7,19 +7,34 @@
   const button = (key, text, extra = '') => '<button type="button" data-gate="' + key + '" ' + extra + '>' + text + '</button>';
   function groups(q) {
     if (q.kind === 'advanced') {
-      return '<span>' + q.a + ' × 10 = ' + q.a * 10 + '</span>' +
-        (q.b > 10 ? '<span>' + q.a + ' × ' + (q.b-10) + ' = ' + q.a * (q.b-10) + '</span>' : '');
+      const left = q.b === 10 ? 5 : 10;
+      const right = q.b - left;
+      return '<span>' + q.a + ' × ' + left + ' = ' + q.a * left + '</span>' +
+        '<span>' + q.a + ' × ' + right + ' = ' + q.a * right + '</span>';
     }
     return '<div class="rg-groups" aria-label="每组 ' + q.a + ' 颗，共 ' + q.b + ' 组">' +
       Array.from({length:q.b}, (_, i) => '<div style="--i:' + i + '">' +
         '<i></i>'.repeat(q.a) + '</div>').join('') + '</div><span>' +
         (q.kind === 'missing' ? '每组 ' + q.a + ' 颗，数一数有几组' : q.b + ' 组，每组 ' + q.a + ' 颗') + '</span>';
   }
+  function missed(q, choice, hinted) {
+    const {a, b, kind} = q;
+    const delta = choice - a * b;
+    const way = delta > 0 ? '多' : '少';
+    const why = kind === 'missing' ? '每组 ' + a + ' 颗，要 ' + b + ' 组' :
+      delta % a === 0 ? way + '了 ' + Math.abs(delta / a) + ' 组，每组 ' + a + ' 颗' :
+      delta % b === 0 ? '每组' + way + '了 ' + Math.abs(delta / b) + ' 颗，要 ' + a + ' 颗' :
+      b + ' 组，每组 ' + a + ' 颗';
+    // 方框题用列数解释，乘积题按错因解释，始终画出目标分组。
+    const dots = '<div class="rg-array" aria-label="' + b + ' 组，每组 ' + a + ' 颗">' +
+      ('<div>' + '<i></i>'.repeat(a) + '</div>').repeat(b) + '</div>';
+    return { dots, why, label: (hinted ? '看提示后选了 ' : '你选了 ') + choice };
+  }
   function create({root, run, data, assets, field, ready, pet, petIcon, art, save, sound, speak, quiet, touch}) {
     const slots = run.rain?.slots.map((slot,i) => slot && {
       ...slot, bossId: window.SproutKingdom.royal(run) || slot.bossId, pet: assets[pet()] || assets.prince, guide: run.rain.guides.includes(i)
     });
-    let box, hud, lanes, idx, slot, q, confirming = false, selected = -1;
+    let box, hud, lanes, idx, slot, q, pressed, confirming = false, selected = -1;
     const guided = () => run.rain.guides.includes(idx);
     const hinted = () => run.rain.hints.includes(idx);
 
@@ -28,22 +43,25 @@
       slot.pet = assets[pet()] || assets.prince;
       const free = help.knows(data,q);
       const can = free || data.stars >= help.price;
-      const prompt = guided() ? '跟着灵宠走！' : selected !== -1 ? '选了 ' + slot.options[selected] + '，出发！' :
-        slot.special === 'boss' ? '选对门，首领战双倍一击' : slot.special === 'shield' ? '选对门，打破数字盾' :
-        slot.special === 'cannon' ? '选对门，坐上弹射炮' : '点数字，或跳上去';
+      const caption = slot.intro ? '试跑 · 不扣心' : slot.special === 'boss' ? '双倍一击' :
+        slot.special === 'shield' ? '击破数字盾' : slot.special === 'cannon' ? '弹射起飞' : '彩虹门';
+      const prompt = guided() ? '跟着灵宠走！' : selected !== -1 ? '选了' + (selected ? '下门 ' : '上门 ') + slot.options[selected] :
+        slot.desktop ? '点门，或按 1 上、2 下' : slot.heldEntry ? '还没选，松手点门' : '点数字选门';
+      box.dataset.state = selected < 0 ? 'waiting' : 'chosen';
+      box.classList.toggle('rg-mouse', slot.desktop && !guided() && !confirming);
       hud.innerHTML = '<div class="rg-sign"><div class="rg-caption">' +
-        '<span>彩虹门</span>' + streak(data.gateChain) + '</div>' +
+        '<span>' + caption + '</span>' + streak(data.gateChain) + '</div>' +
         '<strong class="rainbow-math">' + slot.equation + (q.kind === 'missing' ? '' : ' = ?') + '</strong>' +
-        '<small>' + prompt + '</small></div>' +
+        '<small role="status">' + prompt + '</small></div>' +
         (guided() ? '' : confirming ?
           '<div class="rg-check"><strong>' + petIcon() + (free ? '这题免费带路' :
             can ? '带路花 3 颗星' : '还差 ' + (help.price - data.stars) + ' 颗星') + '</strong>' +
             '<div>' + button('no','自己选') + button('yes','带我走',can ? '' : 'disabled') + '</div></div>' :
           '<div class="rg-tools">' + button('pet',petIcon() + '<span>灵宠带路<small>' +
             (free ? '免费' : art('star') + ' × 3') + '</small></span>') +
-            (run.chapter ? '' : button('hint', '<b>?</b>' + (box.dataset.hint ? '收起' : '提示'),
-              'aria-expanded="' + !!box.dataset.hint + '"')) + '</div>') +
-        (confirming || guided() ? '' : box.dataset.hint || run.chapter ? '<div class="rg-hint">' + groups(q) + '</div>' : '');
+            button('hint', '<b>?</b>' + (box.dataset.hint ? '收起' : '提示'),
+              'aria-expanded="' + !!box.dataset.hint + '"') + '</div>') +
+        (confirming || guided() || !box.dataset.hint ? '' : '<div class="rg-hint">' + groups(q) + '</div>');
     }
     function cancel() {
       if (!confirming) return;
@@ -59,15 +77,19 @@
     function click(e) {
       const b = e.target.closest('button');
       if (!b || !ready() || b.disabled || guided()) return;
+      if (b.dataset.lane != null) {
+        if (e.detail && b === pressed) return;
+        return pick(Number(b.dataset.lane));
+      }
       touch();
-      if (b.dataset.lane != null) return pick(Number(b.dataset.lane));
       switch (b.dataset.gate) {
         case 'hint':
           if (box.dataset.hint) delete box.dataset.hint;
           else {
             box.dataset.hint = '1';
             if (!hinted()) { run.rain.hints.push(idx); save(); }
-            speak(q.hint);
+            speak(q.hint || (q.b === 10 ? '分成两份，每份五列。' :
+              '先看十列，再加上剩下的' + (q.b - 10) + '列。'));
             sound('hint');
           }
           break;
@@ -90,13 +112,24 @@
       }
       refresh();
     }
-    function onFork(i) {
+    function onFork(i, heldEntry) {
       if (box || !slots[i]) return;
       touch();
       idx = i;
       slot = slots[i];
       q = R.question(run, i);
       selected = -1;
+      // 用第一次主线实跑来教学，既不加题也不暂停。没有亲自选过，下一次仍有引导。
+      slot.heldEntry = !!heldEntry;
+      slot.desktop = matchMedia('(hover:hover) and (pointer:fine)').matches;
+      slot.intro = !data.gateLearned && !run.chapter && !guided();
+      slot.teaching = slot.intro && !slot.desktop;
+      // 鼠标需要从移动键移到门上，未选时至少给 7 秒，试跑约 10 秒。主动选好立即加速。
+      if (slot.desktop) slot.seconds = Math.max(7, slot.seconds);
+      if (slot.intro) {
+        slot.seconds = Math.max(6, slot.seconds);
+        slot.slow = true;
+      }
       root.querySelector('.rg-result')?.remove();
       root.classList.add('in-rainbow');
       root.querySelector('.encounter')?.remove();
@@ -104,13 +137,22 @@
       box = document.createElement('div');
       box.className = 'rainbow-run';
       box.setAttribute('role','group');
-      box.setAttribute('aria-label', slot.equation + '，点门或按 1、2 选上门或下门');
+      box.setAttribute('aria-label', slot.equation + '，点门，或按 1、跳跃选上门，按 2、向右选下门');
       box.innerHTML = '<div class="rg-hud"></div>' + slot.options.map((n,j) =>
-        '<button class="rg-target" type="button" data-lane="' + j + '" aria-pressed="false" aria-label="' +
+        '<button class="rg-target" type="button" data-lane="' + j + '" aria-keyshortcuts="' + (j+1) + '" aria-pressed="false" aria-label="' +
         (j ? '下门' : '上门') + ' ' + n + '">' + n + '</button>').join('');
       root.append(box);
       hud = box.firstElementChild;
       lanes = box.querySelectorAll('[data-lane]');
+      // 按下时立即选中，松开前角色到门口、手抖滑出边界也不漏选。
+      // 只跳过同一按钮的后续 click。触屏合成的点击也可能标记为鼠标事件。
+      box.addEventListener('pointerdown', e => {
+        const b = e.target.closest('[data-lane]');
+        if (!b || e.button !== 0) return;
+        pressed = b;
+        e.preventDefault();
+        pick(Number(b.dataset.lane));
+      });
       box.addEventListener('click',click);
       if (hinted()) box.dataset.hint = '1';
       refresh();
@@ -121,8 +163,8 @@
       if (!box) return;
       rects.forEach(({x,y,w,h},i) => {
         const style = lanes[i].style;
-        style.left = (x*100) + '%';
-        style.top = (y*100) + '%';
+        style.left = ((x-w/2)*100) + '%';
+        style.top = ((y-h/2)*100) + '%';
         style.width = (w*100) + '%';
         style.height = (h*100) + '%';
       });
@@ -130,26 +172,33 @@
     function laneChange(lane) {
       if (!box || selected === lane) return;
       selected = lane;
+      if (!guided()) sound('click');
       lanes.forEach((b,i) => b.setAttribute('aria-pressed', String(i === lane)));
       refresh();
     }
-    function finish({win,combo,prize,result}) {
+    function finish({win,combo,prize,result,hinted,guided,choice}, rescue = false) {
       if (!box) return;
       box.remove();
       box = null;
       confirming = false;
       root.classList.remove('in-rainbow');
       quiet();
+      if (rescue) return;
       const msg = document.createElement('div');
       msg.className = 'rg-result' + (win ? ' rg-win' : '');
+      msg.dataset.result = result;
       msg.setAttribute('role','status');
       const power = combo === 5 ? '星星雨！' : combo === 3 ? '彩虹护盾！' :
         slot.special === 'boss' ? '双倍一击！' : slot.special === 'cannon' ? '弹射起飞！' :
         slot.special === 'shield' ? '护盾击破！' : '彩虹冲刺！';
-      msg.innerHTML = (win ? art('star') : petIcon()) + '<div><strong>' +
+      const miss = result === 'miss' ? missed(q, choice, hinted) : null;
+      const feedback = win ? power + (prize ? '  +' + prize + ' 星' : '') :
+        miss ? miss.why : result === 'pass' ? '乘云路过 · 没有选门' :
+        guided ? '灵宠带你过门啦' : '借助提示选对啦！';
+      msg.innerHTML = (win ? art('star') : miss ? miss.dots : petIcon()) +
+        '<div>' + (miss ? '<small>' + miss.label + '</small>' : '') + '<strong>' +
         q.a + ' × ' + q.b + ' = ' + q.a * q.b + '</strong><small>' +
-        (win ? power + (prize ? '  +' + prize + ' 星' : '') : result === 'help' ? '一起记住啦！' :
-          run.chapter ? '这就是星阵的总数' : window.Lessons.rhyme(q.a,q.b)) + '</small></div>' +
+        feedback + '</small></div>' +
         (win && combo ? streak(combo) : '');
       if (prize) {
         const n = combo === 5 ? 30 : 5;

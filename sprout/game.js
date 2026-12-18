@@ -10,9 +10,12 @@
     X = window.Expedition,
     K = window.SproutKingdom,
     F = window.SproutForge,
+    meleeStyle = window.createBattle.melee,
     Pets = window.SproutSpirits,
     Help = window.SproutPetHelp,
     Rain = window.SproutRainbow,
+    Trail = window.StarTrail,
+    Rescue = window.StarRescue,
     L = window.Lessons;
   const src = (n) => /^gear\d+$/.test(n) && F.get(+n.slice(4))
     ? window.WeaponArt.icon(+n.slice(4))
@@ -105,6 +108,8 @@
     voiceStyle: 'standard',
     auto: false,
     rainbow: true,
+    gateLearned: false,
+    trail: Trail.blank(),
     gateChain: 0,
     gateSides: '',
     controls: Pad.clean(),
@@ -174,7 +179,7 @@
   const progress = (key) => data.facts[key] || { total: 0, first: 0, streak: 0, miss: 0 };
   const weak = () =>
     Object.keys(data.facts)
-      .filter((k) => progress(k).miss > 0 && progress(k).streak < 2)
+      .filter((k) => progress(k).miss > (data.trail.helpOnly[k] || 0) && progress(k).streak < 2)
       .sort((a, b) => progress(b).miss - progress(a).miss || progress(a).streak - progress(b).streak);
   const review = window.SproutReview;
   // 2.0 只用一个练习槽。已经开始的隔天练习原样迁移，保留原题和选项。
@@ -185,6 +190,7 @@
     }
   }
   splitPractice(data);
+  data.trail = Trail.clean(data.trail, data.facts);
   const due = () => review.due(data.recalls, StudyTime.day());
   const retained = () => Object.keys(data.recalls).filter((k) => data.recalls[k].retained);
   const todayFacts = (event = 'solo') =>
@@ -209,6 +215,7 @@
     field = null,
     gamePad = null,
     gates = null,
+    rescue = null,
     run = null,
     puzzle = null,
     lesson = null,
@@ -233,6 +240,7 @@
   }
   function studying() {
     if (panel === 'secret' || panel === 'nova') return !!$('.vault[data-active="true"]');
+    if (panel === 'transfer') return true;
     if (panel === 'starlab' || panel === 'spiritlab') return true;
     if (panel === 'dojo') return !!$('.dojo[data-running="true"]');
     if (panel === 'machine') return !!$('.machine-host[data-active="true"]');
@@ -243,7 +251,9 @@
     );
   }
   function solving() {
-    if (panel) return ['puzzle', 'secret', 'nova', 'machine'].includes(panel);
+    if (panel === 'starlab') return !!rescue || !!$('.starlab[data-phase=try]');
+    if (panel) return ['puzzle', 'secret', 'nova', 'machine', 'transfer'].includes(panel);
+    if (rescue) return true;
     if (page === 'field') return !!gates?.active() && !gates.asking() && !run?.chapter;
     if (page === 'book') return bookTab === 3;
     if (page === 'bridge') return !!$('.bridge:not(.br-crossed)');
@@ -384,6 +394,7 @@
        ${btn('close', '知道了', 'btn gold small')}`, back, 'full-help', 'fullHelp');
   }
   function clearModal() {
+    view.classList.remove('show-quick');
     study?.tick();
     quiet();
     lesson?.destroy();
@@ -404,14 +415,17 @@
     if (!panel) returnFocus = document.activeElement;
     panel = name;
     modalBack = back;
-    view.inert = true;
-    layer.innerHTML = `<div class="shade"><section class="sheet ${cls}" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1">${back ? round('close', 'close', '关闭') : ''}<h2>${title}</h2>${html}</section></div>`;
+    view.classList.toggle('show-quick', cls === 'quick-prize');
+    view.inert = cls !== 'quick-prize';
+    layer.innerHTML = `<div class="shade${cls === 'quick-prize' ? ' quick-overlay' : ''}"><section class="sheet ${cls}" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1">${back ? round('close', 'close', '关闭') : ''}<h2>${title}</h2>${html}</section></div>`;
     if (keep) $('.sheet').style.animation = 'none';
     $('.sheet').focus({ preventScroll: true });
     if (studying()) study.touch();
     else if (dirty) save();
   }
   function closeField() {
+    rescue?.destroy();
+    rescue = null;
     gamePad?.destroy();
     gamePad = null;
     gates = null;
@@ -574,10 +588,11 @@
       '冒险小指南',
       `<div class="explain"><p>${art('star')} 向右走，收集星星。空中也能一直点跳跃。过沟时按住跳跃，快掉下去会自动再跳，到了平台上方就能落地。</p>
  <p>${art('kidjump')} 点「手机操作」可以去训练场。用儿童大按键时，左手滑动换方向，右手按住攻击滑到跳跃，边打边跳。</p>
- <p>${art('gear0')} 碰到发光的武器就能捡起。按住攻击键连续施法，点武器名切换。每升一级，武器都会强化。</p>
+ <p>${art('gear0')} 碰到发光的武器就能捡起，点武器名切换。近战要靠近再打，按住能连招。想隔着沟打，就换魔杖或枪。</p>
  <p>${art('gear8')} 去「武器商店」免费试招。第一件基础武器任选，攒金币可以进化。暂停后打开武器库，还能换回以前的招式。</p>
  <p>${art('gem')} 从第 2 关开始，彩虹门会替换部分宝箱。点数字，或按 1 选上门、2 选下门。也能跳上去，或松开再按向右走下路。直接路过也能继续。</p>
  <p>${art('star')} 独立选对得 5 颗星和 3 秒冲刺。连对 3 次得护盾，5 次迎来星星雨。提示免费，点灵宠可请它带路。过门后在暂停页能回看讲解。</p>
+ <p>${art('dragon')} 刚好多一列或少一列时，点星柱或按跳跃，帮小龙修桥。小龙也能免费接力。隔天试试新故事，自己答对就能在桥上插旗！</p>
  <p>${petIcon()} 在「灵宠乐园」选伙伴。遇到难题，点「灵宠帮忙」让它带你一步步看。第一次花 3 颗星，再看同一题免费。</p>
  <p>${art('hedgehog')} 看到叹号就快跳！小怪发射的光球，可以跳过去，也能按住攻击打掉。</p>
  <p>${art('heart')} 第一关开箱前有云朵接住你。之后掉进深谷或爱心用光，可以从旗子复活。答对宝箱题能恢复一颗心。</p>
@@ -585,7 +600,7 @@
  <p>${art('chest')} 第 3 段路开箱后自己选路。想吸星星就去花园，想滑翔得更远就走云路。</p>
  <p>${art('crown')} 九九表 27 关通关后，地图里会出现星狮王国。进阶宝箱自动打开，第 3 段会放一次乘法动画。看完就能继续。想挑战自己可以点「我来试试」。</p>
  <p>${art('isle3')} 九座岛藏着九个乘法机关。想试试星桥选路？点首页「九岛机关」里的灯塔。主线过桥后，星光会照亮首领的第一招。</p>
- <p>${art('jump')} 首领出招太快？点「小芽慢动作」放慢躲招。连败两次，还能跟小芽练一招！想考考爸爸，可以去图鉴的练习场造桥。</p>
+ <p>${art('jump')} 首领出招太快？点「小芽慢动作」放慢躲招。第一次失败就能跟小芽练一招。用剑弹回飞弹，用锤子敲碎震波！想考考爸爸，可以去图鉴的练习场造桥。</p>
  <p>${art('cup')} 完成一关得 1 枚星章。独立答对至少 3 题、收集至少 15 颗星星，各多得 1 枚。</p>
  <p>${art('dragon')} 首页或暂停时点「变身图鉴」挑选新能力。遇见十二种小怪，收集探险家的称号。</p>
  <p>${art('gem')} 打开第一个宝箱，看看天空中发光的小岛。点它去找隐藏宝藏，也能在图鉴中回来继续。</p>
@@ -596,6 +611,99 @@
       'help',
     );
   }
+  const covered = () => allFacts.filter(([a,b]) => progress(L.key(a,b)).first > 0).length;
+  // 只补没独立做过的题，借用该口诀所在关卡的固定位置。不会挤掉机关和原本的复习题。
+  function footprints() {
+    const missing = allFacts.map(([a,b]) => L.key(a,b)).filter(k => !progress(k).first);
+    const trail = data.trail;
+    const rows = Object.entries(trail.bridges);
+    const flags = rows.filter(([,b])=>b.flag).length;
+    const pending = rows.filter(([k,b])=>!b.flag && b.day < StudyTime.day() && Trail.freshToday(trail,k) &&
+      (Trail.advanced(k) || data.recalls[k]?.day < StudyTime.day()));
+    const plus = Object.keys(trail.log).filter(Trail.advanced);
+    const count = event => plus.filter(id => trail.log[id][event]).length;
+    const current = data.checkpoint;
+    const choices = missing.map(k => {
+      const {n,idx} = Trail.route(k);
+      if (n > nextLevel()) return '';
+      const past = current?.n === n && (current.boss || current.idx > idx || current.idx === idx && current.result);
+      return btn('track:' + k, k.replace('x',' × ') + '<small>' + (past ? '下次再跑' :
+        islandOf(n) + '-' + stageOf(n)) + '</small>', 'track-choice', '', past ? 'disabled' : '');
+    }).join('');
+    const badge = ([k,b]) => btn('transfer:' + k, art('dragon') + b.size + ' × ' + b.count + '　换个故事', 'btn small gold');
+    modal('星桥足迹',
+      '<div class="trail-overview">' + art('dragon') + '<div><b>独立答对 ' + covered() + ' / 45 句</b>' +
+      '<p>修好 ' + rows.length + ' 座桥　·　获得 ' + flags + ' 面旗</p></div></div>' +
+      (pending.length ? '<div class="trail-due"><b>隔天挑战</b>' + pending.map(badge).join('') + '</div>' : '') +
+      (choices ? '<p>选一句还没独立答对的口诀，去它所在的关卡找宝箱。</p><div class="track-grid">' +
+        choices + '</div>' : missing.length ? '<p>已开放的口诀都答对过啦！去下一关找新口诀吧。</p>' :
+        '<p>九九口诀全部独立答对过啦！隔天换个故事再试试。</p>') +
+      (rows.length ? '<div class="trail-postcards">' + rows.map(([k,b]) =>
+        '<div>' + Trail.stamp({bridges:{[k]:b}}, Trail.advanced(k) ? b.count : b.island, Trail.advanced(k)) +
+        '<strong>' + b.size + ' × ' + b.count + '</strong><small>' +
+        (Trail.advanced(k) ? K.route(b.count).title : islands[b.island-1]) + (b.flag ? ' · 已插旗' : ' · 已通桥') + '</small></div>').join('') + '</div>' : '') +
+      (kingdomOpen() ? '<p>进阶篇单独记录　看过动画 ' + data.kingdom.seen.length + '/90　独立答对 ' +
+        count('solo') + ' 题　借助完成 ' + count('help') + ' 题　自己改对 ' + count('correct') + ' 题</p>' : '') +
+      btn('close','返回','btn small'), page === 'map' ? clearModal : report, 'trail-page','footprints');
+  }
+  function track(id, confirm) {
+    const route = Trail.route(id);
+    if (!route || route.n > nextLevel() || progress(id).first) return;
+    const cp = data.checkpoint;
+    if (cp && cp.n !== route.n && !confirm) {
+      return modal('去找这句口诀吗？', '<p>前往' + label(route.n) + '后，原关卡需要重新跑。已获得的星星和金币会保留。</p>' +
+        '<div class="row">' + btn('close','先留在这里') + btn('confirmTrack:'+id,'出发','btn gold') + '</div>', footprints);
+    }
+    launch(route.n, false, false, 0, id);
+  }
+  // 星桥的隔天小故事不发金币或星星。当天首次无提示答对才在地图上插旗。
+  function transfer(id) {
+    const b = data.trail.bridges[id];
+    const day = StudyTime.day();
+    if (!b || b.flag || b.day >= day) return footprints();
+    const plus = Trail.advanced(id), a = b.size, n = b.count;
+    const q = plus ? {a,b:n,answer:a*n,options:shuffled([a*n,a*(n-1),a*(n===19?n-2:n+1)])} : L.make(a,n,'story',0);
+    const prompt = plus ? n + ' 辆小车，每辆坐 ' + a + ' 人，一共坐了多少人？' : q.prompt;
+    const canFlag = Trail.freshToday(data.trail,id,day) && (plus || data.recalls[id]?.day < day);
+    modal('小龙的新故事', '<div class="trail-tale">' + art('dragon') + '<b>' + prompt + '</b></div>' +
+      '<div class="answers">' + q.options.map(v=>'<button class="choice" data-story="' + v + '">' + v + '</button>').join('') +
+      '</div><p role="status" class="tale-result">自己试一试，跳过也没关系。</p>' +
+      btn('close','下次再来','btn small tale-back'),footprints,'tale-sheet','transfer');
+    let settled = false;
+    $('.tale-sheet .answers').addEventListener('click', e => {
+      const button = e.target.closest('[data-story]');
+      if (!button || settled || button.disabled) return;
+      const correct = Number(button.dataset.story) === q.answer;
+      settled = true;
+      const independent = correct && canFlag && day === StudyTime.day();
+      if (plus) {
+        Trail.note(data.trail,q,independent ? 'solo' : correct ? 'help' : 'attempt');
+        if (independent) Trail.flag(data.trail,id);
+      } else {
+        const f = progress(id);
+        f.total++;
+        if (independent) { f.first++; f.streak++; }
+        else { f.streak = 0; f.miss++; }
+        data.facts[id] = f;
+        Trail.publish(data,q,independent,{missed:!correct, assisted:correct && !independent});
+      }
+      for (const item of layer.querySelectorAll('[data-story]')) {
+        item.disabled = true;
+        if (Number(item.dataset.story) === q.answer) item.classList.add('right');
+      }
+      if (!correct) Trail.note(data.trail,q,'view');
+      $('.tale-result').textContent = a + ' × ' + n + ' = ' + q.answer + '　' +
+        (b.flag ? '小龙帮你插上小旗啦！' : correct ? '答对啦！改天再试。' : n + ' 组，每组 ' + a + ' 个。隔天再试试！');
+      $('.tale-back').textContent = '收好足迹';
+      if (b.flag) celebrate(30);
+      S.play(correct ? 'correct' : 'hint');
+      save();
+      if (page === 'map' && b.flag) {
+        const mark = $('[data-do="island:' + b.island + '"] .trail-mark');
+        if (mark && !plus) mark.outerHTML = Trail.stamp(data.trail,b.island);
+      }
+    });
+  }
   function report() {
     flush();
     const facts = Object.values(data.facts),
@@ -603,7 +711,7 @@
       first = facts.reduce((s, p) => s + p.first, 0);
     modal(
       '六六的成长记录',
-      `<div class="row trophy">${art('cup')}<div>${cleared()} / 27 关<p>已获得 ${levelStars()} / 81 枚星章</p></div></div>
+      `<button class="row trophy" data-do="footprints">${art('cup')}<span>${cleared()} / 27 关　·　${levelStars()} / 81 枚星章<small>星桥足迹　独立答对 ${covered()} / 45 句 ›</small></span></button>
  ${btn('history', `<span>今日总时长 <b data-today>${shortTime()}</b></span><span>解题与搭建 <b data-solved-today>${solveTime(StudyTime.day())}</b></span>${svg('right')}`, 'today-report', '查看冒险与练习总时长及解题与搭建时长')}
  <div class="stats">${[
    [total, '累计答题'],
@@ -634,6 +742,7 @@
   }
   function recallPage() {
     const waiting = due();
+    const events = event => Object.keys(data.trail.log).filter(k => !Trail.advanced(k) && data.trail.log[k][event] === StudyTime.day());
     const group = (name, ids, empty) => `<section><h3>${name} · ${ids.length} 句</h3>
       <p>${ids.length ? ids.map((k) => k.replace('x', ' × ')).join('、') : empty}</p></section>`;
     modal(
@@ -641,12 +750,14 @@
       '<div class="recall-list">' +
         group('今天独立算对', todayFacts(), '今天还没有独立答对的口诀。') +
         group('隔天还记得', retained(), '换一天，第一次就能自己答对，才会出现在这里。') +
-        group('今天借提示完成', todayFacts('assisted'), '今天还没用过提示。') +
-        group('今天算错后改对', todayFacts('missed'), '今天还没有算错的记录。') +
+        group('今天借助完成', events('help'), '用过提示或亲手补桥后完成。') +
+        group('今天自己改对', events('correct'), '答错后自己再答对。') +
+        group('今天看过讲解', events('view'), '看过讲解不代表独立完成。') +
+        group('今天尝试过', events('attempt'), '选错后，随时可以再试。') +
         group('今天记错牌的位置', todayFacts('turned'), '翻错位置不算算错。') +
         group('隔天再练', waiting, '今天没有到期的口诀。') +
         '</div>' +
-        '<p class="note">每栏按口诀去重。翻错牌不算算错。隔天第一次独立答对才记为「隔天还记得」，以后需要帮助会再安排复习。</p>' +
+        '<p class="note">每栏按口诀去重，同一句可能有几种经历。翻错牌不算算错。5.0 前的提示和改错记录保留在历史中，不推测完成方式。</p>' +
         '<div class="row">' +
         btn('close', '返回') +
         (data.warmup || waiting.length ? btn('practice:recall', warmLabel(), 'btn gold') : '') +
@@ -751,6 +862,50 @@
     if (!kingdomOpen() || !K.route(b)) return;
     goto('screening', K.library(data.kingdom, b, kingdomUI));
   }
+  // 进入安全路段前已结算题目。重新打开只恢复过桥动画，不再判题或发奖。
+  function mountCrossing(root, spec, chapter, done) {
+    const lab = !!chapter, cp = run;
+    const island = lab ? K.route(chapter).island : islandOf(cp.n);
+    $('#notice').classList.remove('show');
+    root.querySelector('.encounter')?.remove();
+    rescue = Rescue.mount(root, spec, {
+      art: src, kid: data.kid, mode: lab ? 'lab' : 'field', reduced: data.reduced,
+      sound: name => S.play(name), speak: data.read && !data.muted ? speak : null,
+      touch: () => study.touch(), resolved: spec.manual,
+      ready: () => (lab ? panel === 'starlab' : !panel) && cp === run,
+      onResolve(manual) {
+        study.tick();
+        spec.manual = manual;
+        const newBridge = Trail.assist(data.trail, spec, island, manual);
+        if (manual && !lab && !cp.chapter) {
+          const q = cp.qs[spec.idx];
+          if (data.recalls[q.key]?.day === StudyTime.day()) data.recalls[q.key].assisted = true;
+        }
+        if (newBridge) celebrate(14);
+        save();
+      },
+      done() {
+        rescue = null;
+        quiet();
+        done();
+      }
+    });
+    study.touch();
+  }
+  function openCrossing() {
+    const cp = run;
+    field.pause(true);
+    mountCrossing($('.field'), cp.crossing, 0, () => {
+      delete cp.crossing;
+      save();
+      field.pause(false);
+      toggleAuto(autoOn);
+      // 暂停世界时按住的方向仍然有效，不要求孩子松手重按。
+      for (const key of ['left','right','attack','jump'])
+        if ($('.control-bar .pressed[data-do="' + key + '"]')) field.key(key,true);
+      study.touch();
+    });
+  }
   function showStars(a, b, after, continueLabel, back) {
     if (!kingdomOpen() || panel || !K.route(b) || !Number.isInteger(a) || a < 1 || a > 9) return;
     study.tick();
@@ -765,9 +920,36 @@
       clearModal();
       S.music(page === 'field' ? fieldMusic(run) : page === 'victory' ? 'end' : 'home');
     };
-    modalBack = () => { leave(); back?.(); };
+    const voyage = page === 'field' && run?.chapter === b ? run : null;
+    const q = { kind: 'advanced', a, b, answer: a * b };
+    let used = !!voyage?.bridgeUsed;
+    const lessonNote = name => {
+      const viewed = data.trail.log[Trail.key(q)]?.view === StudyTime.day();
+      Trail.note(data.trail,q,name === 'solo' && viewed ? 'help' : name);
+      save();
+    };
+    const starBridge = (spec, finish) => {
+      used = true;
+      if (voyage) {
+        voyage.bridgeUsed = true;
+        voyage.labBridge = spec;
+        save();
+      }
+      mountCrossing($('.starlab'), spec, b, () => {
+        if (voyage) { delete voyage.labBridge; save(); }
+        finish();
+      });
+    };
+    modalBack = () => {
+      rescue?.destroy();
+      rescue = null;
+      leave();
+      back?.();
+    };
     lesson = window.SproutStarLab.open({
       root: layer, art: src, a, b, reduced: data.reduced, continueLabel,
+      report: lessonNote, crossing: starBridge, canBridge: () => !used, autoBridge: !!voyage,
+      pendingBridge: voyage?.labBridge,
       sound: name => S.play(name),
       speak: data.read && !data.muted ? speak : null,
       done() {
@@ -777,8 +959,10 @@
         save();
       },
     });
-    const q = { kind: 'advanced', a, b, answer: a * b };
-    attachHelp($('.lab-coach'), q, () => lesson.complete());
+    attachHelp($('.lab-coach'), q, () => {
+      lessonNote('help');
+      lesson.complete();
+    });
     study.touch();
   }
   function openStarChest() {
@@ -842,7 +1026,8 @@
       'map',
       art('field', 'sky') +
         dust() +
-        header('冒险地图', 'home', kingdomOpen() ? btn('kingdom', art('crown') + '9 × 19', 'btn gold kingdom-entry', '进入星狮王国 9 × 19 进阶篇') : counter()) +
+        header('冒险地图', 'home', '<div class="map-links">' + btn('footprints', art('dragon') + '足迹', 'btn small') +
+          (kingdomOpen() ? btn('kingdom', art('crown') + '9 × 19', 'btn gold kingdom-entry', '进入星狮王国 9 × 19 进阶篇') : counter()) + '</div>') +
         `<div class="route">
  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" fill="none" stroke="#397d9b80" stroke-width="1.4" stroke-linecap="round"/><path d="${path}" fill="none" stroke="white" stroke-width=".85" stroke-dasharray=".75 1.65" stroke-linecap="round"/></svg>
  ${points
@@ -852,7 +1037,7 @@
      const active = !locked && i === islandOf(data.checkpoint?.n || nextLevel()) - 1;
      return btn(
        'island:' + (i + 1),
-       art('isle' + (i + 1), 'island-img') +
+       art('isle' + (i + 1), 'island-img') + Trail.stamp(data.trail,i+1) +
          `<i>${locked ? svg('lock') : completed === 3 ? svg('check') : i + 1}</i><span>${islands[i]}</span>`,
        'island' + (locked ? ' locked' : '') + (active ? ' current' : ''),
        islands[i] + ' ' + (locked ? '尚未解锁' : completed + '/3关'),
@@ -1117,7 +1302,7 @@
     const kinds = ['calc', 'story', 'array', 'missing', 'pattern'];
     const pairs = mode === 'facts' ? Array.from({ length: 9 }, (_, i) => [bookNum, i + 1]) : allFacts;
     const qs = short
-      ? review.warmup(data.recalls, StudyTime.day(), mode === 'bonus', data.facts)
+      ? Trail.warmup(review.warmup(data.recalls, StudyTime.day(), mode === 'bonus', data.facts), data.trail)
       : mode === 'weak'
         ? review.practice(weak(), data.facts, data.recalls, StudyTime.day())
         : shuffled(pairs)
@@ -1234,7 +1419,11 @@
     const attack = $('[data-do="attack"]');
     attack.querySelector('img').src = src(item.icon);
     attack.style.setProperty('--aura', item.color);
-    attack.setAttribute('aria-label', '攻击，按住连发' + item.name);
+    const style = meleeStyle(gear);
+    const action = { sword:'挥剑', hammer:'重砸', crescent:'挥刃', vortex:'旋风', drill:'连钻', spike:'针刺' }[style];
+    attack.querySelector('span').textContent = action || '攻击';
+    attack.setAttribute('aria-label', item.name + (action ? '，近战，按住连续' + action : '，攻击，按住连发'));
+    $('.gear-cycle').title = (action ? '近战 · ' : '远程 · ') + item.tip + '（K 换武器）';
     $('.field').classList.toggle('low-life', hp === 1);
   }
   function combatChange(type, stats, detail) {
@@ -1322,6 +1511,7 @@
       sound: name => S.play(name),
       speak: data.read && !data.muted ? speak : null,
       changed() {
+        if (mark) Trail.note(data.trail, q, 'view');
         if (mark && !puzzle.assisted) {
           run.assists.push(run.idx);
           puzzle.assisted = true;
@@ -1388,7 +1578,7 @@
     if (enabled) meter.dataset.slow = active ? 'active' : 'ready';
     else delete meter.dataset.slow;
   }
-  function bossCue({ cue, phase, combo, move, nextMove, kind }) {
+  function bossCue({ cue, phase, combo, move, nextMove, kind, gear, countered }) {
     const meter = $('.boss-meter');
     meter.dataset.state = cue;
     meter.dataset.combo = String(combo || 0);
@@ -1402,6 +1592,7 @@
     else if (phase === 'rest' && combo === 1) call.textContent = '接着躲' + label(nextMove);
     else if (phase === 'warn') call.textContent = (combo ? '连招' + count + ' · ' : '准备躲') + label(move);
     else call.textContent = phase === 'attack' ? '出招中' : '护盾中';
+    window.BossDojo.guide(call, { cue, phase, combo, move, nextMove, gear, countered });
   }
   function bossHit(remaining) {
     run.remaining = remaining;
@@ -1452,7 +1643,7 @@
     if (!autoOn) X.tune(data.expedition, false);
     if (run.boss && detail?.boss) {
       run.bossLosses = Math.min(2, (run.bossLosses || 0) + 1);
-      run.missedAttack = { move: detail.move, combo: detail.combo };
+      run.missedAttack = window.BossDojo.capture(detail);
     }
     run.battle.hp = 0;
     delete run.position;
@@ -1464,7 +1655,7 @@
   function gameOver(reason) {
     const cliff = reason === 'fall';
     const coach = canCoach(run);
-    const bossTip = '看到「跳！」就起跳，等「反击！」再攻击。<br>选小芽慢动作，躲招时会慢一点。';
+    const bossTip = coach ? window.BossDojo.tip(run.missedAttack, run.battle.gear) : '看到「跳！」就起跳，等「反击！」再攻击。<br>选小芽慢动作，躲招时会慢一点。';
     const roadTip = (cliff ? '快到边缘再跳，空中还能接着跳。' : '看到叹号就跳开，按住攻击键就能连续施法。') +
       '<br>' + (X.aid(data.expedition) > 0 ? '小芽来帮忙，下一次会多留一点准备时间。' : '六六，收集的星星已经存好啦！');
     modal(
@@ -1481,7 +1672,7 @@
     );
   }
   function canCoach(cp) {
-    return cp?.boss && cp.lost && cp.bossLosses === 2 && window.BossDojo?.valid(cp.missedAttack);
+    return cp?.boss && cp.lost && cp.bossLosses >= 1 && window.BossDojo?.valid(cp.missedAttack);
   }
   function coach() {
     if (panel !== 'retry' || !canCoach(run) || !field?.arenaArt) return;
@@ -1499,6 +1690,7 @@
       wave: run.wave,
       royal: K.royal(run),
       attack: run.missedAttack,
+      gear: run.battle.gear,
       back: () => gameOver(run.lost),
       retry: () => launch(run.n, false, true, run.chapter),
     });
@@ -1511,6 +1703,7 @@
         ...(cp.chapter ? { factor: cp.factor, watched: cp.watched } : {}),
         qs: cp.qs,
         rain: cp.rain,
+        bridgeUsed: !!cp.bridgeUsed,
         coins: cp.coins.slice(),
         earned: cp.earned,
         paid: cp.paid.slice(),
@@ -1554,7 +1747,7 @@
       atGate: false,
     };
   }
-  async function launch(n, restart = false, retryNow = false, chapter = 0) {
+  async function launch(n, restart = false, retryNow = false, chapter = 0, trackId = '') {
     if (chapter && (!K.available(data, chapter) || K.route(chapter).n !== n)) return;
     // 两篇各保留一个断点。刷新或导入后仍能选择陪练。
     const slot = chapter ? 'voyage' : 'checkpoint';
@@ -1570,6 +1763,14 @@
     checkpoint.battle ??= freshCombat();
     checkpoint.paid ??= previousPayouts(checkpoint);
     Rain.prepare(checkpoint, data);
+    if (trackId && !chapter) {
+      const index = checkpoint.qs.findIndex(q => q.key === trackId);
+      if (index >= checkpoint.idx && !checkpoint.boss && !checkpoint.rain.results[index] &&
+        !checkpoint.rain.hints.includes(index) && !checkpoint.rain.guides.includes(index)) {
+        checkpoint.rain.slots[index] = null;
+        checkpoint.target = index;
+      }
+    }
     const tutorial = n === 1 && !data.levels[1] && !checkpoint.idx && !checkpoint.paid[0] && !checkpoint.atGate;
     goto(
       'field',
@@ -1703,8 +1904,9 @@
             right: '按住 → 向右走',
             jump: touch ? '向右走，按住黄键过沟' : '向右走，按住空格过沟',
             rescue: touch ? '跟小芽跳！点 ↑' : '跟小芽跳！按空格',
-            attack: !touch ? '按住 J 攻击' : data.controls.autoAttack ? '靠近小怪自动打'
-              : data.controls.large ? '按住红键，滑到黄键跳' : '按住红色攻击键',
+            attack: data.controls.autoAttack ? '靠近小怪自动打' : meleeStyle(run.battle.gear)
+              ? (touch ? '靠近小怪，按住红键' : '靠近小怪，按住 J')
+              : !touch ? '按住 J 攻击' : data.controls.large ? '按住红键，滑到黄键跳' : '按住红色攻击键',
             go: '真棒！向右找宝箱',
           };
           if (step) screen.dataset.coach = step;
@@ -1808,7 +2010,7 @@
         },
       });
       gamePad = Pad.mount(canvas.parentElement, movement, fraction => {
-        if (panel || run?.lost || gates?.active()) return;
+        if (panel || rescue || run?.lost || gates?.active()) return;
         if (autoOn) toggleAuto(false);
         field.walkTo(fraction);
       }, data.controls);
@@ -1821,6 +2023,7 @@
       else {
         study.touch();
         toggleAuto(autoOn);
+        if (run.crossing && !run.boss) return openCrossing();
         if (run.boss && run.rain?.strike) toast('破盾成功！第一次击中有双倍威力');
         else if (run.bridgeLight && run.boss) {
           S.play('starlight');
@@ -1829,6 +2032,10 @@
         else if (run.boss && run.remaining > 0) {
           if (chapter) toast(K.royal(run) === 'cub' ? '王子要俯冲啦！' : '留意脚下的落点！');
           else toast('点亮起的按钮！');
+        }
+        else if (checkpoint.target != null && checkpoint.idx <= checkpoint.target) {
+          const q = checkpoint.qs[checkpoint.target];
+          toast('足迹任务　去第 ' + (checkpoint.target + 1) + ' 段找 ' + q.a + ' × ' + q.b + '！');
         }
         else if (returning) toast('欢迎回来，六六！从上次的地方继续吧。');
         else {
@@ -1892,7 +2099,7 @@
     }
   }
   function holdField() {
-    if (!field || run?.lost || run?.atGate || run?.remaining === 0 || panel) return false;
+    if (!field || rescue || run?.lost || run?.atGate || run?.remaining === 0 || panel) return false;
     gates?.cancel();
     study.pause();
     field.pause(true);
@@ -2074,6 +2281,7 @@
   function pause() {
     if (panel || !field || run?.lost) return;
     gates?.cancel();
+    rescue?.pause(true);
     study.pause();
     flush();
     field.pause(true);
@@ -2090,6 +2298,8 @@
   function rainReview() {
     const idx = latestGate();
     if (idx < 0) return;
+    Trail.note(data.trail, Rain.question(run,idx), 'view');
+    save();
     const roster = Pets.list(data,src);
     const teacher = roster.find(p => p.id === activeSpirit() && p.open) || roster[0];
     layer.replaceChildren();
@@ -2123,7 +2333,8 @@
   }
   function resume() {
     clearModal();
-    field?.pause(false);
+    if (rescue) rescue.pause(false);
+    else field?.pause(false);
     study.touch();
     toggleAuto(autoOn);
     S.music(fieldMusic(run));
@@ -2224,6 +2435,13 @@
       memory = q.kind === 'memory',
       preview = memory && !hidden;
     const done = run.result;
+    if (done && run.quick && !run.buddyUp && !run.waking && run.n && run.idx !== 2 && run.idx !== 4) {
+      modal('答对啦！', '<div class="reward"><b>' + art('star') + ' +' + (run.lastPrize ?? 2) +
+        '　' + q.a + ' × ' + q.b + ' = ' + q.a * q.b + '</b>' +
+        btn('continue','继续跑 ' + svg('right'),'btn gold next') + '</div>',
+        exitPuzzle, 'quick-prize', 'puzzle');
+      return;
+    }
     const hasHint = assisted || missed;
     if (bridgeQuest()) return mainBridge();
     if (machineQuest()) return machineRoom();
@@ -2283,6 +2501,7 @@
     );
   }
   function assist() {
+    Trail.note(data.trail, puzzle.q, 'view');
     if (!puzzle.assisted) {
       run.assists.push(run.idx);
       puzzle.assisted = true;
@@ -2313,6 +2532,7 @@
         run.wrong.push(run.idx);
         puzzle.missed = true;
       }
+      Trail.note(data.trail, q, 'attempt');
       puzzle.seen.push(i);
       run.seen = puzzle.seen;
       save();
@@ -2325,6 +2545,9 @@
       return;
     }
     const firstTry = !puzzle.assisted && !puzzle.missed;
+    run.quick = !!(firstTry && run.n && !run.chapter && run.idx !== 2 && run.idx !== 4 &&
+      (q.kind === 'calc' || q.kind === 'array') && progress(q.key).first > 0 &&
+      !machineQuest() && !bridgeQuest() && !starQuest() && !(run.n === 1 && run.idx === 1));
     study.tick();
     run.waking = q.key === '6x6' && !hasBuddy();
     const oldRank = buddyRank();
@@ -2342,7 +2565,13 @@
       }
       data.facts[q.key] = record;
       const day = StudyTime.day(), previous = data.recalls[q.key];
-      if (run === data.warmup && firstTry && previous?.day < day) {
+      const remembered = Trail.publish(data, q, firstTry, {
+        assisted: puzzle.assisted,
+        missed: puzzle.missed,
+        corrected: puzzle.missed && !puzzle.assisted,
+        turned: q.kind === 'memory' && run.faceUp,
+      });
+      if (run === data.warmup && remembered) {
         (run.remembered ??= []).push(q.key);
         if (run.qs.length === 1) {
           const yesterday = new Date();
@@ -2350,11 +2579,6 @@
           run.yesterday = previous.day === StudyTime.day(yesterday);
         }
       }
-      review.record(data.recalls, q, firstTry, day, {
-        assisted: puzzle.assisted,
-        missed: puzzle.missed,
-        turned: q.kind === 'memory' && run.faceUp,
-      });
       if (firstTry && hasBuddy() && data.buddyFacts.length < 9 && !data.buddyFacts.includes(q.key))
         data.buddyFacts.push(q.key);
     }
@@ -2398,6 +2622,12 @@
     const q = Rain.question(run, idx);
     const event = Rain.settle(run, data, lane);
     const {win, result, fresh, combo} = event;
+    if (fresh && result === 'pass') Trail.note(data.trail, q, 'skip');
+    if (fresh && run.chapter && result !== 'pass') {
+      const event = result === 'miss' ? 'attempt' : result === 'hit' &&
+        data.trail.log[Trail.key(q)]?.view !== StudyTime.day() ? 'solo' : 'help';
+      Trail.note(data.trail, q, event);
+    }
     if (fresh && result !== 'pass' && !run.chapter) {
       const row = progress(q.key);
       row.total++;
@@ -2408,16 +2638,20 @@
           data.buddyFacts.push(q.key);
       } else { row.streak = 0; row.miss++; }
       data.facts[q.key] = row;
-      review.record(data.recalls, q, win, StudyTime.day(), {
-        assisted: result === 'help', missed: result === 'miss',
-      });
+      Trail.publish(data, q, win, { assisted: result === 'help', missed: result === 'miss' });
     }
     if (win) {
       if (combo === 3) run.battle.rainShield = true;
       field.rainbowBoost(combo === 3);
     }
     // 岔路永远畅通。与开箱共用下一段及存档流程，不写入已领取的宝箱奖励。
-    gates.finish(event);
+    const spec = fresh && result === 'miss' && !run.bridgeUsed && q.kind !== 'missing' &&
+      Rescue.plan(q.a, q.b, event.choice);
+    if (spec) {
+      run.bridgeUsed = true;
+      run.crossing = { ...spec, idx };
+    } else if (fresh && (result === 'miss' || event.hinted || event.guided)) Trail.note(data.trail, q, 'view');
+    gates.finish(event, !!spec);
     delete run.position;
     delete run.route;
     run.nextPower = run.chapter ? 'magnet' : '';
@@ -2438,6 +2672,7 @@
     run.idx++;
     run.atGate = false;
     run.result = false;
+    delete run.quick;
     delete run.flipped;
     delete run.faceUp;
     delete run.seen;
@@ -2469,6 +2704,7 @@
       if (data.expedition.form === 'rainbow') field.dress('rainbow');
       study.touch();
       toggleAuto(autoOn);
+      if (run.crossing) return openCrossing();
       if (fromGate) return;
       if (run.chapter) {
         if (run.idx === 3) toast('星阵点亮！带上彩虹冲刺吧！');
@@ -2609,7 +2845,7 @@
     const friends = X.creatures.filter(c => run.newFriends?.includes(c.id));
     const row = run.qs.map((q,i) => {
       const gate = {hit:'彩虹门选对啦', pass:'彩虹门路过', miss:'再记一记', help:'跟着提示走'}[run.rain?.results[i]];
-      const note = gate || (run.wrong.includes(i) ? '改对啦' : run.assists.includes(i) ? '借提示完成' : '自己想出来');
+      const note = gate || (run.assists.includes(i) ? '借提示完成' : run.wrong.includes(i) ? '自己改对' : '自己想出来');
       return btn('chant:' + i, '<b>' + q.a + ' × ' + q.b + ' = ' + (q.a*q.b) + '</b><span>' +
         L.rhyme(q.a,q.b) + '</span><small>' + note + '</small>' + svg('sound'), 'story-line');
     });
@@ -2627,7 +2863,7 @@
   <div class="seal">${art('photo', 'real-photo', '六六的照片')}${art('cup')}</div>
   <h3>九九乘法冒险家</h3>
   <h4>授予　<b>六六</b></h4>
-  <p>你穿过 9 座浮岛，跑完了 135 段路，<br>用 45 句乘法口诀点亮了星辉城堡。</p>
+  <p>你穿过 9 座浮岛，跑完了 135 段路，<br>点亮星辉城堡，独立答对 ${covered()} 句口诀！</p>
   <div class="postmarks">${times(9, (i) => art('isle' + (i + 1)))}</div>
   <p>遇到难题时，你愿意停下来想一想，再试一次。<br>这就是冒险家最了不起的本领！</p>
   <div class="sign">${hero('jump')} 星芽奇旅 · 星辉城堡</div>
@@ -2711,6 +2947,7 @@
         };
     }
     d.recalls = review.clean(raw.recalls, d.facts);
+    d.trail = Trail.clean(raw.trail, d.facts);
     d.buddyFacts = [...new Set(Array.isArray(raw.buddyFacts) ? raw.buddyFacts : [])]
       .filter((k) => typeof k === 'string' && /^[1-9]x[1-9]$/.test(k) && d.facts[k]?.first)
       .slice(0, 9);
@@ -2764,6 +3001,13 @@
         saved.chapter = c.chapter;
         saved.factor = c.factor;
         saved.watched = c.watched === true || c.idx > 2;
+        if (c.labBridge && saved.atGate && saved.idx === 2 && !saved.watched) {
+          const spec = Rescue.plan(saved.factor,saved.chapter,c.labBridge.choice);
+          if (!spec) throw Error();
+          saved.labBridge = spec;
+          if (typeof c.labBridge.manual === 'boolean') saved.labBridge.manual = c.labBridge.manual;
+          saved.bridgeUsed = true;
+        }
         if (saved.flipped) throw Error();
       }
       if (c.faceUp === true && saved.flipped && qs[saved.idx].kind === 'memory') saved.faceUp = true;
@@ -2774,6 +3018,17 @@
       if (n) {
         saved.n = n;
         Rain.restore(saved, c.rain, d);
+        if (!advanced && c.target != null) saved.target = num(c.target,4);
+        if (c.bridgeUsed === true) saved.bridgeUsed = true;
+        if (c.crossing && !c.boss && !c.lost && !saved.atGate && saved.idx > 0) {
+          const idx = saved.idx - 1, q = Rain.question(saved, idx);
+          const spec = Rescue.plan(q.a, q.b, c.crossing.choice);
+          if (!spec || saved.rain?.results[idx] !== 'miss' || q.kind === 'missing' ||
+            !saved.rain.slots[idx]?.options.includes(spec.choice)) throw Error();
+          saved.crossing = { ...spec, idx };
+          if (typeof c.crossing.manual === 'boolean') saved.crossing.manual = c.crossing.manual;
+          saved.bridgeUsed = true;
+        }
         saved.newFriends = X.creatures.map(m => m.id).filter(id => Array.isArray(c.newFriends) && c.newFriends.includes(id));
         if (n === 1 && saved.idx === 2 && qs[2].key === '2x3' && c.single?.a === 1 && c.single.b === 3) {
           saved.single = L.make(1,3,c.single.kind,c.single.storyId);
@@ -2795,11 +3050,16 @@
           if (advanced && saved.wave === 1 && !K.cleared(d.kingdom, c.chapter)) d.kingdom.princePaid = c.chapter;
           if (c.bossLosses && window.BossDojo?.valid(c.missedAttack)) {
             saved.bossLosses = num(c.bossLosses, 2);
-            saved.missedAttack = { move: c.missedAttack.move, combo: c.missedAttack.combo };
+            saved.missedAttack = window.BossDojo.capture(c.missedAttack);
           }
         }
         saved.paid =
           Array.isArray(c.paid) && c.paid.length === 5 ? c.paid.map((x) => num(x, 2)) : previousPayouts(saved);
+        if (c.quick === true && saved.result && saved.firstTry && !advanced && [0,1,3].includes(saved.idx) &&
+            !window.Machines.match(saved) && !(saved.n === 7 && saved.idx === 3)) {
+          saved.quick = true;
+          saved.lastPrize = num(c.lastPrize ?? 2, 2);
+        }
         saved.healed = !!c.healed;
         if (saved.healed) saved.healCount = c.healCount === 2 ? 2 : 1;
         if (c.lost === 'hurt' || c.lost === 'fall') saved.lost = c.lost;
@@ -3027,6 +3287,16 @@
         break;
       case 'reset':
         replaceData(defaults(), true);
+        break;
+      case 'footprints':
+        footprints();
+        break;
+      case 'track':
+      case 'confirmTrack':
+        track(arg,name === 'confirmTrack');
+        break;
+      case 'transfer':
+        transfer(arg);
         break;
       case 'report':
         report();
@@ -3339,7 +3609,12 @@
     KeyJ: 'attack',
   };
   function movement(code, down) {
+    if (field && down && code === 'right' && panel === 'puzzle' && run?.result && $('.quick-prize')) forward();
     if (!field || panel || run?.lost) return;
+    if (rescue) {
+      if (code === 'jump' && down) rescue.jump();
+      return;
+    }
     if (down && (code === 'right' || code === 'left') && autoOn && !gates?.active()) toggleAuto(false);
     field.key(code, down);
   }
@@ -3385,6 +3660,12 @@
     }
     if (panel === 'puzzle') {
       if (e.repeat) return;
+      if (['ArrowRight','KeyD'].includes(e.code) && run.result && $('.quick-prize')) {
+        e.preventDefault();
+        forward();
+        gamePad?.keyboard(e.code,'right',true);
+        return;
+      }
       if (/^[123]$/.test(e.key)) {
         const i = Number(e.key) - 1;
         if (!run.result && bridgeQuest()) $('.bridge-quest [data-bridge="pick' + i + '"]')?.click();
@@ -3406,10 +3687,15 @@
         $('.vault [data-solve="' + (Number(e.key) - 1) + '"]')?.click();
       return;
     }
+    if (rescue && ['KeyM','KeyV','KeyE','KeyK'].includes(e.code)) return;
     if (page === 'field' && !e.repeat && ['KeyM', 'KeyE', 'KeyV'].includes(e.code)) {
       e.preventDefault();
       if (e.code === 'KeyV') openAtlas();
       else enterVault(e.code === 'KeyM');
+      return;
+    }
+    if (page === 'bridge' && !e.repeat && /^[123]$/.test(e.key)) {
+      view.querySelectorAll('.br-choice')[Number(e.key) - 1]?.click();
       return;
     }
     if (page === 'field' && e.code === 'KeyK') {

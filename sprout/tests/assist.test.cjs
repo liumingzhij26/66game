@@ -207,8 +207,13 @@ test('辅助攻击开关即时生效，仅在看得见且靠近小怪时出手�
   field.key('right', false);
   run(250);
   assert.equal(casts(), 0);
-  const x = hero.x;
+  // 沟对面挥不到。靠近后才能触发近战辅助，缩壳时仍等它露头。
   controls.autoAttack = true;
+  run(70);
+  assert.equal(casts(), 0);
+  const x = hero.x = fight.state().monsters[0].x - 85;
+  hero.y = fight.state().monsters[0].tile.y;
+  hero.on = fight.state().monsters[0].tile;
   const target = fight.state().monsters[0];
   target.armored = true;
   run(30);

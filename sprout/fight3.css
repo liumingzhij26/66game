@@ -23,6 +23,16 @@
   background: linear-gradient(#8f3877, #5a2364);
   border-color: #ffcfdd;
 }
+.boss-meter[data-state='guard'] ~ .control-bar .battle-call[data-defense='done'] {
+  background: #026969;
+  border-color: #b4fff6;
+}
+.boss-meter[data-state='jump'] ~ .control-bar:has(.battle-call[data-defense='now']) [data-do='attack'] {
+  opacity: 1;
+  outline: .14em solid #8ffff2;
+  outline-offset: .05em;
+  filter: drop-shadow(0 0 .3em #36ffe0);
+}
 .boss-help {
   display: flex;
   align-items: center;
