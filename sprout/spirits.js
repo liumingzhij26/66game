@@ -13,7 +13,8 @@
     return [
       { id: 'prince', name: '小龙王子', src: window.SpiritArt.prince(), open: true, how: '初始免费' },
       guardian('rex', '熔岩龙王', 1),
-      guardian('drake', '寒冰翼龙', 2),
+      // 保留旧角色标识，让天凤沿用玩家的随行选择、默契和故事记录。
+      guardian('drake', '寒冰天凤', 2),
       guardian('griffin', '金羽狮鹫', 3),
       royal('king', '日耀狮王', 13),
       royal('cub', '小星王子', 19),
@@ -37,7 +38,11 @@
         portrait(p, 'spirit-face') + '<strong>' + p.name + '</strong>' +
         '<span>' + badge + label + '</span></button>';
     }).join('');
-    const call = active ? '<button type="button" data-spirit="">让它休息</button>'
+    const phoenix = id === 'drake';
+    const palm = phoenix
+      ? '<svg viewBox="0 0 48 48" aria-hidden="true" fill="currentColor"><path d="M13 24V9a3 3 0 0 1 6 0v12h1V5a3 3 0 0 1 6 0v16h1V7a3 3 0 0 1 6 0v15h1V12a3 3 0 0 1 6 0v17a15 15 0 0 1-28 8L4 24c-2-4 3-7 6-3l3 4Z"/></svg>'
+      : paw;
+    const call = active ? '<button type="button" data-spirit="">让' + (phoenix ? '她' : '它') + '休息</button>'
       : '<button type="button" data-join>带上它</button>';
     const html = `
       <button type="button" class="pet-volume" data-play="voice"></button>
@@ -50,7 +55,7 @@
             ${art('cloud', 'spirit-cloud')}
             <button type="button" class="spirit-star" data-play="pet" aria-label="摸摸${featured.name}的头">
               <canvas width="480" height="420"></canvas>
-              <span class="paw-target" hidden>${paw}</span>
+              <span class="paw-target${phoenix ? ' phoenix-palm' : ''}" hidden>${palm}</span>
             </button>
             <div class="pet-sparks" aria-hidden="true"></div>
           </div>
@@ -63,7 +68,7 @@
           </div>
           <div class="pet-actions">
             <button type="button" data-play="pat">${art('heart')}摸摸头</button>
-            <button type="button" data-play="high">${paw}击个掌</button>
+            <button type="button" data-play="high">${palm}击个掌</button>
             <button type="button" data-play="chat">${chat}聊一聊</button>
           </div>
           <div class="pet-replies" hidden></div>

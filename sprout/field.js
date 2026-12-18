@@ -10,6 +10,8 @@
   const step = 1 / 120;
   const gateReach = 45;
   const runway = 1280;
+  // 停在两条桥面分开的地方之前，选完门仍留有完整的变道距离。
+  const bridgeWait = 460;
   const biomes = [
     // 草坪色、飘落物、迎风旗
     ['transparent', '#c1ec52', '#19b897'],
@@ -236,7 +238,7 @@
       return clamp(
         Math.round(x),
         max(road.start - 116, tile.x + 28),
-        min(tile.end - 28, road.gate - gateReach - 1),
+        min(tile.end - 28, road.gate - gateReach - (road.forkStart ? bridgeWait : 1)),
       );
     }
     const restored = !pending && restoreTile(cfg.position);
@@ -629,7 +631,7 @@
       const slot = cfg.rainbows[index];
       fork = {
         slot, x: road.gate - gateReach, y: road.landing.y,
-        lane: -1, age: 0, after: -1, guideTime: 0, rise: 0, cloud: 0, settle: 0, held: false,
+        lane: -1, age: 0, after: -1, guideTime: 0, rise: 0, settle: 0, held: false,
       };
       lastFloor = road.landing;
       lastX = road.forkStart;
@@ -646,7 +648,7 @@
         hitStop = shake = 0;
         painter.reset();
       }
-      cfg.onFork?.(index, keys.jump || keys.right);
+      cfg.onFork?.(index);
       if (slot.guide) guideLane();
     }
     function forkHold(hold) {
@@ -698,8 +700,7 @@
       }
       return {
         ...f.slot, art, x, y: f.y, camera, tw, th, lift, time, reduced, hero,
-        age: f.age, lane: f.lane, guideTime: f.guideTime, after: f.after, remaining: f.x - hero.x,
-        cloud: f.cloud,
+        age: f.age, lane: f.lane, guideTime: f.guideTime, after: f.after,
       };
     }
     function stepFork(dt) {
@@ -708,16 +709,16 @@
       if (f.held) return;
       if (f.slot.guide) f.guideTime += dt;
       f.settle = max(0, f.settle - dt);
-      // 没选也会安全通过，选好后快跑入门。最后几步选中仍会等切道动作完成。
-      const remaining = f.x - p.x;
+      // 跑到桥头平滑刹停，等明确选门。自动前进、飞行和反复跳跃都不算答案。
+      const waiting = f.lane < 0;
+      const end = waiting ? f.x - bridgeWait : f.x;
+      const remaining = max(0, end - p.x);
       const pace = runway / f.slot.seconds * (f.slot.slow ? 0.7 : 1);
-      const speed = f.lane < 0 ? pace : min(846, 370 + remaining * 0.8);
-      p.dx = min(approach(p.dx, speed, 1260 * dt), remaining / max(dt, f.settle + dt));
-      p.x = min(f.x, p.x + p.dx * dt);
+      const speed = waiting ? min(pace, Math.sqrt(2 * 1260 * remaining)) : min(846, 370 + remaining * 0.8);
+      p.dx = min(approach(p.dx, speed, 1260 * dt), remaining / (f.settle + dt));
+      p.x = min(end, p.x + p.dx * dt);
       p.stride += p.dx * dt * 0.021;
       f.rise = approach(f.rise, f.lane === 0 ? 1 : 0, dt / 0.28);
-      // 还没选门时由小云托着从中间飞过。仅改变演出位置，不改脚下的安全平台与存档落点。
-      f.cloud = approach(f.cloud, f.lane < 0 ? clamp((450 - remaining) / 225, 0, 1) : 0, dt / 0.25);
       const rel = p.x - min(f.x, camera + tw * 0.68);
       const upper = window.SproutGateArt?.upper?.(rel) ?? -180;
       const y = f.y + upper * f.rise * f.rise * (3 - 2 * f.rise);
@@ -911,6 +912,7 @@
         }
       }
       if (hero.x >= road.gate - gateReach) {
+        if (road.forkStart && (!fork || fork.lane < 0)) return;
         pending = true;
         // A flying player can touch the chest before landing. Store the same
         // foothold used when restoring a pending question.
@@ -1643,9 +1645,6 @@
     }
     function key(code, down) {
       if (!running || paused || pending || lost || (winning && code !== 'attack') || !(code in keys)) return;
-      if (fork && down && !keys[code] && (code === 'jump' || code === 'right')) {
-        if (pickLane(code === 'jump' ? 0 : 1) && code === 'jump' && fork.x - hero.x > 350) jump();
-      }
       if (down && (code === 'left' || code === 'right' || code === 'auto')) target = null;
       if (code === 'attack' && down && !keys.attack) attackBuffer = 0.07;
       if (code === 'jump' && down && !keys.jump && !fork) queueJump();

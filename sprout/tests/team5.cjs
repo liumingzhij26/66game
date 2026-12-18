@@ -60,7 +60,9 @@ async function test(b) {
   assert.equal(pending.facts['4x6'].miss,1);
   assert.equal(pending.trail.log['4x6'].correct,undefined);
   assert.equal(pending.checkpoint.battle.hp,cp.battle.hp);
-  await shot('cross');await act('pause');await step('',130);
+  await shot('cross');await step('',160);
+  assert.deepEqual((await read()).checkpoint.crossing,pending.checkpoint.crossing,'主线星桥需亲自操作或请小龙接力');
+  await act('pause');await step('',130);
   assert.deepEqual((await read()).checkpoint.crossing,pending.checkpoint.crossing);
   await act('home');await act('report');await act('recall');
   assert.match(await p.locator('.recall-list').innerText(),/今天自己改对 · 0 句/);
@@ -96,6 +98,8 @@ async function test(b) {
   await act('start');await act('voyage:19');await ready();await step('.starlab');
   await hit('[data-lab=try]');await hit('[data-lab=pick][value="162"]');await shot('adv-cross');
   assert.equal(await p.locator('.sr-col').count(),19);
+  await step('',160);
+  assert.equal(await p.locator('.star-rescue:not([data-result])').count(),1,'进阶星桥不能超时放行');
   await p.reload();await act('start');await ready();await hit('[data-rescue=jump]');await step('',24);
   assert.match(await p.locator('.lab-product').innerText(),/171/);
   await hit('[data-lab=continue]');

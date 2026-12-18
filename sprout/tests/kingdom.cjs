@@ -1,5 +1,5 @@
 // node sprout/tests/kingdom.cjs [index.html]。旧存档只预置前 26 关，最后一关和进阶篇由实际游戏推进。
-// SPROUT_RAINBOW=1 交替主动选门与直接通过，核对奖励和九九篇学习记录。
+// SPROUT_RAINBOW=1 交替独立选门和提示后选门，核对奖励和九九篇学习记录。
 'use strict';
 const { chromium, webkit } = require('./browser.cjs');
 const { resolve } = require('node:path');
@@ -62,7 +62,13 @@ async function play(browser) {
   await hit('level:27');
   await ready();
   for (let i=0;i<5;i++){
-    if (rainbow && (await read()).checkpoint.rain.slots[i]) continue;
+    if (rainbow && (await read()).checkpoint.rain.slots[i]) {
+      await advance('[data-lane]');
+      const cp = (await read()).checkpoint;
+      assert.equal(cp.idx,i);
+      await click('[data-lane="'+cp.rain.slots[i].correct+'"]');
+      continue;
+    }
     await advance('.problem');
     const cp=(await read()).checkpoint;
     const q=cp.qs[i];
@@ -149,17 +155,16 @@ async function play(browser) {
       await advance('[data-lane]');
       const slot = (await read()).voyage.rain.slots[3];
       assert.equal(slot.options[slot.correct], a*b);
-      if (active) {
-        await click('[data-lane="'+slot.correct+'"]');
-        bonus += 5;
-      }
+      if (active) bonus += 5;
+      else await click('[data-gate=hint]');
+      await click('[data-lane="'+slot.correct+'"]');
     }
     await advance('.boss-meter');
     await ready();
     const waves = b < 16 ? 1 : 2;
     const hp = b < 13 ? 3 : b < 16 ? 4 : 5;
     const boss=(await read()).voyage;
-    if (rainbow) assert.equal(boss.rain.results[3], active ? 'hit' : 'pass');
+    if (rainbow) assert.equal(boss.rain.results[3], active ? 'hit' : 'help');
     assert.equal(boss.remaining,hp);
     assert.equal(boss.coins.length,25);
     const name=()=>page.locator('.boss-meter').innerText();
@@ -220,6 +225,10 @@ async function play(browser) {
   assert.equal(imported.checkpoint.n,1);
   await lab('skip');
   await lab('continue');
+  if (rainbow) {
+    await advance('[data-lane]');
+    await click('[data-lane="'+(await read()).voyage.rain.slots[3].correct+'"]');
+  }
   await advance('.boss-meter');
   await ready();
   await advance('.coronation');

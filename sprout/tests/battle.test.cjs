@@ -425,7 +425,7 @@ test('守卫起手提示后可以跳跃闪避，站在场地两端也无法永�
   }
 });
 
-test('翼龙的 1、2、3 个橙圈在跳跃提示时锁定，冰球不会滑进两个橙圈之间', () => {
+test('天凤的 1、2、3 个橙圈在跳跃提示时锁定，冰球不会滑进两个橙圈之间', () => {
   for (const [difficulty, tier] of [1, 10, 19].entries()) {
     const w = arena(tier);
     const m = w.s.monsters[0];

@@ -94,6 +94,7 @@ async function play(page) {
       const state = await save();
       const cp = state.checkpoint;
       assert.deepEqual([cp.n, cp.idx, cp.atGate, cp.first], [n, i, !slot, i], '第 ' + n + ' 关题目顺序有误');
+      if (i && slots[i-1]) assert.equal(cp.rain.results[i-1], 'hit', '上一道彩虹门应记录独立答对');
       const sightings = cp.discoveries.filter(id => Math.floor(id / 8) === i);
       assert.equal(sightings.length, n % 3 ? 2 : 3,
         `第 ${n} 关第 ${i+1} 段遇见的小怪有遗漏，已记录 ${sightings}`);
@@ -106,6 +107,9 @@ async function play(page) {
       assert.equal(q.answer, q.kind === 'missing' ? q.b : q.a * q.b);
       expected[q.key] = (expected[q.key] || 0) + 1;
       if (slot) {
+        assert.equal(cp.rain.results[i], null, '未点选不能结算彩虹门');
+        const math = (await page.locator('.rainbow-math').innerText()).replace(/\s/g, '');
+        assert.equal(math, q.equation.replace('□', '?').replace(/\s/g, ''), '题牌须正确区分求积和找因数');
         const choices = (await page.locator('.rainbow-run [data-lane]').allTextContents()).map(Number);
         assert.equal(choices.length, 2);
         assert.equal(choices.indexOf(q.answer), slot.correct);

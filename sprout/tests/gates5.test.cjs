@@ -43,11 +43,10 @@ test('九座岛与进阶每一关都给出相邻组数的求积门，不改已�
   assert.equal(JSON.stringify(run.rain), JSON.stringify(old));
 });
 
-test('首次路过或让灵宠代选保留教学，自己点门结束教学', () => {
+test('未选或让灵宠代选保留教学，自己点门结束教学', () => {
   const {run, data, slot} = route(11);
-  const pass = R.settle(run, data, -1);
-  assert.equal(pass.choice, null);
-  assert.equal(pass.result, 'pass');
+  assert.equal(R.settle(run, data, -1), null);
+  assert.equal(run.rain.results[run.idx], null);
   assert.equal(data.gateLearned, false);
   const hit = R.settle(run, data, slot.correct);
   assert.equal(hit.choice, slot.options[slot.correct]);

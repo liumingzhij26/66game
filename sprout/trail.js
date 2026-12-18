@@ -9,7 +9,7 @@
     StudyTime.day(value + 'T12:00:00') === value;
   const key = q => q.b > 9 ? q.a + 'x' + q.b : Lessons.key(q.a, q.b);
   const events = ['view', 'attempt', 'help', 'correct', 'solo', 'skip', 'retained'];
-  // 乘云路过也会显示完整算式。它不计答题次数，但当天已见过答案。
+  // 旧存档里的乘云路过也显示过完整算式，保留当天的查看记录。
   const freshToday = (t,id,day = today()) => !events.some(name => t.log[id]?.[name] === day);
   function clean(input, facts) {
     const out = blank();

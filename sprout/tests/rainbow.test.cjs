@@ -46,7 +46,7 @@ test('27 关保留原口诀、机关、星桥、第三段选路和结尾，门�
   }
   assert.equal(count,50);
 });
-test('90 种星阵只在看完第 3 段之后提供一道可跳过的选门题，重载后不洗牌', () => {
+test('90 种星阵只在看完第 3 段之后提供一道必选的过桥题，重载后不洗牌', () => {
   const data = blank();
   for (let chapter=10; chapter<=19; chapter++) for (let factor=1; factor<=9; factor++) {
     const run = {...start(27),qs:[],chapter,factor};
@@ -66,7 +66,7 @@ test('90 种星阵只在看完第 3 段之后提供一道可跳过的选门题�
   }
   assert.equal(data.best,0);
 });
-test('连对跨关累积，重过同一扇门不会再发星，求助和自动路过不算独立作答', () => {
+test('连对跨关累积，重过同一扇门不会再发星，求助和无效输入不算独立作答', () => {
   const data=blank();
   for (let i=1;i<=5;i++) {
     const run=start(i+1);
@@ -86,7 +86,11 @@ test('连对跨关累积，重过同一扇门不会再发星，求助和自动�
   const run=start(2);
   R.prepare(run,data);
   run.idx=1;
-  assert.equal(R.settle(run,data,-1).result,'pass');
+  const before = JSON.stringify({run,data});
+  for (const lane of [-1,undefined,null,'1',2,0.5]) {
+    assert.equal(R.settle(run,data,lane),null);
+    assert.equal(JSON.stringify({run,data}),before);
+  }
   run.idx=3;
   const q=R.question(run,3);
   assert.ok(game.SproutPetHelp.unlock(data,q));
@@ -104,7 +108,11 @@ test('旧断点不改当前宝箱和已领取的题位，导入拒绝篡改的�
   const old=run.qs[1];
   R.prepare(run,data);
   assert.equal(run.rain.slots[1],null);
+  assert.equal(run.atGate,true);
   assert.equal(run.qs[1],old);
+  run.idx=3;
+  R.prepare(run,data);
+  assert.equal(run.atGate,false);
   const raw=JSON.parse(JSON.stringify(run.rain));
   const s=raw.slots[3];
   s.options[1-s.correct]=s.options[s.correct];
@@ -114,12 +122,14 @@ test('旧断点不改当前宝箱和已领取的题位，导入拒绝篡改的�
   assert.equal(legacy.rain.slots.filter(Boolean).length,0);
 });
 
-test('首次路过后重来仍能主动答题，领过星星再重跑时不会重复结算', () => {
+test('旧档曾经路过的门重来仍能主动答题，领过星星再重跑时不会重复结算', () => {
   const run=start(2), data=blank();
   R.prepare(run,data);
   run.idx=1;
   const correct=run.rain.slots[1].correct;
-  R.settle(run,data,-1);
+  const raw=JSON.parse(JSON.stringify(run.rain));
+  raw.results[1]='pass';
+  R.restore(run,raw,data);
   const answer=R.settle(run,data,correct);
   assert.equal(answer.prize,5);
   assert.equal(run.first,1);

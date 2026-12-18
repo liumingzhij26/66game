@@ -156,6 +156,10 @@
   color:#d46617;border:.22em solid white;box-shadow:0 .2em #bd5a17,0 0 1em #ffe345;
   animation:paw-thump 1s infinite ease-in-out;
 }
+.paw-target.phoenix-palm {
+  right:auto;left:1%;top:44%;width:3.8em;
+  background:linear-gradient(#8ef7ff,#38baff);color:#104799;box-shadow:0 .2em #1767af,0 0 1em #78efff;
+}
 .paw-target svg {width:74%;height:74%}
 @keyframes paw-thump {50%{transform:scale(1.12) rotate(-8deg)}}
 .pet-sparks {position:absolute;inset:0;pointer-events:none}

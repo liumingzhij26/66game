@@ -49,7 +49,7 @@ window.SproutPetLines = {
   drake: {
     greet: '六六，来踩新雪吧！',
     join: '雪花小队，出发！',
-    pat: '呀，冰角都暖了！',
+    pat: '呀，羽毛都暖啦！',
     pat2: '你的手心好暖呀！',
     high: '叮！送你一朵雪花！',
     tap: '别急，我陪你！',

@@ -38,34 +38,28 @@
         'M30 161 Q86 137 179 141 Q151 209 34 192Z',
       ],
     },
+    // 寒冰天凤沿用原来的角色标识。两翼分别绕肩膀转动，左侧手掌和袖子始终在羽翼前方。
     drake: {
+      farWing: [
+        97,
+        162,
+        'M0 0H76L87 111L91 117L99 124Q98 124 101 132L104 138L100 148L108 168L82 175L78 178Q75 173 59 171L53 165Q48 165 52 175L40 178Q32 183 45 187Q55 195 68 191L58 207L47 214L32 212L0 227Z',
+        null,
+        'M81 114Q104 129 112 170L88 188L54 209L60 175L84 163Z',
+      ],
       wing: [
-        266,
-        180,
-        'M253 137 L312 75 H411 V164 L358 178 L339 183 L315 213 Q299 187 262 172 L252 165 L265 165 L259 153 L264 139Z',
-        '#11315d',
-        'M234 193 L260 159 L291 184 L280 200Z',
+        243,
+        177,
+        'M281 0H420V193H380L349 200L338 209L332 215L331 230L310 233L309 244L290 245L261 224Q246 214 238 194L224 173Q243 174 251 161L264 150L274 135Z',
+        null,
+        'M263 141L280 161L282 204L256 209L233 194L217 169Z',
       ],
       tail: [
-        346,
-        289,
-        'M329 207 L376 178 L405 148 H424 V361 H378 Q346 282 317 278 L322 260Z',
-        '#183675',
-        'M303 262 Q349 281 363 323 L326 325Z',
-      ],
-      head: [
-        159,
-        171,
-        'M0 0 H282 L275 84 L246 109 L250 118 L244 128 L260 148 L251 148 L263 163 L248 157 L246 181 L198 201 L173 220 Q140 200 112 229 H0Z',
-        '#245a97',
-        'M58 210 Q116 110 204 121 L221 191 L131 244 L76 224Z',
-      ],
-      jaw: [
-        143,
-        189,
-        'M40 201 Q50 177 91 185 L115 181 Q143 161 151 192 Q148 220 81 225 L45 217Z',
-        '#251f4c',
-        'M43 200 Q62 181 147 181 L141 201 Q89 225 43 205Z',
+        244,
+        326,
+        'M241 314Q279 321 306 298L303 242L311 232L331 229L342 205L357 199L420 195V394H307L276 377L247 345L246 336Z',
+        null,
+        'M234 316L271 322L276 350L243 339Z',
       ],
     },
     griffin: {
@@ -201,10 +195,21 @@
       source.globalCompositeOperation = 'destination-out';
       source.fill(path);
       // 关节内侧的衬色只覆盖原有轮廓，张嘴、举爪、拍翅时不露底。
-      source.globalCompositeOperation = 'destination-over';
-      source.fillStyle = tint;
-      source.fill(new Path2D(patch));
       source.restore();
+      if (tint) {
+        source.save();
+        source.globalCompositeOperation = 'destination-over';
+        source.fillStyle = tint;
+        source.fill(new Path2D(patch));
+        source.restore();
+      } else {
+        // 凤凰的羽根有多层渐变。只在所有关节背后垫上原画，拍翼时不盖住羽毛。
+        const backing = parts.backing ||= sameSize();
+        backing.save();
+        backing.clip(new Path2D(patch));
+        backing.drawImage(image, 0, 0);
+        backing.restore();
+      }
     }
     parts.body = body.canvas;
     layers.set(image, parts);
@@ -282,8 +287,12 @@
       c.drawImage(bone.ctx.canvas, 0, 0);
       c.restore();
     }
+    if (rig.backing) c.drawImage(rig.backing.canvas, 0, 0);
     part(rig.tail, a.tail);
-    part(rig.wing, a.wing);
+    if (rig.farWing) {
+      part(rig.farWing, -0.61 * a.wing);
+      part(rig.wing, 0.77 * a.wing);
+    } else part(rig.wing, a.wing);
     c.drawImage(rig.body, 0, 0);
     part(rig.sprout, 0.18 * a.breath - 0.4 * a.wind);
     part(rig.hand, (key === 'rex' ? 0.38 : 0.3) * a.paw - 0.09 * a.breath);

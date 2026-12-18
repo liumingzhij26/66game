@@ -679,7 +679,7 @@
  <p>${art('kidjump')} 点「手机操作」可以去训练场。用儿童大按键时，左手滑动换方向，右手按住攻击滑到跳跃，边打边跳。</p>
  <p>${art('gear0')} 碰到发光的武器就能捡起，点武器名切换。近战要靠近再打，按住能连招。想隔着沟打，就换魔杖或枪。</p>
  <p>${art('gear8')} 点首页的「武器」就能进商店免费试招。第一件基础武器任选，攒金币可以进化。暂停后打开武器库，还能换回以前的招式。</p>
- <p>${art('gem')} 从第 2 关开始，彩虹门会替换部分宝箱。点数字，或按 1 选上门、2 选下门。也能跳上去，或松开再按向右走下路。直接路过也能继续。</p>
+ <p>${art('gem')} 从第 2 关开始，彩虹门会替换部分宝箱。看算式，点数字过桥。键盘按 1 选上门、2 选下门。桥头会等你选好，没想好就点提示。</p>
  <p>${art('star')} 独立选对得 5 颗星和 3 秒冲刺。连对 3 次得护盾，5 次迎来星星雨。提示免费，点灵宠可请它带路。过门后在暂停页能回看讲解。</p>
  <p>${art('dragon')} 刚好多一列或少一列时，点星柱或按跳跃，帮小龙修桥。小龙也能免费接力。隔天试试新故事，自己答对就能在桥上插旗！</p>
  <p>${petIcon()} 在「灵宠乐园」选伙伴。遇到难题，点「灵宠帮忙」让它带你一步步看。第一次花 3 颗星，再看同一题免费。</p>
@@ -688,7 +688,7 @@
  <p>${art('rex')} 走完 5 段路后挑战首领。看到「跳！」就起跳，看到「反击！」就攻击。连招要躲两次，打赢能拿金币买武器！</p>
  <p>${art('chest')} 第 3 段路开箱后自己选路。想吸星星就去花园，想滑翔得更远就走云路。</p>
  <p>${art('crown')} 九九表 27 关通关后，地图里会出现星狮王国。进阶宝箱自动打开，第 3 段会放一次乘法动画。看完就能继续。想挑战自己可以点「我来试试」。</p>
- <p>${petIcon()} 去灵宠乐园摸摸头、拍爪子、选故事。点亮四颗心，伙伴身边会有星光。路上点伙伴或按 H 就能打招呼。</p>
+ <p>${petIcon()} 去灵宠乐园摸摸头、击个掌、选故事。点亮四颗心，伙伴身边会有星光。路上点伙伴或按 H 就能打招呼。</p>
  <p>${art('gear5')} 在武器商店选下一种进化，进试炼连对三题就能免费升级。完成隔天挑战可半价进化一次，全靠自己答对就免费。勋章当天有效。</p>
  <p>${art('gear22')} 回风弯刀出招时看一看，交换两个数，乘积不变。主线连对三题，下一段星光爆裂和时光爆裂共多一次充能。</p>
  <p>${art('bag')} 首页有「更多」宝箱时，点一下就能找到九岛机关、变身图鉴和我的背包。大屏上可以直接点它们。</p>
@@ -1713,7 +1713,7 @@
   const fieldMusic = cp => cp?.chapter && cp.boss ? 'royal' : 'field';
   const guardians = [
     ['rex', '熔岩龙王'],
-    ['drake', '寒冰翼龙'],
+    ['drake', '寒冰天凤'],
     ['griffin', '金羽狮鹫'],
   ];
   function bossHUD() {
@@ -2031,9 +2031,9 @@
       field = window.createField(canvas, {
         friend:companion, bladePair:bladeFact,
         ...gates?.cfg,
-        onFork(i,held) {
+        onFork(i) {
           companion?.hide();
-          gates?.cfg.onFork(i,held);
+          gates?.cfg.onFork(i);
           if (!data.read && !data.gateLearned) Friends.play(data,activeSpirit(),'gate');
         },
         rainStrike: !!(run.boss && run.rain?.strike),
@@ -2172,7 +2172,10 @@
           if (idx !== run.idx) return;
           companion?.hide();
           voice.stop();
-          if (gates?.active() && run.rain.slots[idx]) return throughGate(lane);
+          if (run.rain?.slots[idx]) {
+            if (gates?.active()) throughGate(lane);
+            return;
+          }
           study.tick();
           run.atGate = true;
           delete run.position;
@@ -2437,7 +2440,7 @@
     $('#ability').innerHTML = run.power
       ? art(run.power === 'magnet' ? 'star' : run.power === 'wing' ? 'heart' : 'gem') + powerNames[run.power]
       : '';
-    if (!run.boss) $('.guide .how').style.visibility = run.idx > 0 ? 'hidden' : 'visible';
+    if (!run.boss) $('.guide .how').style.visibility = run.idx > 0 ? 'hidden' : '';
   }
   function toggleAuto(value) {
     autoOn = value;
@@ -2796,18 +2799,18 @@
     speak((guided ? '一起记一记。' : run.idx === 0 ? '六六，答对啦！' : '') + L.rhyme(q.a, q.b));
   }
   function throughGate(lane) {
-    study.tick();
     const idx = run.idx;
-    const q = Rain.question(run, idx);
     const event = Rain.settle(run, data, lane);
+    if (!event) return;
+    study.tick();
+    const q = Rain.question(run, idx);
     const {win, result, fresh, combo} = event;
-    if (fresh && result === 'pass') Trail.note(data.trail, q, 'skip');
-    if (fresh && run.chapter && result !== 'pass') {
+    if (fresh && run.chapter) {
       const event = result === 'miss' ? 'attempt' : result === 'hit' &&
         data.trail.log[Trail.key(q)]?.view !== StudyTime.day() ? 'solo' : 'help';
       Trail.note(data.trail, q, event);
     }
-    if (fresh && result !== 'pass' && !run.chapter) {
+    if (fresh && !run.chapter) {
       const row = progress(q.key);
       row.total++;
       if (win) {
@@ -2823,7 +2826,7 @@
       if (combo === 3) run.battle.rainShield = true;
       field.rainbowBoost(combo === 3);
     }
-    // 岔路永远畅通。与开箱共用下一段及存档流程，不写入已领取的宝箱奖励。
+    // 作答后与开箱共用下一段及存档流程，不写入已领取的宝箱奖励。
     const spec = fresh && result === 'miss' && !run.bridgeUsed && q.kind !== 'missing' &&
       Rescue.plan(q.a, q.b, event.choice);
     if (spec) {

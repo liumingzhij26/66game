@@ -44,8 +44,8 @@
     scene.innerHTML = `
       <div class="sr-sky" aria-hidden="true"></div>
       <div class="sr-status" role="status" aria-atomic="true">
-        <b>${sum} = ?</b><span>${choice} 颗，${hint}</span>
-        ${desktop ? '<small>点击星桥，或按空格键</small>' : ''}
+        <b>${sum} = <em>?</em></b><span>${choice} 颗，${hint}</span>
+        <small>点星桥${action}${desktop ? '，或按空格' : ''}</small>
       </div>
       <div class="sr-crossing">
         <div class="sr-bank sr-left"></div><div class="sr-bank sr-right"></div>
@@ -77,14 +77,15 @@
     root.classList.add('in-rescue');
     root.append(scene);
 
-    // 没有倒计时惩罚。只累计画面在前台、可供操作的时间；切后台、暂停或切设置都不结算。
-    let result, paused = false, closed = false, frame, last, elapsed = 0;
+    // 等待只触发引导。玩家自己动手或明确请求小龙接力后，才开始过桥动画。
+    let result, reminded = false, paused = false, closed = false, frame, last, elapsed = 0;
     const waiting = () => !closed && !paused && !document.hidden && (!ready || ready());
     function finish(manual, restoring = false) {
       if (closed || result !== undefined || (!restoring && !waiting())) return false;
       result = manual;
       elapsed = 0;
       last = null;
+      scene.classList.remove('sr-guide');
       scene.dataset.result = manual ? 'manual' : 'pet';
       col.disabled = true;
       el('.sr-status b').textContent = change;
@@ -109,8 +110,8 @@
     }
     function click(e) {
       const button = e.target.closest('[data-rescue]');
-      // 鼠标可点整座桥。只在桥面的边界内接收点击，不接管暂停或其他操作。
-      if (desktop && !button && e.target.closest('.sr-span')) {
+      // 手机和电脑都能点整座桥，19 列时也不必瞄准最后一列。
+      if (!button && e.target.closest('.sr-span')) {
         e.stopPropagation();
         jump();
         return;
@@ -136,7 +137,11 @@
       scene.classList.toggle('sr-paused', !running);
       if (running && last != null) elapsed += Math.max(0, Math.min(150, now - last));
       last = running ? now : null;
-      if (running && result === undefined && elapsed >= (desktop ? 10000 : 5500)) finish(false);
+      if (running && result === undefined && !reminded && elapsed >= (desktop ? 10000 : 5500)) {
+        reminded = true;
+        scene.classList.add('sr-guide');
+        el('.sr-status small').textContent = '点金色按钮，' + (more ? '收回 ' : '补上 ') + size + ' 颗星';
+      }
       if (running && result !== undefined && elapsed >= 1650) {
         destroy();
         done?.(result);

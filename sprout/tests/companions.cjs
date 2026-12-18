@@ -89,18 +89,23 @@ async function test(browser) {
     await listening();
     assert.equal(await count(),0);
   }
+  assert.equal(await p.locator('.spirit-caption h3').textContent(),'寒冰天凤');
+  assert.equal(await p.locator('[data-spirit=drake] strong').textContent(),'寒冰天凤');
   const r=await p.locator('.spirit-star').boundingBox();
   await p.mouse.move(r.x+r.width/2,r.y+r.height/2);
   await p.mouse.down();
   await p.mouse.move(r.x+r.width/2+54,r.y+r.height/2,{steps:5});
   await p.mouse.up();
   await bubble('drake','pat');
+  assert.equal(await p.locator('.pet-bubble span').textContent(),'呀，羽毛都暖啦！');
   assert.equal(await count(),1);
   await play('voice');
   await quiet();
   await play('repeat');
   await quiet();
   const saved = await ls();
+  assert.equal(saved.spirit,'drake','天凤沿用既有存档键');
+  assert.equal(saved.petBonds.drake.pat,true);
   assert.equal(saved.petVoice,false);
   assert.equal(saved.stars,10);
   assert.equal(saved.gold,19);
@@ -108,6 +113,7 @@ async function test(browser) {
   await p.reload();
   await go('petHome');
   await bubble('drake','greet');
+  assert.equal(await p.locator('.spirit-caption h3').textContent(),'寒冰天凤');
   await quiet();
   assert.equal(await count(),1);
   await tap('[data-spirit=prince]');

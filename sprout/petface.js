@@ -108,17 +108,12 @@
     paint(c, new Path2D('M170 156Q204 169 264 149'), null, ink, 3.7);
   }
 
-  // 三位岛主只有侧脸。每张图的眼窝和眼尾角度各不相同，裁剪范围不能碰到眉骨。
+  // 龙王与狮鹫只有侧脸。每张图的眼窝和眼尾角度各不相同，裁剪范围不能碰到眉骨。
   const eyes = {
     rex: {
       width: 413, rim: 'M98 102Q119 96 146 86C154 118 117 141 98 102Z',
       lash: 'M103 112Q121 94 141 107', ink: '#441322', colors:['#fb7444','#b41d20'],
       top: 86, cheek: [149,126,18],
-    },
-    drake: {
-      width: 420, rim: 'M89 156Q107 147 125 138C132 160 107 178 89 156Z',
-      lash: 'M92 159Q107 145 122 153', ink: '#0b193b', colors:['#47d6f9','#195bb9'],
-      top: 137, cheek: [138,166,13],
     },
     griffin: {
       width: 420, rim: 'M75 137Q94 130 117 124C117 149 86 165 75 137Z',
@@ -147,7 +142,7 @@
     const ice = id === 'drake', fire = id === 'rex';
     c.save();
     if (fire) c.translate(147, 241);
-    else if (ice) c.translate(88, 301);
+    else if (ice) c.translate(57, 147 + 3 * Math.sin(4 * time));
     else c.translate(306, 112);
     const s = 1 + .09 * Math.sin(8 * time);
     c.scale(s, s);
@@ -160,7 +155,8 @@
       c.rotate(.2 * time);
       const flake = new Path2D('M0 0V30 M-9 17 L0 24 L9 17');
       for (let i = 0; i < 6; i++) {
-        paint(c, flake, null, '#e7ffff', 5);
+        paint(c, flake, null, '#1876c9', 7);
+        paint(c, flake, null, '#e7ffff', 4);
         c.rotate(tau / 6);
       }
     } else if (fire) {
@@ -172,6 +168,62 @@
       paint(c, new Path2D('M0 -42 Q6 -5 29 0 Q6 5 0 42 Q-6 5 -29 0 Q-6 -5 0 -42Z'),
         '#ffffec', '#ffd459', 3);
     }
+    c.restore();
+  }
+  // 天凤的脸呈四分之三侧面。两只眼睛分别沿发际和脸颊合拢，保留眉毛与耳坠。
+  const phoenixEyes = [
+    ['M119 121L123 122L122 117L125 119L126 115Q142 116 142 132Q142 145 128 142Q124 140 124 131Z',
+      'M123 130Q131 121 140 131M125 128L122 126', 131, 115, 142],
+    ['M159 141Q158 123 169 123Q177 122 182 125L187 124L185 128L190 128L188 132L192 132L190 136L192 140L187 142Q177 154 161 148Z',
+      'M161 138Q171 126 185 137L189 135M183 135L187 132', 175, 122, 150],
+  ];
+  function phoenix(c, image, open, blink, mood, time, reduced) {
+    const swing = mood === 'cheer' ? .09 : .045;
+    if (!reduced && window.SproutActors) {
+      c.save();
+      c.translate(210, 210);
+      window.SproutActors.draw(c, image, 'drake', {
+        wing: swing * Math.sin(time * 4.6), tail: .056 * Math.sin(time * 3.3 - .8),
+      }, 420, 420);
+      c.restore();
+    } else c.drawImage(image, 0, 0, 420, 420);
+    if (blink > 0) {
+      for (const [rim, lash, x, top, bottom] of phoenixEyes) {
+        c.save();
+        c.beginPath();
+        const lid = top + (bottom - top + 1) * blink;
+        c.moveTo(x - 20, top - 2);
+        c.lineTo(x - 20, lid + 3);
+        c.quadraticCurveTo(x, lid - 7 * (1 - blink), x + 20, lid + 3);
+        c.lineTo(x + 20, top - 2);
+        c.closePath();
+        c.clip();
+        paint(c, new Path2D(rim), gradient(c, top, bottom, '#ffcebd', '#ffe1cb'));
+        c.restore();
+        if (blink > .5) {
+          c.save();
+          c.globalAlpha *= clamp((blink - .5) * 2);
+          paint(c, new Path2D(lash), null, '#542334', 2.1);
+          c.restore();
+        }
+      }
+    }
+    if (mood === 'pat' || mood === 'cheer') {
+      blush(c, 131, 144, 7);
+      blush(c, 171, 152, 10);
+    }
+    if (mood === 'high') element(c, 'drake', time);
+    if (open <= .04) return;
+    // 上唇沿原画的微笑弧线，张口幅度限制在下巴以内。
+    const y = 154 + 8 * open;
+    const jaw = new Path2D(`M142 150.5Q147 154.6 154 152Q152 ${y} 147 ${y - .8}Q144 ${y - 1} 142 150.5Z`);
+    paint(c, jaw, gradient(c, 151, y, '#701936', '#ba3452'), '#92263a', 1.15);
+    c.save();
+    c.clip(jaw);
+    c.beginPath();
+    c.ellipse(148, y + .4, 5.1, 4.2 * open, 0, 0, tau);
+    c.fillStyle = '#ff8c91';
+    c.fill();
     c.restore();
   }
   function guardian(c, image, id, open, blink, mood, time) {
@@ -191,11 +243,6 @@
       c.clip(new Path2D('M77 158Q83 145 90 141Q101 143 108 157L99 187Q94 191 83 175ZM110 155Q116 146 128 148L122 164Q117 168 110 155Z'));
       c.drawImage(image, 0, 0);
       c.restore();
-    } else if (id === 'drake') {
-      const y = 191 + 22 * open;
-      const jaw = new Path2D(`M46 197Q61 181 80 187Q94 193 101 184L111 185Q117 179 124 176
-        Q111 ${y - 1} 77 ${y} Q55 ${y + 3} 46 197Z`);
-      tongue(c, jaw, 71, y, 18, spec.ink);
     } else {
       const y = 175 + 18 * open;
       // 狮鹫的上喙不动，下喙绕着嘴角张开。
@@ -227,6 +274,10 @@
       if (id === 'prince') {
         c.scale(size / 320, size / 320);
         prince(c, image, open, closed, mood);
+      } else if (id === 'drake') {
+        c.imageSmoothingQuality = 'high';
+        c.scale(size / 420, size / 420);
+        phoenix(c, image, open, closed, mood, t, reduced);
       } else if (Object.prototype.hasOwnProperty.call(eyes, id)) {
         const k = size / eyes[id].width;
         c.scale(k, k);

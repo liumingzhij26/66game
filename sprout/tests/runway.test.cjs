@@ -68,7 +68,7 @@ function scene(slots, extra = {}, width = 874, height = 358) {
   return { ...game, state, tick, until };
 }
 
-test('27 关彩虹路线保留 25 颗星和 5 个题位，自动通过不代答，选上下门均能汇合', () => {
+test('27 关彩虹路线保留 25 颗星和 5 个题位，自动跑不代答，选上下门均能汇合', () => {
   for (let n = 1; n <= 27; n++) {
     const stage = (n - 1) % 3 + 1;
     const island = Math.ceil(n / 3);
@@ -84,12 +84,12 @@ test('27 关彩虹路线保留 25 颗星和 5 个题位，自动通过不代答�
       g.key('auto', true);
       if (slots[i]) {
         g.until(t => t.forks.includes(i));
-        if (i === 3) g.pickLane(n % 2);
+        assert.equal(g.pickLane(i === 3 ? n % 2 : 1), true);
       }
       g.until(t => t.gates.length > i);
       const got = s.gates[i];
       assert.equal(got.index, i);
-      assert.equal(got.lane, !slots[i] ? undefined : i === 3 ? n % 2 : -1);
+      assert.equal(got.lane, !slots[i] ? undefined : i === 3 ? n % 2 : 1);
       if (slots[i]) assert.equal(got.y, got.lane === 0 ? 315 : 495);
     }
     assert.equal(s.lost, 0);
@@ -133,25 +133,52 @@ test('窄屏和横屏的点击区域始终对准门框，等待和确认期间�
   }
 });
 
-test('长按过沟不等同于作答，跳跃和向右的主动操作可以更换路线，暂停时不选门', () => {
+test('长按、连续跳、自动前进与等待都不能代选，暂停时不能选门，主动点门后可改选', () => {
   const g = scene([slot()]);
   g.key('auto', true);
   g.until(t => t.hero.x >= t.road.landing.x);
   g.key('jump', true);
   g.until(t => t.forks.length);
   assert.deepEqual(g.state.changes, []);
-  g.key('jump', false);
-  g.key('jump', true);
-  g.tick();
-  g.key('right', true);
+  for (let i = 0; i < 350; ++i) {
+    g.key('jump', i % 2 === 0);
+    g.key('right', i % 4 === 0);
+    g.tick();
+  }
+  assert.equal(g.state.hero.dx, 0);
+  assert.ok(g.state.hero.x < g.state.road.gate);
+  assert.equal(g.pickLane(-1), false);
+  assert.deepEqual(g.state.changes, []);
+  assert.deepEqual(g.state.gates, []);
   g.pause(true);
   assert.equal(g.pickLane(0), false);
-  assert.deepEqual(g.state.changes, [0,1]);
   g.pause(false);
+  assert.equal(g.pickLane(0), true);
+  g.tick();
+  assert.equal(g.pickLane(1), true);
+  assert.deepEqual(g.state.changes, [0,1]);
   g.until(t => t.gates.length);
   assert.equal(g.state.gates[0].lane, 1);
   assert.equal(g.state.gates[0].y, 495);
   assert.equal(g.state.hurt, 0);
+  g.destroy();
+});
+
+test('读到旧版最后一步的落脚点，仍须在桥前作答', () => {
+  let g = scene([slot()]);
+  g.key('auto', true);
+  g.until(t => t.forks.length);
+  const position = { ...g.position(), x:g.state.road.gate - 46 };
+  g.destroy();
+  g = scene([slot()], {position});
+  g.key('auto', true);
+  g.until(t => t.forks.length);
+  for (let i = 0; i < 250; ++i) g.tick();
+  assert.deepEqual(g.state.gates, []);
+  assert.ok(g.state.hero.x < position.x);
+  assert.equal(g.pickLane(0), true);
+  g.until(t => t.gates.length);
+  assert.equal(g.state.gates[0].lane, 0);
   g.destroy();
 });
 

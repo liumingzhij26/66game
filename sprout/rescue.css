@@ -36,8 +36,12 @@
   border:.21em solid transparent; border-radius:1.25em;
   box-shadow:inset 0 -.12em #ffda7b,0 0 0 .11em white,0 .23em #116da1,0 .35em .52em #25446f68;
 }
-.sr-status b { display:block; font-size:1.8em; letter-spacing:.012em }
-.sr-status span { display:block; font-size:1.05em; color:#017769; margin-top:.09em }
+.sr-status b { display:block; font-size:2.15em; line-height:1.08; letter-spacing:.012em }
+.sr-status em {
+  display:inline-block; width:1.05em; font-style:normal; color:#ab4704;
+  background:linear-gradient(#fff59f,#ffda62); border-radius:.32em;
+}
+.sr-status span { display:block; font-size:1.05em; color:#017769; margin-top:.15em }
 .sr-crossing {
   --width:min(56cqw,124cqh);
   position:absolute; width:var(--width); height:39cqh; top:34cqh;
@@ -120,7 +124,7 @@
   border:.16em solid white; color:#0a5582; border-radius:3em;
   padding:.25em 1.05em .31em .36em; gap:.24em; font-size:1.1em;
   box-shadow:inset 0 -.16em #98def5,0 .18em #16648f,0 .33em .53em #15487851;
-  min-height:max(2.85em,42px);
+  min-height:max(2.85em,44px);
 }
 .sr-actions img { width:2.1em; height:1.83em }
 .sr-actions [data-rescue=jump] {
@@ -129,6 +133,11 @@
   box-shadow:inset 0 -.16em #fe9c18,0 .18em #b25b12,0 .31em .48em #74400d4d;
 }
 .sr-actions svg { width:1.34em; height:1.34em }
+.sr-guide [data-rescue=jump] {
+  outline:.14em solid #fffb90; outline-offset:.13em;
+  animation:sr-nudge .85s ease-in-out 3;
+}
+@keyframes sr-nudge { 50% { filter:drop-shadow(0 0 .42em #ffe952) brightness(1.1) } }
 .sr-thanks { display:none; color:#007468; line-height:1.35; min-height:0; padding:.51em 1.22em .63em }
 .star-rescue[data-result] .sr-actions { display:none }
 .star-rescue[data-result] .sr-thanks { display:block; animation:sr-appear .33s ease-out both }
@@ -170,6 +179,10 @@
   .sr-crossing { top:36cqh; height:38cqh }
   .sr-status { font-size:4cqh }
 }
+@container (max-height:320px) and (orientation:landscape) {
+  .sr-crossing { top:37cqh; height:36cqh }
+  .sr-status { font-size:min(4.35cqh,13px) }
+}
 @media (orientation:landscape) {
   .in-rescue :is(.adventure-stats,.tools .starcounter) { visibility:hidden }
 }
@@ -179,14 +192,17 @@
 @media (orientation:portrait) {
   .in-rescue .life-board { visibility:hidden }
 }
+@media (orientation:portrait) and (min-aspect-ratio:2/3) {
+  .in-rescue .control-bar { visibility:hidden }
+}
 .sr-paused *, .sr-paused ::before, .sr-paused ::after { animation-play-state:paused!important }
 .reduced .star-rescue *, .sr-still *, .sr-still ::before, .sr-still ::after { animation:none!important }
 .sr-still[data-result] .sr-dragon { left:-5% }
 
 /* 鼠标悬停只改变描边和亮度，不移动按钮或星柱，沿桥边点击也能落在原处。 */
 .star-rescue button:enabled:is(:hover,:active) { transform:none }
-.sr-desktop:not([data-result]) .sr-span {
-  pointer-events:auto; cursor:pointer; transition:box-shadow .14s, border-color .14s;
+.star-rescue:not([data-result]) .sr-span {
+  pointer-events:auto; touch-action:none; cursor:pointer; transition:box-shadow .14s, border-color .14s;
 }
 .sr-desktop:not([data-result]) .sr-span:hover {
   border-color:white;
@@ -194,13 +210,11 @@
 }
 .sr-desktop:not([data-result]) .sr-span:hover button { outline-color:white; background-color:#ffcf5c91 }
 .sr-desktop:not([data-result]) .sr-span:hover .sr-empty i { opacity:.84 }
-.sr-desktop .sr-status small {
+.sr-status small {
   position:absolute; left:50%; top:calc(100% + .7em); transform:translateX(-50%);
-  font-size:.9em; letter-spacing:.04em; line-height:1.2; color:white;
+  font-size:1em; letter-spacing:.02em; line-height:1.2; color:white;
   padding:.28em .96em .37em; border-radius:2em; background:#075284ee;
   box-shadow:inset 0 0 0 .085em #cef6ff;
 }
-.sr-desktop[data-result] .sr-status small { display:none }
-@container (max-height:320px) and (orientation:landscape) {
-  .sr-desktop .sr-status { font-size:min(4cqh,13px) }
-}
+.sr-guide .sr-status small { color:#ffef86; background:#073d72 }
+.star-rescue[data-result] .sr-status small { display:none }

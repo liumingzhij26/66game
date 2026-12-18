@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 
-const sizes = { prince:[480,480], rex:[413,420], drake:[420,417], griffin:[420,400], king:[525,485], cub:[525,485] };
+const sizes = { prince:[480,480], rex:[413,420], drake:[420,420], griffin:[420,400], king:[525,485], cub:[525,485] };
 
 function studio() {
   let next = 0, depth = 0;

@@ -48,6 +48,12 @@ async function test(browser, mouse = false) {
   const count = () => page.locator('.sr-col i').count();
   const manual = [['记', true], ['走', true]];
   const relay = [['记', false], ['走', false]];
+  const waitForChoice = async (change) => {
+    assert.deepEqual(await tick(600), [], '停留一分钟仍需自己修桥或请小龙接力');
+    assert.equal(await page.locator('.star-rescue').getAttribute('data-result'), null);
+    assert.equal(await page.locator('.sr-guide .sr-status small').innerText(), '点金色按钮，' + change + ' 颗星');
+    assert.equal(await page.locator('[data-rescue=jump]').evaluate(el => getComputedStyle(el).animationName), 'none');
+  };
   if (mouse) {
     for (const [width,height] of [[1440,900],[1024,768],[844,390]]) {
       await page.setViewportSize({width,height});
@@ -61,7 +67,8 @@ async function test(browser, mouse = false) {
         await start({size,count,choice});
         assert.equal(await page.locator('.sr-status small').isVisible(),true);
         await page.mouse.click(7,7);
-        assert.deepEqual(await tick(88), [], '点在桥外不能误触，鼠标有十秒时间操作');
+        assert.deepEqual(await tick(88), [], '点在桥外不能误触');
+        assert.match(await page.locator('.sr-status small').innerText(), /点星桥/);
         const target = page.locator(selector);
         const r = await target.boundingBox();
         const x = r.x + r.width / 2, y = r.y + r.height / 2;
@@ -74,20 +81,30 @@ async function test(browser, mouse = false) {
       }
     }
     await start({lab:true});
+    await waitForChoice('补上 4');
     await page.keyboard.press('Space');
     assert.deepEqual(await tick(30),manual);
-    await start();
-    assert.deepEqual(await tick(125),relay);
+    await start({ choice:28 });
+    await waitForChoice('收回 4');
+    await page.locator('[data-rescue=pet]').click();
+    assert.deepEqual(await tick(30),relay);
     assert.deepEqual(errors,[]);
     await page.close();
-    console.log('电脑整桥、桥柱、按键、空格、十秒接力和悬停热区通过');
+    console.log('电脑整桥、桥柱、按键、空格、等待引导、主动接力和悬停热区通过');
     return;
   }
-  for (const [width, height] of [[844,390], [568,320], [320,568], [390,844], [1366,768]]) {
+  for (const [width, height] of [[844,390], [568,320], [812,270], [650,280], [480,480], [320,568], [390,844], [768,1024], [1366,768]]) {
     await page.setViewportSize({ width, height });
     await start({ size:9, count:19, choice:162 });
     assert.equal(await page.locator('.sr-mint').count(), 9);
     assert.equal(await page.locator('.sr-col:not(.sr-empty) i').count(), 162);
+    assert.equal(await page.locator('.sr-status b').innerText(), '9 × 19 = ?');
+    assert.equal(await page.locator('.sr-status small').innerText(), '点星桥补上一列');
+    await waitForChoice('补上 9');
+    const prompt = await page.locator('.sr-status small').boundingBox();
+    const span = await page.locator('.sr-span').boundingBox();
+    assert.ok(prompt.x >= 0 && prompt.x + prompt.width <= width && prompt.y + prompt.height <= span.y,
+        width + '×' + height + ' 引导条超出屏幕或遮住桥面');
     const usable = await page.locator('.star-rescue button,.sr-col i').evaluateAll(nodes => nodes.every(el => {
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0 || r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1)
@@ -118,8 +135,12 @@ async function test(browser, mouse = false) {
   assert.deepEqual(await tick(80), []);
   await page.evaluate(() => { allow = true; });
   assert.deepEqual(await tick(51), []);
-  assert.deepEqual(await tick(30), relay);
-  await start();
+  assert.equal(await page.locator('.sr-guide').count(),0, '不可操作期间不累计提示时间');
+  await waitForChoice('补上 4');
+  await page.locator('.sr-col:first-child i:first-child').tap();
+  assert.deepEqual(await tick(30), manual);
+  await start({lab:true});
+  await waitForChoice('补上 4');
   await tap('pet');
   assert.deepEqual(await tick(30), relay);
   for (const resolved of [false, true]) {

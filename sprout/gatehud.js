@@ -32,10 +32,12 @@
   }
   function create({root, run, data, assets, field, ready, pet, petIcon, art, save, sound, speak, quiet, touch}) {
     const slots = run.rain?.slots.map((slot,i) => slot && {
-      ...slot, bossId: window.SproutKingdom.royal(run) || slot.bossId, pet: assets[pet()] || assets.prince, guide: run.rain.guides.includes(i)
+      ...slot, bossId: window.SproutKingdom.royal(run) || slot.bossId, pet: assets[pet()] || assets.prince,
+      // 只有确认后尚未过桥的断点才接着带路。重玩时仍免费，但需要重新点选。
+      guide: run.rain.guides.includes(i) && !run.rain.results[i],
     });
     let box, hud, lanes, idx, slot, q, pressed, confirming = false, selected = -1;
-    const guided = () => run.rain.guides.includes(idx);
+    const guided = () => slot.guide;
     const hinted = () => run.rain.hints.includes(idx);
 
     function refresh() {
@@ -43,16 +45,18 @@
       slot.pet = assets[pet()] || assets.prince;
       const free = help.knows(data,q);
       const can = free || data.stars >= help.price;
-      const caption = slot.intro ? '试跑 · 不扣心' : slot.special === 'boss' ? '双倍一击' :
-        slot.special === 'shield' ? '击破数字盾' : slot.special === 'cannon' ? '弹射起飞' : '彩虹门';
-      const prompt = guided() ? '跟着灵宠走！' : selected !== -1 ? '选了' + (selected ? '下门 ' : '上门 ') + slot.options[selected] :
-        slot.desktop ? '点门，或按 1 上、2 下' : slot.heldEntry ? '还没选，松手点门' : '点数字选门';
+      const caption = slot.special === 'boss' ? '彩虹桥 · 双倍一击' :
+        slot.special === 'shield' ? '彩虹桥 · 破盾' : slot.special === 'cannon' ? '彩虹桥 · 弹射' : '彩虹桥';
+      const prompt = guided() ? '跟着灵宠走！' : confirming ? '要请灵宠带路吗？' :
+        selected !== -1 ? '选了' + (selected ? '下门 ' : '上门 ') + slot.options[selected] :
+        slot.desktop ? '点数字过桥，或按 1、2' : '点数字，选门过桥';
+      const math = (q.kind === 'missing' ? slot.equation : slot.equation + ' = □').replace('□', '<mark>?</mark>');
       box.dataset.state = selected < 0 ? 'waiting' : 'chosen';
       box.classList.toggle('rg-mouse', slot.desktop && !guided() && !confirming);
       hud.innerHTML = '<div class="rg-sign"><div class="rg-caption">' +
         '<span>' + caption + '</span>' + streak(data.gateChain) + '</div>' +
-        '<strong class="rainbow-math">' + slot.equation + (q.kind === 'missing' ? '' : ' = ?') + '</strong>' +
-        '<small role="status">' + prompt + '</small></div>' +
+        '<strong class="rainbow-math">' + math + '</strong>' +
+        '<small role="status">' + prompt + '</small></div><div class="rg-assist">' +
         (guided() ? '' : confirming ?
           '<div class="rg-check"><strong>' + petIcon() + (free ? '这题免费带路' :
             can ? '带路花 3 颗星' : '还差 ' + (help.price - data.stars) + ' 颗星') + '</strong>' +
@@ -61,7 +65,7 @@
             (free ? '免费' : art('star') + ' × 3') + '</small></span>') +
             button('hint', '<b>?</b>' + (box.dataset.hint ? '收起' : '提示'),
               'aria-expanded="' + !!box.dataset.hint + '"') + '</div>') +
-        (confirming || guided() || !box.dataset.hint ? '' : '<div class="rg-hint">' + groups(q) + '</div>');
+        (confirming || guided() || !box.dataset.hint ? '' : '<div class="rg-hint">' + groups(q) + '</div>') + '</div>';
     }
     function cancel() {
       if (!confirming) return;
@@ -101,7 +105,8 @@
         case 'no': return cancel();
         case 'yes':
           if (!confirming || !help.unlock(data,q)) return;
-          run.rain.guides.push(idx);
+          slot.guide = true;
+          if (!run.rain.guides.includes(idx)) run.rain.guides.push(idx);
           // 先将付款及引路权写进同一份断点，刷新后按同一条路线飞。
           save();
           cancel();
@@ -112,19 +117,18 @@
       }
       refresh();
     }
-    function onFork(i, heldEntry) {
+    function onFork(i) {
       if (box || !slots[i]) return;
       touch();
       idx = i;
       slot = slots[i];
       q = R.question(run, i);
       selected = -1;
-      // 用第一次主线实跑来教学，既不加题也不暂停。没有亲自选过，下一次仍有引导。
-      slot.heldEntry = !!heldEntry;
+      // 首次遇到彩虹桥时放慢进场速度，桥头一直等到选门。
       slot.desktop = matchMedia('(hover:hover) and (pointer:fine)').matches;
       slot.intro = !data.gateLearned && !run.chapter && !guided();
-      slot.teaching = slot.intro && !slot.desktop;
-      // 鼠标需要从移动键移到门上，未选时至少给 7 秒，试跑约 10 秒。主动选好立即加速。
+      slot.teaching = !slot.desktop;
+      // 鼠标从移动键移到门上需要时间。主动选好后立即加速。
       if (slot.desktop) slot.seconds = Math.max(7, slot.seconds);
       if (slot.intro) {
         slot.seconds = Math.max(6, slot.seconds);
@@ -137,7 +141,7 @@
       box = document.createElement('div');
       box.className = 'rainbow-run';
       box.setAttribute('role','group');
-      box.setAttribute('aria-label', slot.equation + '，点门，或按 1、跳跃选上门，按 2、向右选下门');
+      box.setAttribute('aria-label', slot.equation + '，点数字过桥，按 1 选上门，按 2 选下门');
       box.innerHTML = '<div class="rg-hud"></div>' + slot.options.map((n,j) =>
         '<button class="rg-target" type="button" data-lane="' + j + '" aria-keyshortcuts="' + (j+1) + '" aria-pressed="false" aria-label="' +
         (j ? '下门' : '上门') + ' ' + n + '">' + n + '</button>').join('');
@@ -193,7 +197,7 @@
         slot.special === 'shield' ? '护盾击破！' : '彩虹冲刺！';
       const miss = result === 'miss' ? missed(q, choice, hinted) : null;
       const feedback = win ? power + (prize ? '  +' + prize + ' 星' : '') :
-        miss ? miss.why : result === 'pass' ? '乘云路过 · 没有选门' :
+        miss ? miss.why :
         guided ? '灵宠带你过门啦' : '借助提示选对啦！';
       msg.innerHTML = (win ? art('star') : miss ? miss.dots : petIcon()) +
         '<div>' + (miss ? '<small>' + miss.label + '</small>' : '') + '<strong>' +

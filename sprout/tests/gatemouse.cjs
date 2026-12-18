@@ -35,9 +35,10 @@ async function test(browser) {
   await page.locator('[data-do=start]').first().click();
   await page.waitForFunction(() => document.querySelector('[data-do=auto][aria-pressed=true]'),null,{polling:25});
   await tick(120);
-  await tick(84);
+  await tick(240);
   const lanes = page.locator('.rg-mouse [data-lane]');
-  assert.equal(await lanes.count(), 2, '首次进入时应有足够时间移动鼠标');
+  assert.equal(await lanes.count(), 2, '长时间未选时必须留在门前');
+  assert.equal(await page.locator('.rg-mouse [data-lane][aria-pressed=false]').count(), 2);
   const options = (await lanes.allTextContents()).map(Number);
   assert.equal(options[1], 24);
   assert.ok([20,28].includes(options[0]));
@@ -70,8 +71,10 @@ async function test(browser) {
     await page.keyboard.press(code);
     assert.equal(await lanes.nth(+code-1).getAttribute('aria-pressed'),'true');
   }
-  await tick(9);
+  // 选门后要从桥头跑完最后一段，改选沿用最后一次决定，只结算一次。
+  await tick(20);
   const state = await page.evaluate(() => JSON.parse(localStorage.getItem('starseed.v1')));
+  assert.equal(state.checkpoint.idx,1);
   assert.equal(state.checkpoint.rain.results[0],'hit');
   assert.equal(state.facts['4x6'].first,1);
   assert.equal(state.gateChain,1);

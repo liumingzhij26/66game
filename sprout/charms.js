@@ -380,7 +380,7 @@
         window.SproutRoyals.draw(c, m.royal, pose ? t : 0, phase, p, pose);
       } else {
         // 原画的透明底边大小各不相同。俯冲中逐渐把支点从脚下移到胸前，再落回地面。
-        const floor = kind === 'rex' ? 386 : kind === 'drake' ? 381 : art[key].height;
+        const floor = kind === 'rex' ? 386 : art[key].height;
         const flight = boss && m.move === 'dive' ? (phase === 'warn' ? p : act ? 1 - p : 0) : 0;
         const y = m.flying ? 0 : (r + 6 - (floor - art[key].height / 2) * scale) * (1 - flight);
         c.translate(0, y);
@@ -450,8 +450,9 @@
       body(m, t, pose);
       if (pose && boss && m.move === 'throw' && warn) {
         const icy = !m.royal && kind === 'drake';
-        const x = m.royal ? -51 : -63,
-          y = kind === 'rex' && !m.royal ? -7 : 0;
+        // 天凤的冰球在伸出的手掌上方凝聚。
+        const x = icy ? -0.83 * r : m.royal ? -51 : -63,
+          y = icy ? -0.31 * r : kind === 'rex' && !m.royal ? -7 : 0;
         c.globalAlpha *= pose.wind;
         halo(x, y, 37, icy ? '#37c7ff' : '#ff932a');
         for (let i = 0; i < 5; i++) {

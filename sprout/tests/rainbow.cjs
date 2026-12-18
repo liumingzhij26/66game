@@ -87,8 +87,25 @@ async function play(browser) {
     assert.ok(choices.every(Number.isInteger));
     const product = cp.chapter ? cp.factor * cp.chapter : cp.qs[index].answer;
     assert.equal(choices[slots.correct], product, '门上数字与本题答案不符');
-    assert.match(await page.locator('.rainbow-math').innerText(), /×/);
+    const math = await page.locator('.rainbow-math').innerText();
+    const expected = slots.equation.includes('□') ? slots.equation.replace('□', '?') : slots.equation + ' = ?';
+    assert.equal(math.replace(/\s/g, ''), expected.replace(/\s/g, ''), '题牌要完整显示本题和问号');
     return { data, cp, index, correct: slots.correct };
+  };
+  // 快进到旧版已经自动放行的时间，检查游戏、存档和两个数字门仍在等待选择。
+  const waiting = async ({ data, cp, index }) => {
+    await tick({ count: 200 });
+    const after = await read(), run = after.voyage || after.checkpoint;
+    assert.equal(run.idx, index, '未选门不能进入下一段');
+    assert.equal(run.rain.results[index], cp.rain.results[index], '等待期间不能改变答题记录');
+    assert.deepEqual(run.rain.slots[index], cp.rain.slots[index]);
+    assert.equal(run.battle.hp, cp.battle.hp);
+    assert.equal(after.stars, data.stars);
+    assert.equal(after.gateChain, data.gateChain);
+    assert.deepEqual(after.facts, data.facts);
+    assert.deepEqual(after.recalls, data.recalls);
+    assert.ok(await page.locator('.rainbow-math').isVisible());
+    assert.equal(await page.locator('.rainbow-run [data-lane][aria-pressed=false]').count(), 2);
   };
   const cross = async ({ data, cp, index }, result) => {
     await tick({ index });
@@ -100,8 +117,8 @@ async function play(browser) {
     const bonus = result === 'hit' ? 5 : 0;
     const pickup = run.coins.length - cp.coins.length;
     assert.equal(after.stars - data.stars, bonus + pickup, '星星只发放一次');
-    assert.equal(after.gateChain, result === 'hit' ? (data.gateChain + 1) % 5 : result === 'pass' ? data.gateChain : 0);
-    if (cp.chapter || result === 'pass') {
+    assert.equal(after.gateChain, result === 'hit' ? (data.gateChain + 1) % 5 : 0);
+    if (cp.chapter) {
       assert.deepEqual(after.facts, data.facts);
       assert.deepEqual(after.recalls, data.recalls);
     } else {
@@ -120,10 +137,24 @@ async function play(browser) {
   const first = await enter(1);
   for (const [width, height] of [[320, 568], [568, 320], [1280, 720], [874, 358]]) {
     await page.setViewportSize({ width, height });
-    await page.waitForFunction(w => innerWidth === w && document.getElementById('app').clientWidth === w,
-      width, { polling: 20 });
+    // WebKit 会先调整 DOM 尺寸，稍后才重绘画布并更新上下门的热区。
+    await page.waitForFunction(([w, h]) => {
+      const canvas = document.getElementById('world');
+      return innerWidth === w && innerHeight === h && canvas.clientWidth === w && canvas.clientHeight === h &&
+        Math.abs(canvas.width / canvas.height - w / h) < .001;
+    }, [width, height], { polling: 20 });
     await tick({ count: 2 });
     await snap(width);
+    const visible = await page.locator('.rainbow-math').evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return parseFloat(getComputedStyle(el).fontSize) >= 24 && r.left >= 0 && r.right <= innerWidth &&
+        r.top >= 0 && r.bottom <= innerHeight && el.scrollWidth <= el.clientWidth + 1 &&
+        [...document.querySelectorAll('[data-lane]')].every(b => {
+          const t = b.getBoundingClientRect();
+          return r.right <= t.left || r.left >= t.right || r.bottom <= t.top || r.top >= t.bottom;
+        });
+    });
+    assert.ok(visible, width + '×' + height + ' 题目应清楚完整，与门牌分开');
     for (const target of [lane(0), lane(1), '[data-gate=pet]', '[data-gate=hint]']) {
       const usable = await page.locator(target).evaluate(el => {
         const r = el.getBoundingClientRect();
@@ -145,22 +176,44 @@ async function play(browser) {
   await page.keyboard.press(String(2 - wrong.correct));
   const miss = await cross(wrong, 'miss');
   assert.equal(miss.facts[wrong.cp.qs[3].key].miss, 1);
+  assert.ok(miss.checkpoint.crossing);
+  await tick({ count: 120 });
+  assert.deepEqual((await read()).checkpoint.crossing, miss.checkpoint.crossing, '星桥不能超时代修');
+  await tap('[data-rescue=jump]');
   await chest(4);
   await ready();
   await tick({ selector: '.victory', count: 400 });
   assert.equal((await read()).levels[2], 3);
-  console.log('横竖屏触摸、暂停、键盘、选错不受伤、过门直达下一段和首领战通过');
+  console.log('横竖屏触摸、暂停、键盘、选错不受伤、手动修桥和首领战通过');
 
   await begin();
-  const skipped = await enter(1);
-  await cross(skipped, 'pass');
+  await page.keyboard.down('Space');
+  const held = await enter(1);
+  assert.equal(held.cp.rain.results[1], null);
+  await waiting(held);
+  await page.keyboard.up('Space');
+  for (const code of ['Space', 'ArrowUp', 'ArrowRight', 'Space', 'ArrowRight']) {
+    await page.keyboard.press(code);
+    await tick({ count: 2 });
+  }
+  await waiting(held);
+  await page.reload();
+  await act('start');
+  await ready();
+  const retry = await enter(1);
+  assert.equal(retry.cp.rain.results[1], null);
+  assert.deepEqual(retry.cp.rain.slots[1], held.cp.rain.slots[1], '重载后题目和门牌不能变化');
+  await waiting(retry);
+  await tap(lane(retry.correct));
+  await cross(retry, 'hit');
   await chest(2);
   const hint = await enter(3);
   await gate('hint');
+  await waiting(hint);
   await snap('hint');
   await tap(lane(hint.correct));
   await cross(hint, 'help');
-  console.log('自动路过不计入答题，免费提示后选对也不记独立完成');
+  console.log('自动跑、长按、连跳、向右和刷新都不能跳题，重新选择与免费提示通过');
 
   await begin();
   const guide = await enter(1);
@@ -197,6 +250,25 @@ async function play(browser) {
   assert.deepEqual(imported.petLessons, restored.petLessons);
   console.log('取消不扣星、确认后刷新自动引路、免费回看和存档导入通过');
 
+  // 模拟本关重来，已经结算过的带路记录仍在，但当前回到这道题之前。
+  const replay = { ...restored, checkpoint: { ...paid.checkpoint, rain: restored.checkpoint.rain, scarred: true } };
+  await page.evaluate(d => localStorage.setItem('starseed.v1', JSON.stringify(d)), replay);
+  await page.reload();
+  await act('start');
+  await ready();
+  const old = await enter(1);
+  assert.equal(old.cp.rain.results[1], 'help');
+  await waiting(old);
+  await gate('pet');
+  await gate('yes');
+  await tick({ index: 1 });
+  const repeated = await read();
+  assert.equal(repeated.checkpoint.idx, 2);
+  assert.equal(repeated.stars, old.data.stars, '再次请灵宠带路免费');
+  assert.deepEqual(repeated.facts, old.data.facts, '已经结算的门不重复计入学习记录');
+  assert.deepEqual(repeated.petLessons, restored.petLessons);
+  console.log('已结算的带路门重玩仍须点选，确认带路后不重复扣星或记题');
+
   await seed(27);
   await act('voyage:10');
   await ready();
@@ -204,12 +276,15 @@ async function play(browser) {
   await tap('[data-lab=skip]');
   await tap('[data-lab=continue]');
   const advanced = await enter(3);
+  assert.equal(advanced.cp.rain.results[3], null);
   await snap('advanced');
-  await cross(advanced, 'pass');
+  await waiting(advanced);
+  await tap(lane(advanced.correct));
+  await cross(advanced, 'hit');
   await tick({ selector: '.boss-meter' });
   assert.equal((await read()).voyage.coins.length, 25);
   assert.deepEqual(errors, []);
-  console.log('进阶篇保留第三个宝箱动画，之后直接看门通过，不影响九九篇口诀记录');
+  console.log('进阶篇保留第三个宝箱动画，之后必须选门才可通过，不影响九九篇口诀记录');
 }
 
 (async () => {

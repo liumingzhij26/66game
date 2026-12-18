@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const L = window.Lessons;
+  // pass 仅用于读取旧版本已经路过的门。
   const states = ['hit', 'miss', 'pass', 'help'];
   const chapterOf = run => Math.ceil(run.n / 3);
   const shape = island => ['rainbow','rainbow','cloud','rainbow','rail','cloud','cloud','rail','dragon'][island - 1];
@@ -44,7 +45,12 @@
     return { slots: Array(5).fill(null), results: Array(5).fill(null), hints: [], guides: [], strike: false };
   }
   function prepare(run, data) {
-    if (run.rain || run.boss || !run.n) return;
+    if (run.boss || !run.n) return;
+    if (run.rain) {
+      // atGate 只属于宝箱，旧断点若同时记录了彩虹桥，必须先回到桥前。
+      if (run.rain.slots[run.idx]) run.atGate = false;
+      return;
+    }
     const rain = run.rain = blank();
     if (!data.rainbow) return;
     const tier = Math.floor((chapterOf(run) - 1) / 3);
@@ -96,13 +102,14 @@
   function settle(run, data, lane) {
     const {rain, idx} = run;
     const slot = rain.slots[idx];
+    if (!slot || (lane !== 0 && lane !== 1)) return null;
     const seen = rain.results[idx];
     const hinted = rain.hints.includes(idx), guided = rain.guides.includes(idx);
     // 看提示只说明用过帮助。选错依旧是一次尝试，不能写成「借助完成」。
-    const choice = slot.options[lane] ?? null;
-    const result = choice == null ? 'pass' : lane !== slot.correct ? 'miss' : hinted || guided ? 'help' : 'hit';
-    if (choice != null && !guided) data.gateLearned = true;
-    // 路过时没有提交答案。若掉落后重跑，仍可主动选择并领一次奖励。
+    const choice = slot.options[lane];
+    const result = lane !== slot.correct ? 'miss' : hinted || guided ? 'help' : 'hit';
+    if (!guided) data.gateLearned = true;
+    // 从旧档重跑时，原本路过的门仍可作答并获得一次奖励。
     const fresh = !seen || seen === 'pass';
     const win = result === 'hit';
     const prize = fresh && win ? 5 : 0;
@@ -116,7 +123,7 @@
     }
     const combo = fresh && win ? data.gateChain + 1 : 0;
     if (fresh) {
-      if (result !== 'pass') data.gateChain = combo % 5;
+      data.gateChain = combo % 5;
       if (win && slot.special === 'boss') rain.strike = true;
       data.stars += prize;
       run.earned += prize;
