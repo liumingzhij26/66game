@@ -76,6 +76,8 @@
 
 ## 9 × 19 进阶篇「星狮王国」
 
+九九冒险还没通关时，点「冒险地图」右上角带锁的「9 × 19」，就能[预览星狮王国的十座岛](sprout/preview/星狮王国预览.jpg)。点任意一座岛，看看谁在守关、会遇到哪道乘法题，还有几关才能出发。预览不会改变存档。
+
 打赢九九主线第 27 关的最后一只首领，点结算页「9 × 19 进阶篇」。旧存档已经过完 27 关的，可以直接点首页「进阶冒险」，也可以从「冒险地图」右上角的王冠进去。九九主线和进阶篇各保留一个断点。换设备或换入口前，先从旧页面的「设置 → 存档」下载备份。
 
 ![十座岛和星狮父子](sprout/preview/星狮王国.jpg)
@@ -402,6 +404,7 @@ SPROUT_RAINBOW=1 node sprout/tests/adventure.cjs index.html
 SPROUT_RAINBOW=1 node sprout/tests/kingdom.cjs index.html
 node sprout/tests/forge.cjs index.html
 node sprout/tests/forge-tabs.cjs index.html
+node sprout/tests/mobile-taps.cjs index.html
 node sprout/tests/trials.cjs index.html
 node sprout/tests/combat-math.cjs index.html
 node sprout/tests/melee.cjs index.html
@@ -446,6 +449,7 @@ node sprout/tests/music.cjs index.html
 - `rangedplay.cjs` 逐件验证 20 件远程武器隔沟出手、命中、绘制和音效合成，也检查减少动效时的飞行中换装。
 - `forge.cjs` 验证工坊试招、购买、装备与存档。`forge.test.cjs` 和 `weapons.test.cjs` 检查各路线的进化条件、招式和首领战。
 - `forge-tabs.cjs` 在关内武器库和首页商店测试标签边缘、连续切换和试招中换页。Chrome 另测手指偏移 16 像素后抬起、拖出和取消触摸。
+- `mobile-taps.cjs` 在手机横屏下验证轻微滑动、快速连点、触摸取消、关闭键边缘和按住攻击时用另一只手点暂停或声音。也会检查买武器时一次触摸只扣一次金币。
 - `trials.test.cjs` 遍历全部 24 次进化。`trials.cjs`、`recall.cjs` 验证触摸、键盘、重试、即刻存档及勋章发放、兑换、跨日失效。`combat-math.cjs` 和 `egg-weapons.test.cjs` 检查弯刀交换律与爆裂充能。
 - `companions.cjs` 逐只检查伙伴语音、口型、故事、触摸和静音。`petface.test.cjs`、`petsound.test.cjs` 检查表情与音频播放。`petvoices.cjs` 离线解码并逐句比对实际播放的音频、字幕、片段边界和口型。
 - `pets.cjs` 检查伙伴选择、星星不足、取消、扣星、刷新后重看、代答记录、进阶选答与存档导入。`spiritlab.test.cjs` 检查分步讲解的算式与答案。
@@ -458,7 +462,7 @@ node sprout/tests/music.cjs index.html
 - `landscape.cjs` 验证旋转屏幕后两张封面的比例、菜单位置和长面板手势。`journey3.cjs` 验证首关选题、手记、亲子补桥反问和结算布局，另用 Chrome 模拟拖动、双击和双指捏合。
 - `machines.cjs` 验证九岛机关、三轮选路及触摸操作。`study3.cjs` 验证三条续存进度、跨天复习、提示记录与分项计时。
 
-- `kingdom.cjs` 从仅通关 26 关的旧档开始，检查最后一战后解锁、10 关 14 场首领战、观看次数、父子接力续玩、奖励、两篇存档的导入与统计隔离。`kingdom.test.cjs` 和 `ranged.test.cjs` 覆盖选片、计奖、远程预警、拦截与首领招式。
+- `kingdom.cjs` 从仅通关 26 关的旧档开始，检查锁定地图预览、横竖屏按钮、预览时存档不变、最后一战后解锁、10 关 14 场首领战、观看次数、父子接力续玩、奖励、两篇存档的导入与统计隔离。`kingdom.test.cjs` 和 `ranged.test.cjs` 覆盖选片、计奖、远程预警、拦截与首领招式。
 - `adventure.cjs` 快进动画帧，核对 27 关、135 个宝箱、54 场首领战、星桥、选路、星阵、伙伴成长、断点恢复及通关奖状。
 - `extras.cjs` 验证角色上传、错题和备份。`journey.cjs` 验证新手教学、触摸、键盘、横竖屏切换和工坊的 18 种排法。`progress.cjs` 使用模拟时钟验证每日开场、暂停、跨日计时、续玩以及通关照片。
 - `actiongame.cjs` 验证手动战斗、阵亡复活、武器切换、首领命中次数和金币购物。`boss-mobile.cjs` 模拟手机横屏，用触摸操作挑战第 27 关三只首领。`dojo.cjs` 验证四种招式的陪练、失焦暂停和再战。

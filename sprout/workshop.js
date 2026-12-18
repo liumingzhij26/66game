@@ -5,40 +5,6 @@
   const { items, rank } = window.Charms;
   const melee = window.createBattle.melee;
   const range = id => melee(id) ? '近战' : '远程';
-  // 手机上的轻微滑动有时只产生 touchend，没有 click。只接管这两个标签的单指点按，
-  // 抬手时仍走原来的按钮逻辑，鼠标、键盘和辅助设备继续使用原生 click。
-  function bindTabs(tabs) {
-    let press;
-    function clear() {
-      press?.button.classList.remove('touched');
-      press = null;
-    }
-    function matches(touch) {
-      return press && touch?.identifier === press.id &&
-        Math.hypot(touch.clientX - press.x, touch.clientY - press.y) <= 20;
-    }
-    tabs.addEventListener('touchstart', e => {
-      clear();
-      const button = e.target.closest('button');
-      if (!button || e.touches.length !== 1 || !e.cancelable) return;
-      e.preventDefault(); // 禁止浏览器在面板更新后再补发一次点击。
-      const t = e.touches[0];
-      press = { button, id:t.identifier, x:t.clientX, y:t.clientY };
-      button.classList.add('touched');
-    }, {passive:false});
-    tabs.addEventListener('touchmove', e => {
-      if (e.touches.length !== 1 || !matches(e.touches[0])) clear();
-    }, {passive:true});
-    tabs.addEventListener('touchcancel', clear);
-    tabs.addEventListener('touchend', e => {
-      const t = e.changedTouches[0];
-      const button = press?.button;
-      const hit = !e.touches.length && matches(t) &&
-        document.elementFromPoint(t.clientX,t.clientY)?.closest('button') === button;
-      clear();
-      if (hit) button.click();
-    });
-  }
   function create({ modal, art, svg, btn, picture, sound, day, trialAnswer, trialWin }) {
     let data, tier, battle, back, selected, classic, frame;
     const current = () => battle?.gear ?? data.gear;
@@ -192,7 +158,6 @@
           </div>
         </div>`;
       modal(battle ? '武器库' : '武器商店', html, () => { cancelAnimationFrame(frame); back(); }, 'forge', 'armory');
-      bindTabs(document.querySelector('.forge-tabs'));
     }
     // 试招结束时不要替换整张面板，否则刚按下的标签会在抬手之前消失。
     function stopDemo(canvas) {

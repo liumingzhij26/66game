@@ -282,13 +282,26 @@
   .paw-target {right:0;top:41%;width:3.8em}
 }
 @media (orientation:landscape) and (max-height:460px) {
+  .sheet.spirits {max-height:96dvh;padding-bottom:.72em}
+  .sheet.spirits > h2 {min-height:24px}
   .sheet.spirits > .round {top:.33em}
-  .pet-volume {top:.55em;font-size:1.12em}
+  /* 短横屏上把休息和出战放在关闭键左边，避免上下两个按钮共用一块触区。 */
+  .spirit-heading button {
+    position:absolute;right:calc(44px + .77em);top:.42em;
+    font-size:max(11px,.95em);min-height:max(28px,2.3em);white-space:nowrap;
+  }
+  .spirit-heading button::before, .pet-volume::before {content:'';position:absolute;inset:-3px}
+  .pet-volume {top:.34em;font-size:max(11px,1.12em);min-height:max(28px,2.15em)}
+  .spirit-stage {grid-template-rows:max(21px,1.94em) minmax(0,1fr) max(28px,3.38em) max(27px,2.85em)}
+  .pet-bond {position:relative;min-height:22px}
   .pet-bubble {font-size:1.15em;padding:.24em .54em}
   .pet-actions button,.pet-replies button {font-size:1.12em}
   .spirit-caption h3 {font-size:1.43em}
   .spirit-tile:disabled:not([aria-pressed]) span {font-size:1em}
   .spirits .spirit-note {font-size:1.1em}
+  /* 随行灵宠优先于方向键外围的透明补边，实际按键和工具仍优先于灵宠。 */
+  .field .pet-target, .field .control-bar :is(.hold,.guide),
+  .field :is(.buffs,.magic-dock,.secret-door) {z-index:1}
 }
 .field .pet-target {
   position:absolute;left:0;top:0;border-radius:50%;transition:none;

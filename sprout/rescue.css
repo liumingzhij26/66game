@@ -1,7 +1,7 @@
 /* 场地的天空和操作区保留，安全路段替换为一座会随题目变化的星桥。 */
 .in-rescue :is(#world,.buffs,.magic-dock,.secret-door,.guide,.encounter,.rg-result,.play-rotate,.lab-lesson),
 #view:has(.in-rescue) ~ #notice { visibility:hidden }
-.in-rescue .control-bar [data-do=attack] { visibility:hidden }
+.in-rescue .control-bar :is(.move,[data-do=attack]) { visibility:hidden }
 .in-rescue .control-bar [data-do=jump] {
   opacity:1; outline:.095em solid #fffba4; filter:drop-shadow(0 0 .32em #fff38f);
 }
@@ -185,9 +185,6 @@
 }
 @media (orientation:landscape) {
   .in-rescue :is(.adventure-stats,.tools .starcounter) { visibility:hidden }
-}
-@media (orientation:landscape) and (max-width:700px) {
-  .in-rescue .control-bar .move { visibility:hidden }
 }
 @media (orientation:portrait) {
   .in-rescue .life-board { visibility:hidden }

@@ -42,7 +42,7 @@ async function test(browser) {
   await listening();
   await bubble('prince','greet');
   assert.equal(await p.locator('.spirit-tile:enabled').count(),6);
-  for(const [width,height] of [[320,568],[390,844],[768,1024],[812,270],[568,320],[874,358],[960,540]]) {
+  for(const [width,height] of [[320,568],[390,844],[768,1024],[568,240],[920,240],[812,270],[568,320],[874,358],[960,540]]) {
     await p.setViewportSize({width,height});
     await p.waitForFunction(([w,h])=>innerWidth===w && innerHeight===h && document.querySelector('#app').clientHeight===h,[width,height]);
     const bad = await p.evaluate(async () => {

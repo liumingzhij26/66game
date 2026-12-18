@@ -97,7 +97,14 @@ button {
     filter 0.18s,
     transform 0.2s cubic-bezier(0.3, 0.8, 0.3, 2),
     box-shadow 0.15s;
-  touch-action: manipulation;
+  touch-action: none;
+}
+/* 固定界面不交给浏览器拖动。长列表仍允许从按钮上起手纵向滚动。 */
+:where(.sheet, .handbook, .weak-list, .result) button {
+  touch-action: pan-y;
+}
+.sheet:is(.forge,.machine-panel,.practice-yard,.dojo,.quest-panel,.vault,.quick-prize) button {
+  touch-action: none;
 }
 button:focus-visible {
   outline: 4px solid #ff9515;
@@ -111,10 +118,13 @@ button:disabled {
     filter: brightness(1.06);
     transform: translateY(-3px) scale(1.04);
   }
+  button:enabled:active {
+    transform: translateY(3px) scale(0.975);
+  }
 }
-button:enabled:active {
-  transform: translateY(3px) scale(0.975);
-  filter: brightness(0.97);
+/* 手机按下只改变亮度，避免按钮边缘在手指下面挪走。 */
+button:enabled:active, button.touched {
+  filter: brightness(0.92);
 }
 h1,
 h2,
@@ -334,6 +344,23 @@ svg {
 }
 .round svg {
   margin-bottom: 0.06em;
+}
+/* 扩大实际触点，不挤压标题和图标。并排按钮只用两侧各自的一半留白。 */
+@media (any-pointer: coarse) {
+  .tools > .round::after, .sheet > .round[data-do="close"]::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, 50% - 22px);
+  }
+  .tools > .round::after {
+    inset-inline: clamp(-.34em, 50% - 22px, 0px);
+  }
+  .sheet > .round[data-do="close"]::after {
+    /* 沿弹窗右边界向内扩展，不能把滚动区域撑宽。 */
+    right: clamp(-.5em, 50% - 22px, 0px);
+    left: auto;
+    width: max(100%, 44px);
+  }
 }
 .round[aria-pressed='true'] {
   background: linear-gradient(#fff9c2, #ffc552);
@@ -1245,7 +1272,7 @@ svg {
 }
 @media (max-aspect-ratio: 115/100) {
   .route {
-    width: 85vw;
+    width: 91vw;
     height: min(72vh, 124vw);
     font-size: min(2.35vw, 2.1vh);
   }
@@ -1253,9 +1280,9 @@ svg {
     font-size: 1.3em;
   }
   .island {
-    width: 12em;
+    width: 11em;
     height: 11.5em;
-    margin-left: -6em;
+    margin-left: -5.5em;
     margin-top: -5.75em;
   }
 }
@@ -1287,6 +1314,10 @@ svg {
   .stage-select .island-large {
     height: 6em;
   }
+}
+/* 横屏浏览器的工具栏占去较多高度时，避开足迹和进阶地图入口。 */
+@media (max-height: 308px) and (orientation: landscape) {
+  .route { top: 57.5%; height: 72vh; }
 }
 /* Multiplication book */
 .book-wrap {
