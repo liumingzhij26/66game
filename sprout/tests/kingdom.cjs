@@ -1,10 +1,12 @@
 // node sprout/tests/kingdom.cjs [index.html]。旧存档只预置前 26 关，最后一关和进阶篇由实际游戏推进。
+// SPROUT_RAINBOW=1 交替主动选门与直接通过，核对奖励和九九篇学习记录。
 'use strict';
 const { chromium, webkit } = require('./browser.cjs');
 const { resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const assert = require('node:assert/strict');
 const engine = process.env.SPROUT_WEBKIT;
+const rainbow = process.env.SPROUT_RAINBOW === '1';
 async function play(browser) {
   const page = await browser.newPage({ viewport:{width:874,height:358}, hasTouch:true, isMobile:true,
     reducedMotion:'reduce',offline:!engine });
@@ -12,11 +14,10 @@ async function play(browser) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route(/^https?:/i, r => { errors.push(r.request().url()); return r.abort(); });
-  await page.addInitScript(() => {
+  await page.addInitScript(rainbow => {
     if (!localStorage.getItem('starseed.v1')) localStorage.setItem('starseed.v1', JSON.stringify({
       v:1, levels:Object.fromEntries(Array.from({length:26},(_,i)=>[i+1,1])),
-      // 验证切回五宝箱模式时，两篇存档与原有计奖仍然一致。
-      facts:{},auto:true,autoFull:false,muted:true,rainbow:false,
+      facts:{},auto:true,autoFull:false,muted:true,rainbow,
     }));
     const frames = new Map();
     let now = 0, id = 0;
@@ -30,7 +31,7 @@ async function play(browser) {
       }
       throw Error(selector + ' 未出现 ' + document.body.innerText.slice(0,190));
     };
-  });
+  }, rainbow);
   const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('starseed.v1')));
   const click = sel => page.evaluate(s => {
     const el = document.querySelector(s);
@@ -61,6 +62,7 @@ async function play(browser) {
   await hit('level:27');
   await ready();
   for (let i=0;i<5;i++){
+    if (rainbow && (await read()).checkpoint.rain.slots[i]) continue;
     await advance('.problem');
     const cp=(await read()).checkpoint;
     const q=cp.qs[i];
@@ -117,6 +119,7 @@ async function play(browser) {
   await hit('kingdom');
   const baseline=await read();
   let gold=baseline.gold;
+  let bonus=0;
   for(let b=10;b<=19;b++) {
     await hit('voyage:'+b);
     await ready();
@@ -141,11 +144,22 @@ async function play(browser) {
     if (b===19) await snap('kingdom-lab');
     await lab('continue');
     assert.equal((await read()).voyage.idx,3);
+    const active = rainbow && b%2 === 0;
+    if (rainbow) {
+      await advance('[data-lane]');
+      const slot = (await read()).voyage.rain.slots[3];
+      assert.equal(slot.options[slot.correct], a*b);
+      if (active) {
+        await click('[data-lane="'+slot.correct+'"]');
+        bonus += 5;
+      }
+    }
     await advance('.boss-meter');
     await ready();
     const waves = b < 16 ? 1 : 2;
     const hp = b < 13 ? 3 : b < 16 ? 4 : 5;
     const boss=(await read()).voyage;
+    if (rainbow) assert.equal(boss.rain.results[3], active ? 'hit' : 'pass');
     assert.equal(boss.remaining,hp);
     assert.equal(boss.coins.length,25);
     const name=()=>page.locator('.boss-meter').innerText();
@@ -172,7 +186,7 @@ async function play(browser) {
     assert.deepEqual(done.facts,baseline.facts);
     assert.deepEqual(done.recalls,baseline.recalls);
     assert.deepEqual(done.levels,old.levels);
-    assert.equal(done.stars,baseline.stars + (b-9)*25);
+    assert.equal(done.stars,baseline.stars + (b-9)*25 + bonus);
     if(b===10 || b===19) await snap('kingdom-result'+b);
     console.log('×'+b+' 通过，单次演示，'+waves+' 场首领战，各 '+hp+' 次命中');
   }

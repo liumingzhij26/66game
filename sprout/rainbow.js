@@ -65,7 +65,7 @@
     }
     data.gateSides = last;
   }
-  // 导入时从课程重新推导算式、主题及场景。存档只决定左右次序、干扰项和已经体验过的帮助。
+  // 导入时从课程重新推导算式、主题及场景。存档只决定上下次序、干扰项和已经体验过的帮助。
   function restore(run, raw, data) {
     if (!raw) return;
     const rain = blank();
@@ -97,12 +97,13 @@
     const seen = rain.results[idx];
     const helped = rain.hints.includes(idx) || rain.guides.includes(idx);
     const result = lane === -1 ? 'pass' : helped ? 'help' : lane === slot.correct ? 'hit' : 'miss';
-    const fresh = !seen;
+    // 路过时没有提交答案。若掉落后重跑，仍可主动选择并领一次奖励。
+    const fresh = !seen || seen === 'pass';
     const win = result === 'hit';
     const prize = fresh && win ? 5 : 0;
-    rain.results[idx] = seen || result;
+    if (fresh) rain.results[idx] = result;
     if (!run.chapter) {
-      if (result === 'hit' && (!seen || seen === 'hit')) run.first++;
+      if (win && (fresh || seen === 'hit')) run.first++;
       if (result === 'help' && !run.assists.includes(idx)) run.assists.push(idx);
       if (result === 'miss' && !run.wrong.includes(idx)) run.wrong.push(idx);
       run.streak = win ? run.streak + 1 : 0;

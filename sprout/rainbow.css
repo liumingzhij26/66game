@@ -1,0 +1,164 @@
+/* 题牌跟随安全边距。门上的数字在场景内绘制，透明热区只响应主动选择。 */
+.in-rainbow :is(.magic-dock,.secret-door,.buffs,.encounter,.how,.play-rotate) {visibility:hidden}
+#view:has(.in-rainbow) ~ #notice {visibility:hidden}
+.rainbow-run,.rg-result {
+  --unit:clamp(13px,min(1.64vw,2.98dvh),32px);
+  font-size:var(--unit);
+  pointer-events:none;
+  position:absolute;
+  z-index:4;
+}
+.rainbow-run {inset:0;overflow:hidden;}
+.rainbow-run button,.rg-review {pointer-events:auto; touch-action:none}
+.rg-target,.rg-target:active,.rg-target:hover {
+  position:absolute; transform:translate(-50%,-50%); padding:0;
+  min-width:46px; min-height:43px; background:transparent;
+  color:transparent; border:0; border-radius:28%; box-shadow:none;
+  -webkit-text-fill-color:transparent;
+}
+.rg-target:focus-visible {outline:3px dashed white;outline-offset:.05em}
+.rg-sign,.rg-check,.rg-hint,.rg-result {
+  border:.19em solid #fff; color:#104974;
+  background:linear-gradient(#fffef5,#fffadd);
+  box-shadow:inset 0 -.18em #ffd374,0 .18em #b66417,0 .32em .52em #2046745c;
+  border-radius:1.16em;
+  text-align:center;
+}
+.rg-sign {
+  position:absolute; left:44.5%; top:var(--safe-t);
+  transform:translateX(-50%); padding:.3em .92em .48em; min-width:11.2em;
+  background:linear-gradient(#fff,#fffbdf) padding-box,
+    linear-gradient(118deg,#ff796b,#ffdf47 23%,#9ee84c,#35e6ee,#4286ff,#c990fe) border-box;
+  border:.25em solid transparent;
+  box-shadow:inset 0 -.17em #ffe39c,0 0 0 .13em white,0 .26em #1a79a7,0 .48em .7em #163b7363;
+}
+.rg-caption,.rg-chain,.rg-tools,.rg-tools button,.rg-check strong,.rg-check>div,.rg-result,.rg-groups {
+  display:flex;align-items:center;justify-content:center;
+}
+.rg-caption {gap:.62em;font-size:.89em; color:#156499; white-space:nowrap}
+.rg-chain {gap:.14em}
+.rg-chain i,.rg-groups i,.rg-rain i {
+  display:block; background:#c6dbe0; height:1.02em; width:1.02em;
+  clip-path:polygon(50% 0,65% 30%,99% 38%,75% 62%,81% 97%,50% 80%,19% 97%,25% 62%,1% 38%,35% 30%);
+}
+.rg-chain .lit,.rg-rain i,.rg-groups i {background:linear-gradient(#fff13e,#ffac00 60%,#f98006)}
+.rainbow-math {display:block; color:#133f68;font-size:2.18em;line-height:1.16;font-weight:900;white-space:nowrap}
+.rg-sign small {display:block;color:#007a78; font-size:.91em;line-height:1.28;white-space:nowrap}
+.rg-tools,.rg-check {
+  position:absolute; left:max(var(--pad),env(safe-area-inset-left)); top:calc(var(--safe-t) + max(5.6em, var(--control) * 2));
+  gap:.55em;
+}
+.rg-tools button,.rg-check button,.rg-review {
+  background:linear-gradient(white,#d8f8ff); color:#13557c; font-size:.96em;
+  border:.15em solid white; border-radius:2em; padding:.22em .7em;
+  min-height:2.8em; box-shadow:inset 0 -.17em #b2e4ee,0 .2em .02em #227b9f,0 .28em .6em #16386c4d;
+  gap:.25em; line-height:1.2;
+}
+.rg-tools [data-gate=pet] {padding:.1em .85em .1em .12em;}
+.rg-tools [data-gate=pet] > img,.rg-check strong img,.rg-result > img {width:2.6em;height:2.6em;object-fit:contain}
+.rg-tools small {display:flex;justify-content:center;align-items:center;gap:.36em;color:#9e5406;font-size:.94em}
+.rg-tools small .icon {width:1.1em;height:1.1em}
+.rg-tools b {background:#1d95c2;color:white;width:1.36em;height:1.36em;border-radius:50%;line-height:1.36}
+.rg-check {padding:.28em .6em .62em}
+.rg-check strong {gap:.28em;margin-bottom:.14em;}
+.rg-check>div {gap:.6em}
+.rg-check button {min-height:2.45em;padding-inline:.85em;}
+.rg-check [data-gate=yes],.rg-tools [aria-expanded=true] {background:linear-gradient(#fff787,#ffbd19);box-shadow:inset 0 -.16em #ff9f14,0 .18em #b25a0e;color:#763d04}
+.rg-check [data-gate=yes]:disabled {opacity:.6;filter:grayscale(.85)}
+.rg-hint {position:absolute;left:43%;top:calc(var(--safe-t) + 6.5em);transform:translateX(-50%);display:flex;gap:.48em;align-items:center;justify-content:center;padding:.4em .66em .55em;font-size:1.01em;}
+.rg-hint span {white-space:nowrap}
+.rg-hint:has(.rg-groups) {flex-direction:column;gap:.14em;}
+.rg-groups {gap:.26em}
+.rg-groups div {padding:.03em .09em;background:#105ca1;border-radius:.38em;animation:rg-count .24s ease-out calc(var(--i)*.13s) both}
+.rg-groups div:nth-child(even) {background:#067f80}
+.rg-groups i {width:.72em;height:.72em}
+@keyframes rg-count {from{opacity:.15;transform:scale(.6)}}
+.rg-result {left:50%;top:var(--safe-t);transform:translateX(-50%);padding:.36em .85em .56em;gap:.55em;animation:rg-result 2.45s ease both;}
+.rg-result strong {font-size:1.4em;line-height:1.2}
+.rg-result small {display:block;color:#00796a;font-size:.95em}
+.rg-result > div {white-space:nowrap}
+.rg-win > img {animation:rg-star .8s ease-out}
+.rg-result .rg-chain {font-size:.93em}
+.rg-rain {position:absolute;left:50%;bottom:0;}
+.rg-rain i {position:absolute;width:1.65em;height:1.65em;left:var(--x);animation:rg-fall 1.3s ease-in var(--d) both}
+@keyframes rg-star {from{transform:scale(.25) rotate(-144deg)}50%{transform:scale(1.24) rotate(20deg)}}
+@keyframes rg-fall {from{transform:translateY(-4em) rotate(0);opacity:0}25%{opacity:1}to{transform:translateY(68dvh) rotate(260deg);opacity:0}}
+@keyframes rg-result {0%,100%{opacity:0}10%,90%{opacity:1}}
+.rg-review {font-size:.86em;margin-left:.65em;min-height:2.2em;padding:.25em .75em;white-space:nowrap;}
+.reduced :is(.rg-groups div,.rg-result,.rg-win>img) {animation:none}
+.reduced .rg-rain {display:none}
+@media (orientation:landscape) and (max-height:500px) {
+  .rg-sign {font-size:.92em;left:45%;top:calc(var(--safe-t) + .18em)}
+  .rg-tools,.rg-check {top:calc(var(--safe-t) + 4.95em)}
+  .rg-tools {gap:.35em}
+  .rg-tools button {padding-inline:.51em;}
+  .rg-hint {top:calc(var(--safe-t) + 6.25em);left:41%;font-size:.92em}
+  .rg-hint:not(:has(.rg-groups)) {flex-direction:column;gap:.06em;}
+  .rg-groups i {width:.55em;height:.55em}
+  .rg-result {font-size:12px;}
+  .rg-review {font-size:.83em;}
+}
+
+/* 选择时战斗已停止，小屏给题牌让位，暂停与左右操作始终可用。 */
+@media (max-width:780px), (max-aspect-ratio:17/10) {
+  .in-rainbow .life-board {display:none}
+  .rg-hint:not(:has(.rg-groups)) {flex-direction:column;gap:.08em;}
+}
+@media (min-aspect-ratio: 3/4) and (max-aspect-ratio: 8/5), (orientation:landscape) and (max-width:555px) {
+  .in-rainbow .adventure-stats {visibility:hidden}
+  .in-rainbow .control-bar .guide {bottom:0}
+  .rg-sign,.rg-tools,.rg-check,.rg-hint,.rg-result {
+    --start:max(var(--pad),env(safe-area-inset-left));
+    left:var(--start);transform:none;font-size:clamp(12px,min(2.3vw,3dvh),25px);
+  }
+  .rg-tools,.rg-check {top:calc(var(--safe-t) + 6.8em);flex-direction:row;gap:.5em}
+  .rg-tools b {display:none}
+  .rg-hint {top:calc(var(--safe-t) + 10.4em);flex-direction:column;gap:.1em;}
+  .rg-hint .rg-groups i {width:.55em;height:.55em}
+  .rg-check > div {flex-direction:row}
+  .rg-hint:not(:has(.rg-groups)) {left:calc(var(--start) + .2em)}
+}
+@media (max-aspect-ratio: 749/1000) {
+  .rg-sign,.rg-result {top:calc(var(--safe-t) + var(--control) * 1.57);left:61%;font-size:clamp(12px,min(3.72vw,2.04dvh),22px);transform:translateX(-50%);}
+  .rg-tools,.rg-check {left:3%;top:calc(var(--safe-t) + var(--control)*1.65);flex-direction:column;align-items:flex-start;gap:.6em}
+  .rg-tools button {font-size:clamp(12px,2.8vw,18px);min-height:3em;}
+  .rg-tools b {display:none}
+  .rg-tools [data-gate=pet] {padding-inline:.26em .5em;}
+  .rg-check {font-size:.94em;}
+  .rg-check>div {flex-direction:column;}
+  .rg-check strong {flex-direction:column; max-width:6em;}
+  .rg-hint,.rg-hint:not(:has(.rg-groups)) {
+    top:calc(var(--safe-t) + var(--control)*1.8 + 7em);left:22%;
+    font-size:clamp(11px,2dvh,21px);transform:translateX(-50%);
+  }
+  .rg-hint .rg-groups {gap:.12em}
+  .rg-hint .rg-groups i {width:.59em;height:.59em;}
+  .rg-result {left:50%;}
+}
+@media (max-width:470px) and (min-aspect-ratio: 3/4) {
+  .in-rainbow .tools .starcounter {visibility:hidden}
+}
+@media (max-height:470px) and (max-aspect-ratio: 8/5) {
+  .rg-hint,.rg-hint:not(:has(.rg-groups)) {
+    left:calc(var(--start) + 14.4em); top:var(--safe-t); font-size:11px;
+  }
+  .rg-hint .rg-groups {gap:.09em}
+  .rg-hint .rg-groups i {width:.48em;height:.48em}
+}
+
+/* 选门后的几秒仍能点开秘境。信息条下移，不和中央的小岛按钮重叠。 */
+.field:has(.secret-door .door-btn) .rg-result {top:calc(var(--safe-t) + min(5.7em,16dvh))}
+@media (max-width:780px), (max-aspect-ratio:17/10) {
+  .field:has(.rg-result) .life-board {visibility:hidden}
+}
+@media (max-aspect-ratio: 8/5), (max-width:555px) {
+  .field:has(.rg-result) .adventure-stats {visibility:hidden}
+  .field .rg-result {top:var(--safe-t);left:var(--pad);transform:none}
+  .field .rg-result .rg-chain {display:none}
+}
+@media (max-aspect-ratio: 749/1000) {
+  .field:has(.rg-result) .adventure-stats {visibility:visible}
+  .field .rg-result,.field:has(.secret-door .door-btn) .rg-result {
+    left:50%;top:calc(var(--safe-t) + 2 * var(--control));transform:translateX(-50%);
+  }
+}

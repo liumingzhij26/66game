@@ -9,6 +9,8 @@
   const cache = new Map();
   const limit = n => max(0, min(1, n));
   const ease = f => f * f * (3 - 2 * f);
+  // 角色与坐骑共用这个系数，入场时升起，出门后在下一次起跳之前落地。
+  const riding = s => s.reduced ? Number(s.after < 0) : ease(limit(s.age * 4) * (1 - limit(s.after * 5)));
   const cy = lane => lane ? -75 : -255;
 
   function gradient(g, ...colors) {
@@ -157,3 +159,242 @@
     }
     c.drawImage(cache.get(key), -145, -90, 290, 180);
   }
+
+  // 门前可选上、下道，穿门后上道在下一段起跳区之前并回地面。
+  const upper = x => -180 * ease(limit((x + 370) / 250)) * (1 - ease(limit((x - 25) / 165)));
+  function road(c, s, lane, t) {
+    const rail = s.style === 'rail', active = lane === s.lane || (s.guide && s.correct === lane);
+    const y = x => lane ? 0 : upper(x);
+    const route = new Path2D();
+    for (let x = -390; x <= 215; x += 5) {
+      if (x === -390) route.moveTo(x, y(x));
+      else route.lineTo(x, y(x));
+    }
+    c.save();
+    c.globalAlpha *= active ? 1 : 0.8;
+    const trace = (base, width, offset = 0) => {
+      const colors = [base + '00', base, base, base, base + '00'];
+      c.save();
+      c.translate(0, offset);
+      shape(c, route, null, gradient(c.createLinearGradient(-390, 0, 230, 0), ...colors), width);
+      c.restore();
+    };
+    if (rail) {
+      for (let x = -340; x < 184; x += 24) {
+        c.save();
+        c.translate(x, y(x) + 8);
+        c.rotate(Math.atan2(y(x + 4) - y(x - 4), 8));
+        shape(c, 'M-5-12H5V14H-5Z', '#e79048', '#663d30');
+        c.restore();
+      }
+      trace('#643732', 9, 14);
+      trace('#feb55e', 4, 14);
+      trace(ink, 11);
+      trace('#bde0ef', 6);
+    } else {
+      trace(s.style === 'dragon' ? '#b878fc' : '#2abcf6', 32, 5);
+      if (s.style === 'rainbow') {
+        rainbow.forEach((color, i) => trace(color, 5.5, i * 4.3 - 5));
+      } else {
+        trace(lane ? '#d1a8ff' : '#89fbff', 18, 6);
+        trace(white, 5, 2);
+        if (s.style === 'cloud') {
+          for (let x = -245; x <= 175; x += 85) image(c, s.art.cloud, x, y(x) + 20, 96);
+        }
+      }
+    }
+    trace(active ? '#fff27f' : white, active ? 8 : 3, -5);
+    for (let j = 0; j < 4; j++) {
+      const x = -286 + (j * 42 + t * 54) % 168;
+      c.save();
+      c.translate(x, y(x) - 28);
+      c.rotate(Math.atan2(y(x + 4) - y(x - 4), 8));
+      c.globalAlpha *= limit((x + 286) / 40) * limit((-118 - x) / 40);
+      shape(c, 'M-5-9L5 0L-5 9', null, lane ? '#653591' : '#0b6c9e', 11);
+      shape(c, 'M-5-9L5 0L-5 9', null, active ? '#ffef73' : white, 6);
+      c.restore();
+    }
+    c.restore();
+  }
+
+  function gate(c, s, lane, t) {
+    const selected = s.lane === lane;
+    const correct = s.correct === lane;
+    const highlighted = s.after >= 0 || s.guide ? correct : selected;
+    c.save();
+    c.translate(0, cy(lane));
+    if (!s.reduced && highlighted) {
+      const zoom = 1.045 + 0.022 * sin(t * 6);
+      c.scale(zoom, zoom);
+    }
+    if (s.after >= 0 && !correct) c.globalAlpha *= 0.45;
+    glow(c, 0, 1, highlighted ? 179 : 137, highlighted ? '#fff591' : '#d5ffffe0');
+    if (highlighted) {
+      oval(c, 0, 4, 105, 86, '#fff88772', '#ffcf26', 6);
+      oval(c, 0, 4, 101, 83, null, white, 4);
+    }
+    frame(c, s.style, lane, s.art);
+    const value = String(s.options[lane]);
+    c.textBaseline = 'middle';
+    c.textAlign = 'center';
+    c.font = '900 ' + (value.length === 3 ? 66 : 85) + 'px Yuan, sans-serif';
+    c.strokeStyle = '#152758';
+    c.lineWidth = 12;
+    c.strokeText(value, 0, 9, 115);
+    c.strokeText(value, 0, 5, 115);
+    c.lineWidth = 3;
+    c.strokeStyle = white;
+    c.strokeText(value, 0, 5, 115);
+    c.fillStyle = highlighted ? tint(c, -26, 60, white, '#ffed5d', '#ffa92b') : white;
+    c.fillText(value, 0, 5, 115);
+    if (highlighted) {
+      // 开门前的标记只表示孩子的选择，不提前判断对错。
+      const x = 112 + sin(t * 6) * 4;
+      c.save();
+      c.translate(x, 0);
+      shape(c, 'M-15 0L6-17L6-9H21V9H6V17Z', gold(c, -16, 32), bronze, 4);
+      c.restore();
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = i * turn / 8 + t * 0.45;
+      const scale = 6 + 5 * sin(4 * t + 3 * i);
+      glint(c, cos(a) * 103, sin(a) * 81, scale * (highlighted ? 1.5 : 1), highlighted ? '#fff892' : white);
+    }
+    c.restore();
+  }
+
+  function guide(c, s, t) {
+    if (!s.guide || s.after >= 0) return;
+    const pet = s.pet || s.art.prince;
+    const start = s.hero.x - s.x - 80;
+    const height = s.hero.y - s.y - 76;
+    const end = cy(s.correct);
+    const f = s.reduced ? 1 : ease(limit((s.guideTime || 0) / 0.68));
+    // 避免遮住数字。飞到正确门前，星光从角色脚下连向它。
+    const x = start + (-134 - start) * f;
+    const y = height + (end - height) * f - 260 * f * (1 - f) + sin(5 * t) * 6;
+    for (let i = 0; i < 16; i++) {
+      const u = (i + (t * 9) % 1) / 16;
+      const px = start + u * (x - start);
+      const py = height + u * (y - height) - 136 * u * (1 - u);
+      glow(c, px, py, 12, '#fff258');
+      glint(c, px, py, 5 + u * 6);
+    }
+    glow(c, x, y, 73, '#ffed63');
+    image(c, pet, x, y, 80, pet !== s.art.prince && pet !== s.art.princeWink);
+  }
+
+  // 弹射炮、护盾怪或首领出现在两道门合流处。窄屏时收至门框右侧。
+  function challenge(c, s, t) {
+    if (!s.special) return;
+    const correct = s.after >= 0 && s.lane === s.correct;
+    const hit = correct ? s.reduced ? 1 : limit((s.after - 0.12) * 2.1) : 0;
+    if (hit === 1) return;
+    const space = s.camera + s.tw - s.x;
+    const scale = min(1, max(0.53, (space - 96) / 154));
+    const x = min(212, space - scale * 71);
+    const y = -165 + sin(t * 3.4) * 6;
+    c.save();
+    c.globalAlpha *= 1 - hit;
+    if (correct && !s.reduced) {
+      // 穿过正确的门之后，一束星光从该门打中护盾或点亮炮口。
+      const beam = limit(s.after / 0.12);
+      const target = new Path2D();
+      target.moveTo(0, cy(s.correct));
+      target.lineTo(x * beam, cy(s.correct) + (y - cy(s.correct)) * beam);
+      shape(c, target, null, '#ffda41ba', 29);
+      shape(c, target, null, '#ffffd2', 9);
+      if (hit) glow(c, x, y, 138, '#fffaae');
+    }
+    c.translate(x, y - hit * 72);
+    c.scale(scale, scale);
+    if (s.special === 'cannon') {
+      c.rotate(0.84 - hit * 0.26);
+      glow(c, 0, -8, 93, '#fffd8c');
+      const enamel = gradient(c.createLinearGradient(-38, 0, 38, 0), '#8d1e48', '#ff8881', '#fa343c', '#971734');
+      shape(c, 'M-34-49H34L42 6 A42 42 0 0 1-42 6Z', enamel, ink, 4);
+      shape(c, 'M-40-54H40V-31H-40Z', gold(c, -54, 24), bronze, 3);
+      oval(c, 0, -54, 40, 13, '#ffeb76', bronze, 3);
+      oval(c, 0, -54, 29, 8, hit ? '#fffabf' : '#282044');
+      image(c, s.art.star, 0, 0, 46);
+      if (hit) glow(c, 0, -60, 88 + 76 * hit, '#ffffed');
+    } else {
+      const boss = s.special === 'boss';
+      const source = boss ? s.art[s.bossId] || s.art.rex : s.art.bee;
+      c.rotate(hit * .45);
+      image(c, source, 0, -31, boss ? 129 : 94);
+      c.translate(-3, 39);
+      if (hit) {
+        for (let k = 0; k < 8; k++) {
+          const a = k * turn / 8;
+          const d = 25 + hit * 92;
+          glint(c, d * cos(a), sin(a) * d, 18, k % 2 ? '#78faff' : '#fffe9a');
+        }
+        c.globalAlpha *= 1 - hit;
+      }
+      const shield = 'M-59-25 Q-24-26 0-42 Q24-26 59-25 Q63 31 0 54 Q-63 31-59-25Z';
+      shape(c, shield, tint(c, -24, 70, '#333490', '#1949a0', '#0abad2'), bronze, 13);
+      shape(c, shield, null, gold(c, -40, 98), 8);
+      shape(c, shield, null, '#fff098', 2);
+      c.textAlign = 'center';
+      c.fillStyle = white;
+      c.font = '900 33px Yuan, sans-serif';
+      c.fillText(s.equation || '?', 0, 13, 98);
+    }
+    c.restore();
+  }
+
+  function vehicle(c, s, t) {
+    if (s.style !== 'rail' && s.style !== 'dragon') return;
+    const rise = riding(s);
+    if (!rise) return;
+    c.save();
+    c.globalAlpha *= rise;
+    c.translate(s.hero.x, s.hero.y);
+    if (s.style === 'dragon') {
+      // 沿用伙伴插画，角色位于龙背上。飞行时留一小串火星。
+      c.translate(0, -33 * rise);
+      for (let k = 0; k < 6; k++) {
+        const f = (k / 6 + t * 1.3) % 1;
+        glint(c, -42 - f * 67, 16 + 8 * sin(t * 6 + k), 14 * (1 - f), '#fff468');
+      }
+      image(c, s.art.dragon, 24, 6 + 4 * sin(t * 7), 122, true);
+    } else {
+      for (const x of [-31, 31]) {
+        oval(c, x, 3, 11, 11, '#343e5e', ink, 3);
+        oval(c, x, 3, 6, 6, '#efae37');
+      }
+      shape(c, 'M-58-33H58L46-1H-46Z', tint(c, -33, 32, '#77361d', '#ef8132', '#ad4621'), '#593027', 3);
+      shape(c, 'M-62-40H62V-29H-62Z', tint(c, -40, 11, white, '#adc7dd', '#7282af'), ink, 3);
+      for (const x of [-41, 41]) oval(c, x, -16, 4, 4, '#ffe691', bronze);
+      image(c, s.art.star, 0, -20, 34);
+    }
+    c.restore();
+  }
+
+  function draw(c, s) {
+    c.save();
+    c.translate(s.x, s.y);
+    c.lineJoin = c.lineCap = 'round';
+    // 按钮从第一帧就能点；确认带路时场景会停留在该帧，门牌必须已经清晰可见。
+    c.globalAlpha *= s.reduced ? Number(s.after < .75) : 1 - limit((s.after - .4) * 2);
+    const t = s.reduced ? 0 : s.time;
+    road(c, s, 1, t);
+    road(c, s, 0, t);
+    gate(c, s, 0, t);
+    gate(c, s, 1, t);
+    // 竖屏时护盾紧贴翼尖，最后画以保持算式完整。
+    challenge(c, s, t);
+    guide(c, s, t);
+    c.restore();
+  }
+
+  function front(c, s) {
+    c.save();
+    c.lineJoin = c.lineCap = 'round';
+    vehicle(c, s, s.reduced ? 0 : s.time);
+    c.restore();
+  }
+
+  window.SproutGateArt = { draw, front, upper, riding };
+})();

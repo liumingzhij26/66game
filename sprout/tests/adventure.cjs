@@ -1,10 +1,12 @@
 // node sprout/tests/adventure.cjs [index.html]
+// SPROUT_RAINBOW=1 验证默认的彩虹门和宝箱混合路线。
 // 使用临时浏览器上下文，只快进动画帧，不写入存档或调用游戏内部接口。
 'use strict';
 const assert = require('node:assert/strict');
 const { resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium, firefox } = require('./browser.cjs');
+const rainbow = process.env.SPROUT_RAINBOW === '1';
 
 async function play(page) {
   const file = process.argv[2] ? resolve(process.argv[2]) : resolve(__dirname, '../index.html');
@@ -70,30 +72,47 @@ async function play(page) {
   assert.equal(await save(), null);
   await click('settings');
   await click('toggle:auto');
-  // 保留传统五宝箱模式下 135 道题的逐题、计分和续关核对。默认彩虹门另见 rainbow.cjs。
-  await click('toggle:rainbow');
-  assert.equal((await save()).rainbow, false);
+  if (!rainbow) await click('toggle:rainbow');
+  assert.equal((await save()).rainbow, rainbow);
   await click('close');
   const expected = {};
   let flips = 0,
     bosses = 0,
+    gates = 0,
     gold = 0;
   for (let n = 1; n <= 27; n++) {
     await click(n === 1 ? 'start' : 'level:' + n);
     await ready();
+    const slots = (await save()).checkpoint.rain.slots;
+    const gateCount = !rainbow || n === 1 ? 0 : n === 4 || n === 7 ? 1 : 2;
+    assert.equal(slots.filter(Boolean).length, gateCount, '教学、机关和星桥要保留');
+    const previous = gates;
     for (let i = 0; i < 5; i++) {
       const bridge = n === 7 && i === 3;
-      await page.evaluate(b => window.playTo(b ? '.bridge-quest' : '.problem', 100), bridge);
+      const slot = slots[i];
+      await page.evaluate(sel => window.playTo(sel, 120), slot ? '.rainbow-run [data-lane]' : bridge ? '.bridge-quest' : '.problem');
       const state = await save();
       const cp = state.checkpoint;
-      assert.deepEqual([cp.n, cp.idx, cp.atGate, cp.first], [n, i, true, i], '宝箱顺序有误');
+      assert.deepEqual([cp.n, cp.idx, cp.atGate, cp.first], [n, i, !slot, i], '第 ' + n + ' 关题目顺序有误');
+      const sightings = cp.discoveries.filter(id => Math.floor(id / 8) === i);
+      assert.equal(sightings.length, n % 3 ? 2 : 3,
+        `第 ${n} 关第 ${i+1} 段遇见的小怪有遗漏，已记录 ${sightings}`);
       assert.deepEqual(
         cp.coins,
         Array.from({ length: (i + 1) * 5 }, (_, j) => j),
       );
-      assert.equal(state.stars, (n - 1) * 35 + 7 * i + 5);
+      assert.equal(state.stars, (n - 1) * 35 + 7 * i + 5 + gates * 3);
       const q = cp.qs[i];
       assert.equal(q.answer, q.kind === 'missing' ? q.b : q.a * q.b);
+      expected[q.key] = (expected[q.key] || 0) + 1;
+      if (slot) {
+        const choices = (await page.locator('.rainbow-run [data-lane]').allTextContents()).map(Number);
+        assert.equal(choices.length, 2);
+        assert.equal(choices.indexOf(q.answer), slot.correct);
+        await page.keyboard.press(String(slot.correct + 1));
+        gates++;
+        continue;
+      }
       if (q.kind === 'memory') {
         if (!flips) await resume('[data-do="flip"]');
         assert.equal(await page.locator('.choice:disabled').count(), 3);
@@ -121,8 +140,7 @@ async function play(page) {
       assert.equal(await page.locator(bridge ? '.br-crossed' : '.reward').count(), 1);
       const scored = await save();
       assert.equal(scored.stars, state.stars + 2);
-      assert.equal(scored.checkpoint.earned, 7 * (i + 1));
-      expected[q.key] = (expected[q.key] || 0) + 1;
+      assert.equal(scored.checkpoint.earned, 7 * (i + 1) + (gates - previous) * 3);
       if (n === 3 && i === 4) await resume('.reward');
       const fly = i === 2 && n % 2 === 0;
       await click(fly ? 'cloudPath' : 'continue');
@@ -157,7 +175,8 @@ async function play(page) {
     bosses += phases.length;
     const cleared = await save();
     assert.equal(cleared.checkpoint, null);
-    assert.equal(cleared.stars, n * 35);
+    assert.equal(cleared.stars, n * 35 + gates * 3);
+    assert.equal(cleared.gateChain, gates % 5, '彩虹门的连对进度应能跨关继续');
     assert.equal(Object.keys(cleared.levels).length, n);
     assert.equal(cleared.levels[n], 3);
     assert.ok(Number.isInteger(cleared.gold) && cleared.gold > gold, '第 ' + n + ' 关应获得金币');
@@ -180,7 +199,8 @@ async function play(page) {
   assert.equal(new Set(final.buddyFacts).size, 9);
   assert.equal(Object.keys(final.expedition.seen).length,12);
   assert.equal(Object.values(final.expedition.seen).reduce((sum,c)=>sum+c.count,0),315);
-  assert.equal(final.stars, 945);
+  assert.equal(gates, rainbow ? 50 : 0);
+  assert.equal(final.stars, 945 + gates * 3);
   assert.equal(final.gold, gold);
   assert.equal(bosses, 54);
   assert.equal(Object.keys(final.facts).length, 45);
@@ -204,7 +224,7 @@ async function play(page) {
   await click('print');
   assert.equal(await page.evaluate(() => window.printed), true);
   assert.deepEqual(errors, []);
-  console.log('通过 27 关、54 波首领、135 个宝箱、18 次翻牌、星桥、分路、伙伴成长、断点恢复、45 句口诀、金币和 81 枚星章核对。');
+  console.log(`通过 27 关、54 波首领、${gates} 道彩虹门、${135-gates} 个宝箱、18 次翻牌、星桥、分路、伙伴成长、断点恢复、45 句口诀、金币和 81 枚星章核对。`);
 }
 
 (async () => {

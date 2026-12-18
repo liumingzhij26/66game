@@ -9,6 +9,7 @@
   const approach = (x, to, step) => x + clamp(to - x, -step, step);
   const step = 1 / 120;
   const gateReach = 45;
+  const runway = 1280;
   const biomes = [
     // 草坪色、飘落物、迎风旗
     ['transparent', '#c1ec52', '#19b897'],
@@ -25,7 +26,7 @@
   const rainbow = ['#ff6683', '#ffa12c', '#ffed4e', '#8cf366', '#3ae7ff', '#b68dff'];
 
   // Gate positions and star ids are deterministic so that a saved run can be resumed.
-  function landscape(island, stage, advanced) {
+  function landscape(island, stage, advanced, rainbows) {
     const platforms = [],
       sections = [];
     const add = (x, y, kind, bob = 0) => {
@@ -74,6 +75,13 @@
         x = edge;
       }
       x += 440;
+      // 在原宝箱的落脚平台上延长安全跑道。平台编号、星星编号和前面的跳跃区不变。
+      if (rainbows?.[s]) {
+        section.forkStart = x - gateReach;
+        tile.base = tile.y = 495;
+        tile.runway = true;
+        x += runway;
+      }
       section.gate = x;
       section.landing = tile;
       sections.push(section);
@@ -124,7 +132,7 @@
           sections: [{ start: 0, tile: floor, landing: floor, gate: 660, stars: [] }],
           end: 660,
         }
-      : landscape(island, stage, cfg.advanced);
+      : landscape(island, stage, cfg.advanced, cfg.rainbows);
     const [tint, mote, accent] = biomes[island - 1];
     const ambience = window.SproutWorlds?.create({ ctx, art, island, stage, arena, reduced });
     const turf = {
@@ -138,6 +146,7 @@
     const pausedKeys = () => ({ left: false, right: false, jump: false, attack: false, auto: false });
     let index = arena ? 0 : cfg.start || 0,
       road = sections[index];
+    let fork = null, departure = null, rush = 0, grantShield = false;
     // 第三个宝箱给出的路只改变后面这段。保留平台编号，读档后可还原同一条路和落脚点。
     function chooseRoute(route) {
       if (arena || index !== 3 || !['wing', 'magnet'].includes(route)) return;
@@ -269,7 +278,7 @@
       bounce: 0,
     };
     const allMagic = () => cfg.form === 'super' || cfg.form === 'rainbow';
-    const magnet = () => power === 'magnet' || power === 'rainbow' || allMagic();
+    const magnet = () => rush > 0 || power === 'magnet' || power === 'rainbow' || allMagic();
     const hasWings = () => cfg.form === 'angel' || allMagic();
     const wing = () => power === 'wing' || power === 'rainbow' || hasWings();
     let lost = '',
@@ -310,6 +319,11 @@
         form: cfg.form || '',
         aid: cfg.aid || 0,
         ward: cfg.ward || 0,
+        rainStrike: cfg.rainStrike,
+        strikeSpent() {
+          cfg.rainStrike = false;
+          cfg.strikeSpent?.();
+        },
         visible: (x) => x > camera + 24 && x < camera + tw - 36,
         tutorial: lessons.length > 0 && index === 0,
         boss: arena,
@@ -349,6 +363,10 @@
             return;
           }
           painter.event(type, event);
+          // 大范围魔法可能在窄屏或出门恢复镜头时先命中屏外小怪。
+          // 按原来的槽位补登记一次，图鉴仍会按关卡和路段去重。
+          if (!arena && type === 'defeat' && !battle.state().monsters.some(m => m.id === event.id && m.logged))
+            cfg.spotted?.(event.kind, event.id);
           if (arena && type === 'hit' && event.monsterHp > 0) cfg.bossHit(event.monsterHp);
           if (arena && type === 'defeat') {
             // The following wave accepts an attack that is still held down.
@@ -450,7 +468,16 @@
         // 竖屏也要看得见两侧的预告圈，每侧留出 130 的间距和 46 的半径。
         const center = clamp((focus + 370) * 0.5, 200, 430);
         camera = clamp(center - tw * 0.5, focus + 202 - tw, focus - 202);
-      } else camera = focus - clamp(0.235 * tw, 133, 365);
+      } else {
+        const normal = focus - clamp(0.235 * tw, 133, 365);
+        const scene = fork || departure;
+        if (!scene) camera = normal;
+        else {
+          // 最后几步镜头停在岔口，角色跑向门。通过后平滑归位，触屏按钮不会追着手指跑。
+          const blend = fork ? 0 : clamp(scene.after / 0.82, 0, 1);
+          camera = normal - max(0, normal - (scene.x - tw * 0.68)) * (1 - blend * blend * (3 - 2 * blend));
+        }
+      }
     }
     function resize() {
       if (!running) return;
@@ -544,7 +571,7 @@
       if (!cfg.safeSpot || arena) return;
       const state = battle?.state();
       const safe = !!(
-        hero.on && !hero.on.rescue && !lesson && !paused && !pending && !lost &&
+        hero.on && !hero.on.rescue && !lesson && !paused && !pending && !lost && !fork && !departure &&
         hero.x > hero.on.x + 42 && hero.x < hero.on.end - 108 && hero.x < road.gate - gateReach - 110 &&
         !state?.hurt && !state?.shots.some((shot) => shot.enemy) &&
         !state?.monsters.some((m) => m.phase === 'warn' || m.phase === 'attack')
@@ -566,10 +593,151 @@
       return true;
     }
 
+    // 岔道从原来的宝箱位置开始，重新打开时也回到这条线，给足看题时间。
+    // 跑道只接收进入后的主动选择，跨沟时一直按着的跳跃键不会代替孩子答题。
+    function beginFork() {
+      const slot = cfg.rainbows[index];
+      fork = {
+        slot, x: road.gate - gateReach, y: road.landing.y,
+        lane: -1, age: 0, after: -1, guideTime: 0, rise: 0, settle: 0, held: false,
+      };
+      lastFloor = road.landing;
+      lastX = road.forkStart;
+      target = null;
+      coyote = jumpTimer = 0;
+      hero.dir = 1;
+      hero.flying = false;
+      // 不击杀残留怪，不触发金币、经验或击败记录。
+      if (battle) {
+        const s = battle.state();
+        s.shots.length = s.monsters.length = 0;
+        s.chill = s.cast = s.hurt = s.invincible = 0;
+        painter.reset();
+      }
+      cfg.onFork?.(index);
+      if (slot.guide) guideLane();
+    }
+    function forkHold(hold) {
+      if (!fork) return;
+      fork.held = !!hold;
+      if (fork.held) fork.age = max(fork.age, 0.3);
+    }
+    function pickLane(lane) {
+      if (!fork || !running || paused || fork.held || (lane !== 0 && lane !== 1)) return false;
+      if (fork.slot.guide && lane !== fork.slot.correct) return false;
+      if (fork.lane !== lane) {
+        fork.lane = lane;
+        fork.settle = 0.3;
+        cfg.laneChange?.(lane);
+      }
+      return true;
+    }
+    function guideLane() {
+      if (!fork || !running || paused) return false;
+      fork.held = false;
+      fork.slot.guide = true;
+      pickLane(fork.slot.correct);
+      fork.settle = reduced ? 0.32 : 0.9;
+      return true;
+    }
+    function rainbowBoost(shield) {
+      rush = 3;
+      grantShield = !!shield;
+      for (let i = 0; i < rainbow.length; i++) burst(hero.x, hero.y - 70, 7, 'glint', rainbow[i]);
+      if (!reduced) for (let i = 0; i < 5; i++) {
+        particles.push({
+          kind: 'star', x: hero.x + 128 + i * 68, y: hero.y - 82 - 59 * sin(i * PI / 4),
+          age: 0, life: 0.45 + 0.15 * i,
+        });
+      }
+    }
+    function forkState(time) {
+      const f = fork || departure;
+      if (!f) return;
+      // 远处的门先在前方预告。镜头赶上后，门牌和角色共同使用同一组世界坐标。
+      const x = min(f.x, camera + tw * 0.68);
+      if (fork && cfg.forkTargets && (f.width !== tw || f.height !== th)) {
+        f.width = tw;
+        f.height = th;
+        cfg.forkTargets([255, 75].map(offset => ({
+          x: (x - camera) / tw, y: (f.y - offset + lift) / th, w: 196 / tw, h: 156 / th,
+        })));
+      }
+      return {
+        ...f.slot, art, x, y: f.y, camera, tw, th, lift, time, reduced, hero,
+        age: f.age, lane: f.lane, guideTime: f.guideTime, after: f.after, remaining: f.x - hero.x,
+      };
+    }
+    function stepFork(dt) {
+      const f = fork, p = hero;
+      f.age += dt;
+      if (f.held) return;
+      if (f.slot.guide) f.guideTime += dt;
+      f.settle = max(0, f.settle - dt);
+      // 没选也会安全通过，选好后快跑入门。最后几步选中仍会等切道动作完成。
+      const remaining = f.x - p.x;
+      const pace = runway / f.slot.seconds * (f.slot.slow ? 0.7 : 1);
+      const speed = f.lane < 0 ? pace : min(846, 370 + remaining * 0.8);
+      p.dx = min(approach(p.dx, speed, 1260 * dt), remaining / max(dt, f.settle + dt));
+      p.x = min(f.x, p.x + p.dx * dt);
+      p.stride += p.dx * dt * 0.021;
+      f.rise = approach(f.rise, f.lane === 0 ? 1 : 0, dt / 0.28);
+      const rel = p.x - min(f.x, camera + tw * 0.68);
+      const upper = window.SproutGateArt?.upper?.(rel) ?? -180;
+      const y = f.y + upper * f.rise * f.rise * (3 - 2 * f.rise);
+      if (!p.on) {
+        p.dy += dt * 1248;
+        // 即便在抵达门口前刚好又跳起来，也让双脚顺着所选的路落稳。
+        p.y = max(242, p.y + dt * p.dy, y - (f.x - p.x));
+      }
+      if (p.on || p.y >= y || f.x - p.x < 4) {
+        p.on = road.landing;
+        p.y = y;
+        p.dy = p.jumps = 0;
+      }
+      trackHero(dt);
+    }
+    function passFork() {
+      departure = fork;
+      fork = null;
+      departure.after = 0;
+      const hit = departure.lane === departure.slot.correct;
+      departure.cannon = hit && departure.slot.special === 'cannon';
+      departure.duration = departure.cannon ? 1.16 : 0.49;
+      cfg.gate(index, departure.lane);
+    }
+    // 两条路先合流到安全处再交回操作，弹射炮则直接送到第一个缺口对岸。
+    function stepExit(dt) {
+      const f = departure, p = hero;
+      const progress = min(1, f.after / f.duration);
+      const end = f.cannon ? platforms[platforms.indexOf(road.tile) + 1] : road.tile;
+      const x = f.cannon ? end.x + 90 : f.x + 190;
+      const high = f.lane === 0;
+      p.dx = (x - f.x) / f.duration;
+      p.x = f.x + (x - f.x) * progress;
+      if (f.cannon) {
+        const from = f.y - (high ? 180 : 0);
+        const height = high ? 139 : 237;
+        p.y = from + (end.y - from) * progress - 4 * height * progress * (1 - progress);
+        p.dy = (end.y - from - 4 * height * (1 - progress * 2)) / f.duration;
+        p.on = null;
+      } else {
+        p.stride += p.dx * dt * 0.021;
+        p.y = f.y + (high ? window.SproutGateArt?.upper?.(p.x - f.x) || 0 : 0);
+      }
+      if (progress >= 1) {
+        lastX = p.x;
+        lastFloor = p.on = end;
+        p.y = end.y;
+        p.dy = 0;
+        p.bounce = 1;
+      }
+      trackHero(dt);
+    }
     function stepHero(dt) {
       const p = hero;
       const chilled = p.on && !keys.auto && battle?.state().chill > 0;
-      const speed = (power === 'rainbow' ? 398 : 335) * (chilled ? 0.7 : 1);
+      const speed = (rush > 0 ? 435 : power === 'rainbow' ? 398 : 335) * (chilled ? 0.7 : 1);
       p.idle =
         !arena && p.on && abs(p.dx) < 5 && !keys.attack && !keys.jump && !keys.auto ? (p.idle || 0) + dt : 0;
       const manual = Number(keys.right) - Number(keys.left);
@@ -673,7 +841,10 @@
         lastX = p.x;
       }
       p.bounce = max(0, p.bounce - dt * 5);
-      focus += (p.x - focus) * (1 - Math.exp(-dt * (reduced ? 42 : 11)));
+      trackHero(dt);
+    }
+    function trackHero(dt) {
+      focus += (hero.x - focus) * (1 - Math.exp(-dt * (reduced ? 42 : 11)));
       posCamera();
       const frac = arena ? 0.5 : clamp(focus / end, 0, 1);
       if (abs(frac - prevScroll) > 0.0001) {
@@ -705,7 +876,8 @@
         lastFloor = road.landing;
         lastX = road.gate - gateReach;
         cfg.sound('portal');
-        cfg.gate(index);
+        if (fork) passFork();
+        else cfg.gate(index);
         // 自动开启的宝箱会同步进入下一段。保留孩子正按着的方向、跳跃和攻击。
         if (pending) {
           clearControls();
@@ -729,11 +901,12 @@
         a.angle += dt * 3;
       }
       if (reduced) return;
-      if ((fx === 5 || power === 'rainbow') && t > fxTimer) {
+      if ((fx === 5 || power === 'rainbow' || rush > 0) && t > fxTimer) {
         fxTimer = t + 0.014;
         ribbon.unshift({ x: hero.x - 12 * hero.dir, y: hero.y - 63 });
         if (ribbon.length > 29) ribbon.pop();
       }
+      if (!rush && fx !== 5 && power !== 'rainbow') ribbon.length = 0;
       if (abs(hero.dx) > 22 && t > dustTimer) {
         dustTimer = t + 0.065;
         if (fx && fx < 5) {
@@ -791,7 +964,10 @@
         cloud = b.kind === 'cloud';
       const h = cloud ? clamp(w * 0.19, 67, 110) : clamp(w * 0.232, 103, 184);
       const y = b.y - h * (cloud ? 0.12 : 0.32);
-      ctx.drawImage(turf[b.kind], b.x - 9, y, w + 18, h);
+      // 给长跑道分段铺地，避免将草叶和花朵横向拉长。
+      const count = b.runway ? 3 : 1;
+      for (let i = 0; i < count; i++)
+        ctx.drawImage(turf[b.kind], b.x + w * i / count - 9, y, w / count + 18, h);
     }
     function schoolClouds() {
       if (!lessons.length || index || keys.auto || pending || lost) return;
@@ -1039,7 +1215,7 @@
 
     function player(time) {
       const p = hero;
-      if (cfg.companion && art[cfg.companion] && !lost) {
+      if (cfg.companion && art[cfg.companion] && !lost && !fork?.slot.guide) {
         const x = p.x - (cfg.buddy ? 143 : 92) * p.dir;
         const prince = cfg.companion === 'prince';
         const y = p.y - 67 + (reduced ? 0 : sin(time * 3) * 10);
@@ -1252,12 +1428,21 @@
           if (b.end >= camera - 10 && b.x < camera + tw + 10) tileArt(b);
         }
       if (!arena && road.start - 70 > camera) sign(road.start - clamp(0.154 * tw, 94, 138), road.tile.y, time);
-      if (!arena && road.gate <= camera + tw + 130) treasure(road.gate, road.landing.y, time);
+      if (!arena && !road.forkStart && road.gate <= camera + tw + 130) treasure(road.gate, road.landing.y, time);
       schoolClouds();
       gems(time);
       if (battle && !winning) painter.world(battle.state(), time, camera, tw, platforms);
       if (arena && cfg.bridgeLight && !winning && !lost) bridgeBeam(time);
+      const scene = forkState(time);
+      if (scene) window.SproutGateArt?.draw(ctx, scene);
+      const riding = scene?.style === 'dragon' && window.SproutGateArt?.riding?.(scene);
+      if (riding) {
+        ctx.save();
+        ctx.translate(0, -33 * riding);
+      }
       player(time);
+      if (riding) ctx.restore();
+      if (scene) window.SproutGateArt?.front(ctx, scene);
       if (battle) painter.front(battle.state(), time, hero, lost);
       paintEffects();
       ambience?.front(time, camera, tw, th, lift);
@@ -1294,9 +1479,17 @@
         for (const tile of platforms) {
           if (tile.bob && !reduced) tile.y = tile.base + tile.bob * sin(t * 1.65 + tile.x);
         }
-        stepHero(step);
+        rush = max(0, rush - step);
+        if (departure) {
+          departure.after += step;
+          if (departure.after >= 1.5) departure = null;
+        }
+        if (fork) stepFork(step);
+        else if (departure && departure.after - step < departure.duration) stepExit(step);
+        else stepHero(step);
         if (lost) continue;
-        if (battle) {
+        if (!fork && hero.x >= road.forkStart) beginFork();
+        if (battle && !fork) {
           if (cfg.form === 'rainbow' && cfg.drain?.(step)) dress('');
           if (arena && cfg.ward > 0) {
             cfg.ward = max(0, cfg.ward - step);
@@ -1348,14 +1541,17 @@
     }
     function key(code, down) {
       if (!running || paused || pending || lost || (winning && code !== 'attack') || !(code in keys)) return;
+      if (fork && down && !keys[code] && (code === 'jump' || code === 'right')) {
+        if (pickLane(code === 'jump' ? 0 : 1) && code === 'jump' && fork.x - hero.x > 350) jump();
+      }
       if (down && (code === 'left' || code === 'right' || code === 'auto')) target = null;
       if (code === 'attack' && down && !keys.attack) attackBuffer = 0.07;
-      if (code === 'jump' && down && !keys.jump) queueJump();
+      if (code === 'jump' && down && !keys.jump && !fork) queueJump();
       keys[code] = !!down;
       if (code === 'auto') showSpeed();
     }
     function walkTo(fraction) {
-      if (!running || paused || pending || lost || winning) return;
+      if (!running || paused || pending || lost || winning || fork) return;
       const x = clamp(camera + tw * fraction, road.start - 104, road.gate);
       if (abs(hero.x - x) < 53) {
         queueJump();
@@ -1376,7 +1572,17 @@
       cfg.buddy = buddy;
       cfg.buddyRank = buddyRank;
       if (nextEquipment) equipment = nextEquipment;
+      if (equipment && grantShield) equipment = { ...equipment, rainShield: true };
+      grantShield = false;
       setBattle();
+      if (departure?.cannon) {
+        if (battle) {
+          const s = battle.state();
+          s.invincible = max(s.invincible, departure.duration + 0.75);
+          if (s.pickup) s.pickup.cannon = true;
+        }
+        cfg.sound('spring');
+      }
       hero.dir = 1;
       ribbon.length = 0;
       burst(hero.x, hero.y - 66, 36, 'glint', '#fff280');
@@ -1405,6 +1611,10 @@
       key,
       walkTo,
       pause,
+      pickLane,
+      guideLane,
+      forkHold,
+      rainbowBoost,
       advance,
       position,
       cycle,

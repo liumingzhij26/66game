@@ -51,6 +51,7 @@ async function play(browser) {
     null, { polling: 20 });
   const snap = async name => {
     if (process.env.SPROUT_SHOTS) {
+      await page.waitForTimeout(320);
       await page.screenshot({path: resolve(process.env.SPROUT_SHOTS, 'rain-' + name + '.jpg'), quality: 95});
     }
   };
@@ -75,6 +76,7 @@ async function play(browser) {
   };
   const enter = async index => {
     await tick({ selector: lane(0) });
+    await tick({ count: 4 });
     const data = await read(), cp = data.voyage || data.checkpoint;
     assert.equal(cp.idx, index);
     assert.equal(cp.atGate, false);
@@ -98,6 +100,7 @@ async function play(browser) {
     const bonus = result === 'hit' ? 5 : 0;
     const pickup = run.coins.length - cp.coins.length;
     assert.equal(after.stars - data.stars, bonus + pickup, '星星只发放一次');
+    assert.equal(after.gateChain, result === 'hit' ? (data.gateChain + 1) % 5 : result === 'pass' ? data.gateChain : 0);
     if (cp.chapter || result === 'pass') {
       assert.deepEqual(after.facts, data.facts);
       assert.deepEqual(after.recalls, data.recalls);

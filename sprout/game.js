@@ -12,6 +12,7 @@
     F = window.SproutForge,
     Pets = window.SproutSpirits,
     Help = window.SproutPetHelp,
+    Rain = window.SproutRainbow,
     L = window.Lessons;
   const src = (n) => /^gear\d+$/.test(n) && F.get(+n.slice(4))
     ? window.WeaponArt.icon(+n.slice(4))
@@ -103,6 +104,9 @@
     read: false,
     voiceStyle: 'standard',
     auto: false,
+    rainbow: true,
+    gateChain: 0,
+    gateSides: '',
     controls: Pad.clean(),
     autoFull: true,
     buddy: true,
@@ -204,6 +208,7 @@
     panel = '',
     field = null,
     gamePad = null,
+    gates = null,
     run = null,
     puzzle = null,
     lesson = null,
@@ -239,6 +244,7 @@
   }
   function solving() {
     if (panel) return ['puzzle', 'secret', 'nova', 'machine'].includes(panel);
+    if (page === 'field') return !!gates?.active() && !gates.asking() && !run?.chapter;
     if (page === 'book') return bookTab === 3;
     if (page === 'bridge') return !!$('.bridge:not(.br-crossed)');
     if (page === 'maker') return !!$('.maker[data-phase="build"], .maker[data-phase="answer"]');
@@ -408,6 +414,7 @@
   function closeField() {
     gamePad?.destroy();
     gamePad = null;
+    gates = null;
     field?.destroy();
     field = null;
   }
@@ -504,6 +511,7 @@
       ['sfx', '游戏音效'],
       ['read', '自动读题'],
       ['auto', '自动前进'],
+      ['rainbow', '彩虹门 · 新关卡'],
       ...(!display.installed ? [['autoFull', '自动全屏']] : []),
       ['reduced', '减少动效'],
     ];
@@ -568,12 +576,14 @@
  <p>${art('kidjump')} 点「手机操作」可以去训练场。用儿童大按键时，左手滑动换方向，右手按住攻击滑到跳跃，边打边跳。</p>
  <p>${art('gear0')} 碰到发光的武器就能捡起。按住攻击键连续施法，点武器名切换。每升一级，武器都会强化。</p>
  <p>${art('gear8')} 去「武器商店」免费试招。第一件基础武器任选，攒金币可以进化。暂停后打开武器库，还能换回以前的招式。</p>
+ <p>${art('gem')} 从第 2 关开始，彩虹门会替换部分宝箱。点数字，或按 1 选上门、2 选下门。也能跳上去，或松开再按向右走下路。直接路过也能继续。</p>
+ <p>${art('star')} 独立选对得 5 颗星和 3 秒冲刺。连对 3 次得护盾，5 次迎来星星雨。提示免费，点灵宠可请它带路。过门后在暂停页能回看讲解。</p>
  <p>${petIcon()} 在「灵宠乐园」选伙伴。遇到难题，点「灵宠帮忙」让它带你一步步看。第一次花 3 颗星，再看同一题免费。</p>
  <p>${art('hedgehog')} 看到叹号就快跳！小怪发射的光球，可以跳过去，也能按住攻击打掉。</p>
  <p>${art('heart')} 第一关开箱前有云朵接住你。之后掉进深谷或爱心用光，可以从旗子复活。答对宝箱题能恢复一颗心。</p>
- <p>${art('rex')} 打开 5 个宝箱后挑战首领。看到「跳！」就起跳，看到「反击！」就攻击。连招要躲两次，打赢能拿金币买武器！</p>
- <p>${art('chest')} 第三个宝箱后自己选路。想吸星星就去花园，想滑翔得更远就走云路。</p>
- <p>${art('crown')} 九九表 27 关通关后，地图里会出现星狮王国。进阶宝箱自动打开，第三个宝箱会放一次乘法动画。看完就能继续。想挑战自己可以点「我来试试」。</p>
+ <p>${art('rex')} 走完 5 段路后挑战首领。看到「跳！」就起跳，看到「反击！」就攻击。连招要躲两次，打赢能拿金币买武器！</p>
+ <p>${art('chest')} 第 3 段路开箱后自己选路。想吸星星就去花园，想滑翔得更远就走云路。</p>
+ <p>${art('crown')} 九九表 27 关通关后，地图里会出现星狮王国。进阶宝箱自动打开，第 3 段会放一次乘法动画。看完就能继续。想挑战自己可以点「我来试试」。</p>
  <p>${art('isle3')} 九座岛藏着九个乘法机关。想试试星桥选路？点首页「九岛机关」里的灯塔。主线过桥后，星光会照亮首领的第一招。</p>
  <p>${art('jump')} 首领出招太快？点「小芽慢动作」放慢躲招。连败两次，还能跟小芽练一招！想考考爸爸，可以去图鉴的练习场造桥。</p>
  <p>${art('cup')} 完成一关得 1 枚星章。独立答对至少 3 题、收集至少 15 颗星星，各多得 1 枚。</p>
@@ -1460,7 +1470,7 @@
     modal(
       cliff ? '掉下悬崖了！' : '爱心用完了！',
       `<div class="fallen-art">${art('cloud')}${hero('idle')}${art('star')}${art('star')}</div>
-    <b>${stageName(run)}　·　${run.boss ? '首领战 ' + (run.wave + 1) + ' / ' + waveCount(run) : run.idx + ' / 5 个宝箱'}</b>
+    <b>${stageName(run)}　·　${run.boss ? '首领战 ' + (run.wave + 1) + ' / ' + waveCount(run) : run.idx + ' / 5 段'}</b>
     <p>${run.boss ? bossTip : roadTip}</p>
     ${run.boss ? '<div class="boss-help">' + btn('retrySlow', art('idle') + '小芽慢动作', 'btn blue') +
       (coach ? btn('dojo', art('jump') + '练一招', 'btn dojo-invite', '跟小芽练一招') : '') + '</div>' : ''}
@@ -1500,6 +1510,7 @@
         ...makeRun(cp.n, cp.chapter),
         ...(cp.chapter ? { factor: cp.factor, watched: cp.watched } : {}),
         qs: cp.qs,
+        rain: cp.rain,
         coins: cp.coins.slice(),
         earned: cp.earned,
         paid: cp.paid.slice(),
@@ -1558,11 +1569,12 @@
     X.normalize(checkpoint);
     checkpoint.battle ??= freshCombat();
     checkpoint.paid ??= previousPayouts(checkpoint);
+    Rain.prepare(checkpoint, data);
     const tutorial = n === 1 && !data.levels[1] && !checkpoint.idx && !checkpoint.paid[0] && !checkpoint.atGate;
     goto(
       'field',
       art(window.SproutWorlds.sky(island, stage, !!checkpoint.boss), 'sky scene' + island) +
-        `<div class="tint tint${island}"></div><canvas id="world" aria-label="向右移动，收集星星，寻找五个宝箱"></canvas>
+        `<div class="tint tint${island}"></div><canvas id="world" aria-label="向右移动，收集星星，寻找宝箱和彩虹门"></canvas>
  <div class="top"><div class="adventure-stats">
  <div class="level-info glass"><b>${stageName(checkpoint)}</b><div class="gems"></div></div>
  <div class="life-board"><span>Lv.${cleared() + 1}</span><div class="life-tray" role="img"></div></div></div>
@@ -1618,7 +1630,7 @@
       );
       const custom = avatar ? await load(avatar) : null;
       const [bunnyIdle, bunnyJump] = tutorial ? await Promise.all([picture('idle'), picture('jump')]) : [];
-      await Promise.all(Pets.list(data, src).filter(p => p.open && !assets[p.id]).map(async p => {
+      await Promise.all(Pets.list(data, src).filter(p => (p.open || p.id === K.royal(checkpoint)) && !assets[p.id]).map(async p => {
         assets[p.id] = await load(p.src);
       }));
       assets.princeWink = await load(window.SpiritArt.prince('wink'));
@@ -1631,10 +1643,10 @@
       const waiting = [];
       function invite() {
         clearTimeout(upcoming);
-        if (!safe || !waiting.length || !canvas.isConnected || checkpoint !== run || run.atGate || panel) return;
+        if (!safe || !waiting.length || !canvas.isConnected || checkpoint !== run || gates?.active() || run.atGate || panel) return;
         upcoming = setTimeout(() => {
-          if (!safe || checkpoint !== run || !canvas.isConnected || panel || run.atGate || run.lost) return;
-          if ($('#notice.show') || $('.encounter')) return invite();
+          if (!safe || checkpoint !== run || !canvas.isConnected || panel || gates?.active() || run.atGate || run.lost) return;
+          if ($('#notice.show') || $('.encounter') || $('.rg-result')) return invite();
           const kind = waiting.shift();
           const title = Object.keys(data.expedition.seen).length === X.creatures.length
             ? '获得称号 · 浮岛探险家'
@@ -1646,7 +1658,22 @@
           setTimeout(() => { el.remove(); invite(); }, 2000);
         }, 300);
       }
+      if (!run.boss && run.rain?.slots.some(Boolean)) {
+        gates = window.SproutGateHUD.create({
+          root: canvas.parentElement, run, data, assets, field: () => field,
+          ready: () => !!field && !panel && !run?.lost && run === checkpoint,
+          pet: activeSpirit, petIcon, art, save, sound: name => S.play(name), speak, quiet, touch: () => study.touch(),
+        });
+      }
       field = window.createField(canvas, {
+        ...gates?.cfg,
+        rainStrike: !!(run.boss && run.rain?.strike),
+        strikeSpent() {
+          run.rain.strike = false;
+          S.play('rainPrize');
+          toast('彩虹破盾！双倍一击！');
+          save();
+        },
         controls: data.controls,
         giftStep: n === 1 && !data.levels[1] ? step => {
           const screen = canvas.parentElement;
@@ -1769,8 +1796,9 @@
             save();
           }
         },
-        gate(idx) {
+        gate(idx, lane) {
           if (idx !== run.idx) return;
+          if (gates?.active() && run.rain.slots[idx]) return throughGate(lane);
           study.tick();
           run.atGate = true;
           delete run.position;
@@ -1780,7 +1808,7 @@
         },
       });
       gamePad = Pad.mount(canvas.parentElement, movement, fraction => {
-        if (panel || run?.lost) return;
+        if (panel || run?.lost || gates?.active()) return;
         if (autoOn) toggleAuto(false);
         field.walkTo(fraction);
       }, data.controls);
@@ -1793,7 +1821,8 @@
       else {
         study.touch();
         toggleAuto(autoOn);
-        if (run.bridgeLight && run.boss) {
+        if (run.boss && run.rain?.strike) toast('破盾成功！第一次击中有双倍威力');
+        else if (run.bridgeLight && run.boss) {
           S.play('starlight');
           toast('星桥照亮落点！看到「跳！」就跳');
         } else if (retry) toast(run.slow ? '小芽帮你放慢躲招！' : '满血复活！六六，再来一次吧！');
@@ -1856,6 +1885,7 @@
   function expeditionChange() {
     save();
     if (page === 'field' && field) {
+      gates?.refresh();
       const e = data.expedition;
       field.dress(X.active(e, run), pet(), e.hat, X.aid(e));
       expeditionHUD();
@@ -1863,6 +1893,7 @@
   }
   function holdField() {
     if (!field || run?.lost || run?.atGate || run?.remaining === 0 || panel) return false;
+    gates?.cancel();
     study.pause();
     field.pause(true);
     gamePad?.reset();
@@ -2042,6 +2073,7 @@
   }
   function pause() {
     if (panel || !field || run?.lost) return;
+    gates?.cancel();
     study.pause();
     flush();
     field.pause(true);
@@ -2049,10 +2081,36 @@
     S.music('off');
     showPause();
   }
+  function latestGate() {
+    const results = run?.rain?.results;
+    for (let i = (run?.idx || 0) - 1; i >= 0; i--) if (results?.[i]) return i;
+    return -1;
+  }
+  // 回看已经通过的门只播放教学，不再次提交答案或消耗星星。
+  function rainReview() {
+    const idx = latestGate();
+    if (idx < 0) return;
+    const roster = Pets.list(data,src);
+    const teacher = roster.find(p => p.id === activeSpirit() && p.open) || roster[0];
+    layer.replaceChildren();
+    panel = 'spiritlab';
+    const back = modalBack = () => {
+      quiet();
+      lesson?.destroy();
+      lesson = null;
+      showPause();
+    };
+    lesson = window.SproutSpiritLab.open({
+      root: layer, q: Rain.question(run,idx), pet: teacher, reduced: data.reduced, art: src,
+      sound: name => S.play(name), speak: data.read && !data.muted ? speak : null,
+      done: back, continueLabel: '回到暂停页',
+    });
+    study.touch();
+  }
   function showPause() {
     modal(
       '冒险暂停',
-      `<p>${stageName(run)} · ${run.boss ? '首领战 ' + (run.wave + 1) + ' / ' + waveCount(run) : '已打开 ' + run.idx + ' / 5 个宝箱'}</p>
+      `<p>${stageName(run)} · ${run.boss ? '首领战 ' + (run.wave + 1) + ' / ' + waveCount(run) : '已走完 ' + run.idx + ' / 5 段'}${latestGate() >= 0 ? btn('rainReview', '回看彩虹门', 'rg-review') : ''}</p>
  <div class="pause-atlas">${btn('pad', '手机操作', 'btn small blue')}${btn('atlas', art('dragon') + '变身图鉴', 'btn small')}${btn('challenge', '动作 · ' + X.paceName(X.aid(data.expedition)), 'btn small')}${fullButton()}</div>
  ${run.boss ? btn('slow', art('idle') + '小芽慢动作 · ' + (run.slow ? '开' : '关') +
    (autoOn ? '（手动战斗时生效）' : ''), 'btn small slow-toggle' + (run.slow ? ' blue' : ''), '', 'aria-pressed="' + !!run.slow + '"') : ''}
@@ -2334,6 +2392,37 @@
     celebrate(run.waking || run.buddyUp ? 72 : 18);
     speak((guided ? '一起记一记。' : run.idx === 0 ? '六六，答对啦！' : '') + L.rhyme(q.a, q.b));
   }
+  function throughGate(lane) {
+    study.tick();
+    const idx = run.idx;
+    const q = Rain.question(run, idx);
+    const event = Rain.settle(run, data, lane);
+    const {win, result, fresh, combo} = event;
+    if (fresh && result !== 'pass' && !run.chapter) {
+      const row = progress(q.key);
+      row.total++;
+      if (win) {
+        row.first++;
+        row.streak++;
+        if (hasBuddy() && data.buddyFacts.length < 9 && !data.buddyFacts.includes(q.key))
+          data.buddyFacts.push(q.key);
+      } else { row.streak = 0; row.miss++; }
+      data.facts[q.key] = row;
+      review.record(data.recalls, q, win, StudyTime.day(), {
+        assisted: result === 'help', missed: result === 'miss',
+      });
+    }
+    if (win) {
+      if (combo === 3) run.battle.rainShield = true;
+      field.rainbowBoost(combo === 3);
+    }
+    // 岔路永远畅通。与开箱共用下一段及存档流程，不写入已领取的宝箱奖励。
+    gates.finish(event);
+    delete run.position;
+    delete run.route;
+    run.nextPower = run.chapter ? 'magnet' : '';
+    nextSection(true);
+  }
   function forward(route = 'magnet') {
     if (panel !== 'puzzle' || !run.result) return;
     if (machineQuest() === 3) run.bridgeLight = true;
@@ -2345,7 +2434,7 @@
     delete run.filled;
     nextSection();
   }
-  function nextSection() {
+  function nextSection(fromGate = false) {
     run.idx++;
     run.atGate = false;
     run.result = false;
@@ -2356,6 +2445,7 @@
       if (!run.n) return finish();
       Object.assign(run, { idx: 4, boss: true, wave: 0, remaining: bossHealth(run.n), power: '' });
       run.battle.hp = 3;
+      delete run.battle.rainShield;
       run.fuel = 8;
       F.rearm(run.battle);
       run.battle.defeated = [];
@@ -2379,6 +2469,7 @@
       if (data.expedition.form === 'rainbow') field.dress('rainbow');
       study.touch();
       toggleAuto(autoOn);
+      if (fromGate) return;
       if (run.chapter) {
         if (run.idx === 3) toast('星阵点亮！带上彩虹冲刺吧！');
         return;
@@ -2490,7 +2581,8 @@
     ].map(([title, lit, hint]) => '<div class="medal-slot">' + art('star', 'icon' + (lit ? '' : ' unlit'), lit ? '已点亮' : '还在努力') +
       '<b>' + title + '</b><small>' + hint + '</small></div>').join('');
     const miss = run.qs.find((q,i) => run.wrong.includes(i) || run.assists.includes(i));
-    const nextHint = miss ? '你把五题都做完了！明天试试 ' + miss.a + ' × ' + miss.b : '五题都靠自己，真棒！';
+    const nextHint = miss ? '明天再试试 ' + miss.a + ' × ' + miss.b + ' 吧！' :
+      run.first === 5 ? '五题都靠自己，真棒！' : '跑到终点啦！下次试试点彩虹门。';
     const site = n && X.secrets[islandOf(n)-1];
     const unlocked = newForm ? btn('atlas:' + newForm.id, art('crown') + '解锁' + newForm.name + ' · 去变身 ' + svg('right'), 'new-form')
       : newFX.length ? '新拖尾「' + newFX.join('、') + '」' : final ? '九座岛都点亮啦！'
@@ -2516,7 +2608,8 @@
   function journal() {
     const friends = X.creatures.filter(c => run.newFriends?.includes(c.id));
     const row = run.qs.map((q,i) => {
-      const note = run.wrong.includes(i) ? '改对啦' : run.assists.includes(i) ? '借提示完成' : '自己想出来';
+      const gate = {hit:'彩虹门选对啦', pass:'彩虹门路过', miss:'再记一记', help:'跟着提示走'}[run.rain?.results[i]];
+      const note = gate || (run.wrong.includes(i) ? '改对啦' : run.assists.includes(i) ? '借提示完成' : '自己想出来');
       return btn('chant:' + i, '<b>' + q.a + ' × ' + q.b + ' = ' + (q.a*q.b) + '</b><span>' +
         L.rhyme(q.a,q.b) + '</span><small>' + note + '</small>' + svg('sound'), 'story-line');
     });
@@ -2534,7 +2627,7 @@
   <div class="seal">${art('photo', 'real-photo', '六六的照片')}${art('cup')}</div>
   <h3>九九乘法冒险家</h3>
   <h4>授予　<b>六六</b></h4>
-  <p>你穿过 9 座浮岛，打开了 135 个宝箱，<br>用 45 句乘法口诀点亮了星辉城堡。</p>
+  <p>你穿过 9 座浮岛，跑完了 135 段路，<br>用 45 句乘法口诀点亮了星辉城堡。</p>
   <div class="postmarks">${times(9, (i) => art('isle' + (i + 1)))}</div>
   <p>遇到难题时，你愿意停下来想一想，再试一次。<br>这就是冒险家最了不起的本领！</p>
   <div class="sign">${hero('jump')} 星芽奇旅 · 星辉城堡</div>
@@ -2592,6 +2685,8 @@
         mode: num(raw.draft.mode, 2),
       };
     for (const k of ['stars', 'practice', 'best']) d[k] = num(raw[k]);
+    d.gateChain = num(raw.gateChain ?? 0, 4);
+    d.gateSides = /^[01]{0,2}$/.test(raw.gateSides || '') ? String(raw.gateSides || '') : '';
     d.fx = num(raw.fx, 5);
     for (let i = 1; i <= 27 && raw.levels[i]; i++) d.levels[i] = num(raw.levels[i], 3);
     d.kingdom = K.clean(raw.kingdom, d.levels);
@@ -2654,7 +2749,7 @@
         wrong: ids(c.wrong, count - 1),
         first: num(c.first, count),
         streak: num(c.streak, count),
-        earned: num(c.earned, 35),
+        earned: num(c.earned, c.rain && fieldRun ? 41 : 35),
         power: power(c.power),
         nextPower: power(c.nextPower),
         atGate: !!c.atGate,
@@ -2678,6 +2773,7 @@
         saved.route = c.route;
       if (n) {
         saved.n = n;
+        Rain.restore(saved, c.rain, d);
         saved.newFriends = X.creatures.map(m => m.id).filter(id => Array.isArray(c.newFriends) && c.newFriends.includes(id));
         if (n === 1 && saved.idx === 2 && qs[2].key === '2x3' && c.single?.a === 1 && c.single.b === 3) {
           saved.single = L.make(1,3,c.single.kind,c.single.storyId);
@@ -2716,6 +2812,7 @@
           const gear = num(stats.gear, items.length - 1);
           if (!d.owned.includes(gear) && !picked.includes(gear)) throw Error();
           saved.battle = {
+            ...(!saved.boss && stats.rainShield === true ? {rainShield:true} : {}),
             ...(stats.shieldSpent === true ? { shieldSpent: true } : {}),
             ...(stats.sleepSpent === true ? { sleepSpent: true } : {}),
             ...(stats.sleepSpent === true && stats.dreamShield === true ? { dreamShield: true } : {}),
@@ -2825,6 +2922,9 @@
     switch (name) {
       case 'atlas':
         openAtlas(arg);
+        break;
+      case 'rainReview':
+        if (panel === 'pause') rainReview();
         break;
       case 'challenge':
         challenge();
@@ -3240,7 +3340,7 @@
   };
   function movement(code, down) {
     if (!field || panel || run?.lost) return;
-    if (down && (code === 'right' || code === 'left') && autoOn) toggleAuto(false);
+    if (down && (code === 'right' || code === 'left') && autoOn && !gates?.active()) toggleAuto(false);
     field.key(code, down);
   }
   document.addEventListener('pointerdown', S.unlock);
@@ -3264,6 +3364,15 @@
       return;
     }
     if (page === 'field' && !panel && run?.lost) return;
+    if (!panel && gates?.active()) {
+      if (['KeyV', 'KeyE', 'KeyM', 'KeyK'].includes(e.code)) return;
+      if (e.key === 'Escape' && gates.asking()) { gates.cancel(); return; }
+      if (/^[12]$/.test(e.key)) {
+        e.preventDefault();
+        if (!e.repeat) gates.pick(Number(e.key) - 1);
+        return;
+      }
+    }
     if (e.key === 'Escape') {
       if (e.repeat) return;
       if (modalBack) modalBack();

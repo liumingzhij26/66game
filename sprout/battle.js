@@ -310,6 +310,9 @@
       if (schoolTile) {
         if (hero.on !== schoolTile) return;
         learningUntil = time + 2.25;
+      } else if (p.cannon) {
+        // 弹射时会飞过武器上方，经过它时也能带走这一段的试用武器。
+        if (hero.x < p.x) return;
       } else if (hypot(p.x - hero.x, p.y - (hero.y - 66)) > 62) return;
       s.pickup = null;
       picked[index] = p.gear;
@@ -336,7 +339,7 @@
         (hero.x < (s.pickup ? schoolTile.end : schoolTile.x) || hero.on?.rescue || time < learningUntil)
       )
         return true;
-      return !boss && (hero.x < road.start + 124 || hero.x >= (road.forkStart ?? road.gate - 45) - 19);
+      return !boss && (hero.x < road.start + 124 || hero.x >= road.gate - 64 || hero.x >= road.forkStart);
     }
     function hurt(m) {
       if (auto || safe() || !s.hp || s.invincible > 0) return;

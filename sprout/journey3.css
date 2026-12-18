@@ -8,7 +8,7 @@
 }
 .home .home-nav button { min-width: 0; }
 .home-nav [data-do="machines"] .icon { width:4em; height:3.6em; }
-.home-nav [data-do="machines"]::after { top:-.48em; right:.01em; }
+.home-nav [data-do="map"]::after { top:-.48em; right:.01em; }
 @media (orientation:portrait) {
   .home .home-nav { width:min(98vw,54vh); font-size:min(3.08vw,1.64vh); }
   .home-nav .icon { height:3.35em; }
