@@ -21,6 +21,7 @@ async function test(page, scenario) {
       facts: {},
       muted: true,
     };
+    if (level === 7) save.controls = { large: true, autoAttack: true, opacity: 0 };
     if (save.checkpoint && !save.checkpoint.boss) {
       // 固定标准蓄力时间，排除两次落败后自动延长蓄力的影响。
       if (assisted) save.expedition.mode = 2;
@@ -90,6 +91,14 @@ async function test(page, scenario) {
 
   if (scenario === 'bridge') {
     const meter = page.locator('.boss-meter');
+    assert.equal(await page.locator('.control-bar.assist-pad').count(), 0);
+    async function checkGlow(key) {
+      const shown = await button(key).evaluate(el => {
+        const ring = getComputedStyle(el,'::before');
+        return getComputedStyle(el).opacity === '1' && ring.content !== 'none' && ring.borderStyle === 'solid';
+      });
+      assert.ok(shown, '当前招式需要点亮 ' + key);
+    }
     async function reach(cue) {
       for (let i = 0; i < 15; i++) {
         const { state } = await page.evaluate(() => window.stepBattle(60));
@@ -98,9 +107,11 @@ async function test(page, scenario) {
       assert.fail('星桥首领未发出应有的提示 ' + cue);
     }
     await reach('jump');
+    await checkGlow('jump');
     assert.equal(await meter.getAttribute('data-light'), 'on');
     assert.equal((await read()).checkpoint.bridgeLight, true);
     await reach('open');
+    await checkGlow('attack');
     const after = await read();
     assert.equal(after.checkpoint.bridgeLight, undefined);
     assert.equal(after.checkpoint.remaining, 3);

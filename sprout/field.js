@@ -25,7 +25,7 @@
   const rainbow = ['#ff6683', '#ffa12c', '#ffed4e', '#8cf366', '#3ae7ff', '#b68dff'];
 
   // Gate positions and star ids are deterministic so that a saved run can be resumed.
-  function landscape(island, stage) {
+  function landscape(island, stage, advanced) {
     const platforms = [],
       sections = [];
     const add = (x, y, kind, bob = 0) => {
@@ -44,8 +44,8 @@
     let x = 0,
       tile = add(-500, 505, 'meadow');
     for (let s = 0; s < 5; s++) {
-      const seed = island * 31 + stage * 11 + s * 13;
-      const profile = profiles[(island + s * 2 + stage * 3 + 2) % profiles.length];
+      const seed = island * 31 + stage * 11 + s * 13 + (advanced ? 17 : 0);
+      const profile = profiles[(island + s * 2 + stage * 3 + (advanced ? 5 : 2)) % profiles.length];
       const section = { start: x, tile, stars: [] };
       const count = stage === 3 ? 4 : 3;
       const place = (px, py, ground) =>
@@ -124,7 +124,7 @@
           sections: [{ start: 0, tile: floor, landing: floor, gate: 660, stars: [] }],
           end: 660,
         }
-      : landscape(island, stage);
+      : landscape(island, stage, cfg.advanced);
     const [tint, mote, accent] = biomes[island - 1];
     const ambience = window.SproutWorlds?.create({ ctx, art, island, stage, arena, reduced });
     const turf = {
@@ -177,7 +177,7 @@
     chooseRoute(cfg.route);
     // 救援云不加入常规地形数组，存档里的平台编号和普通路线完全一致。
     const lessons =
-      !arena && cfg.tutorial && !index && island === 1 && stage === 1
+      !arena && (cfg.tutorial || cfg.training) && !index && island === 1 && stage === 1
         ? platforms.slice(0, platforms.indexOf(road.landing)).map((left, i) => {
             const right = platforms[i + 1];
             return {
@@ -249,6 +249,7 @@
       prevScroll = -1;
     let target = null,
       jumpTimer = 0,
+      attackAtPress = false,
       hold = 0,
       coyote = 0,
       attackBuffer = 0;
@@ -301,6 +302,8 @@
         index,
         hero,
         road,
+        controls: cfg.controls,
+        training: cfg.training,
         tier: cfg.tier,
         owned: cfg.owned,
         form: cfg.form || '',
@@ -309,6 +312,8 @@
         visible: (x) => x > camera + 24 && x < camera + tw - 36,
         tutorial: lessons.length > 0 && index === 0,
         boss: arena,
+        advanced: cfg.advanced,
+        royal: cfg.royal,
         rehearsal,
         remaining: cfg.remaining,
         wave: cfg.wave,
@@ -364,6 +369,7 @@
             warn: 'danger',
             block: 'guarded',
             chain: 'spark',
+            parry: 'spark',
             nova: 'starlight',
           }[type];
           if (cue) cfg.sound(cue);
@@ -479,17 +485,38 @@
       }
     }
     function jump(assisted = false) {
-      const fromGround = hero.on || coyote > 0;
-      if (!fromGround && !wing() && hero.jumps >= 2) return;
-      if (!fromGround && (hero.y < 264 || hero.dy < -512)) return;
-      const liftOff = !!fromGround;
+      const liftOff = !!hero.on || coyote > 0;
+      // 空中点几次都可以。接近上沿或刚起跳时，交给输入缓冲等到能再起跳的一帧。
+      if (!liftOff && (hero.y < 252 || hero.dy < -512)) return;
       hero.jumps = liftOff ? 1 : hero.jumps + 1;
       hero.on = null;
+      hero.flying = false;
       hero.dy = liftOff ? -624 : -554;
+      // 滑到跳键就松手也算连招，尤其是提前按键、实际起跳要等落地的情况。
+      const combo = keys.attack || (jumpTimer > 0 && attackAtPress);
       jumpTimer = coyote = 0;
       hold = assisted ? 0 : 0.2;
+      cfg.onJump?.(combo);
       burst(hero.x, hero.y - 4, 7, liftOff ? 'puff' : 'glint', '#fff8ae');
       cfg.sound(liftOff ? 'jump' : 'spring');
+    }
+
+    function queueJump() {
+      jumpTimer = cfg.controls?.large ? 0.15 : 0.135;
+      attackAtPress = keys.attack;
+    }
+    // 快落地时，提前按键应在落地后完整起跳。脚下是沟则立刻接着跳。
+    function landingSoon(gravity, to, accel) {
+      if (!cfg.controls?.large || hero.on || hero.dy <= 0 || coyote > 0) return false;
+      const { x, y, dx, dy } = hero;
+      return platforms.some(tile => {
+        const gap = tile.y - y;
+        if (gap < 0 || gap > jumpTimer * (dy + gravity * (jumpTimer + step) / 2)) return false;
+        const time = (Math.sqrt(dy * dy + 2 * gravity * gap) - dy) / gravity;
+        const accelerating = min(time, abs(to - dx) / accel);
+        const landingX = x + to * time + (dx - to) * accelerating / 2;
+        return landingX >= tile.x - 6 && landingX <= tile.end + 6;
+      });
     }
 
     function coach() {
@@ -586,13 +613,16 @@
         const leave = dir > 0 ? goal > p.on.end : goal < p.on.x;
         if (leave && near < 58) jump(true);
       }
+      // 月球的手动跳跃更轻，自动带路沿用已验证的落点。
+      const gravity = island === 8 && !arena && !driving ? 1070 : 1248;
+      const waitForGround = jumpTimer > 0 && landingSoon(gravity, to, accel);
       if (jumpTimer > 0) {
-        jumpTimer -= dt;
-        jump();
+        if (!waitForGround) jump();
+        jumpTimer = max(0, jumpTimer - dt);
       }
       if (p.on) {
         p.y = p.on.y;
-        coyote = 0.115;
+        coyote = cfg.controls?.large ? 0.18 : 0.115;
       } else coyote = max(0, coyote - dt);
       p.dx = approach(p.dx, to, accel * dt);
       if (dir) p.dir = dir;
@@ -603,10 +633,8 @@
       }
       if (!p.on) {
         const y = p.y;
-        p.flying = p.dy > 0 && keys.jump && hold <= 0;
+        p.flying = p.dy > 0 && keys.jump && hold <= 0 && !waitForGround;
         hold -= dt;
-        // 月球的手动跳跃更轻，自动带路沿用已验证的落点。
-        const gravity = island === 8 && !arena && !driving ? 1070 : 1248;
         p.dy = min(p.dy + dt * gravity, p.flying ? (wing() ? 84 : 182) : 980);
         p.y += p.dy * dt;
         if (p.y < 242) {
@@ -622,6 +650,10 @@
             p.jumps = p.dy = 0;
             p.flying = false;
             if (!reduced) burst(p.x, p.y - 2, 5, 'puff');
+          } else if (p.flying && !arena && !keys.auto && p.y >= 520 &&
+                     !platforms.some(b => p.x >= b.x - 6 && p.x <= b.end + 6 && p.y <= b.y)) {
+            // 按住跳跃滑过缺口时，在低于常规草地后补跳。脚下有落点就正常降落。
+            jump();
           } else if (p.y > 547 && catchOnCloud()) {
             p.bounce = 1;
           } else if (p.y > 644) {
@@ -669,10 +701,13 @@
         // foothold used when restoring a pending question.
         lastFloor = road.landing;
         lastX = road.gate - gateReach;
-        clearControls();
-        hero.dx = 0;
         cfg.sound('portal');
         cfg.gate(index);
+        // 自动开启的宝箱会同步进入下一段。保留孩子正按着的方向、跳跃和攻击。
+        if (pending) {
+          clearControls();
+          hero.dx = 0;
+        }
       }
     }
 
@@ -911,7 +946,8 @@
       ctx.fillStyle = '#874918';
       ctx.font = '900 40px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('?', 0, 14);
+      if (cfg.advanced) icon(art[['heart', 'heart', 'book', 'heart', 'crown'][index]], 0, 0, 41, 41);
+      else ctx.fillText('?', 0, 14);
       ctx.restore();
       glint(x - 65, y - 99 + bounce, 13, '#fff');
       glint(x + 74, y - 60 - bounce, 10, '#fffbd3');
@@ -1307,7 +1343,7 @@
       if (!running || paused || pending || lost || (winning && code !== 'attack') || !(code in keys)) return;
       if (down && (code === 'left' || code === 'right' || code === 'auto')) target = null;
       if (code === 'attack' && down && !keys.attack) attackBuffer = 0.07;
-      if (code === 'jump' && down && !keys.jump) jumpTimer = 0.135;
+      if (code === 'jump' && down && !keys.jump) queueJump();
       keys[code] = !!down;
       if (code === 'auto') showSpeed();
     }
@@ -1315,7 +1351,7 @@
       if (!running || paused || pending || lost || winning) return;
       const x = clamp(camera + tw * fraction, road.start - 104, road.gate);
       if (abs(hero.x - x) < 53) {
-        jumpTimer = 0.135;
+        queueJump();
         return;
       }
       const b = x > hero.x ? platforms.find((b) => b.end >= x) : [...platforms].reverse().find((b) => b.x <= x);

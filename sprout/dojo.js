@@ -10,7 +10,7 @@
   function valid(attack) {
     return typeof attack?.move === 'string' && Object.hasOwn(moves, attack.move) && [0, 1, 2].includes(attack.combo);
   }
-  function open({ modal, study, art, picture, svg, sound, scene, reduced, island, stage, wave, attack, back, retry }) {
+  function open({ modal, study, art, picture, svg, sound, scene, reduced, island, stage, wave, royal, attack, back, retry }) {
     const [name, advice] = moves[attack.move];
     const label = (attack.combo ? '连招第 ' + attack.combo + ' 招 · ' : '') + name;
     let world, bunny, missedCue, running = false, watch = true;
@@ -26,7 +26,7 @@
       '跟小芽练一招',
       art('night','dojo-sky') +
         '<canvas class="dojo-field" aria-label="练习躲开' + label + '"></canvas>' +
-        '<div class="dojo-move">' + art(['rex','drake','griffin'][((island - 1) * 3 + stage - 1 + wave) % 3]) +
+        '<div class="dojo-move">' + (royal ? window.SproutKingdom.icon(royal) : art(['rex','drake','griffin'][((island - 1) * 3 + stage - 1 + wave) % 3])) +
         '<span>' + label + '</span></div>' +
         '<div class="dojo-tutor">' + art('jump') + '<b>小芽准备中</b></div>' +
         '<div class="dojo-foot"><div role="status" class="dojo-call"></div><div class="dojo-controls"></div></div>',
@@ -89,7 +89,7 @@
       root.focus({ preventScroll: true });
       world = window.createField(canvas, {
         ...(demo ? {assets: bunny} : scene),
-        island, stage, wave, boss: true, reduced,
+        island, stage, wave, royal, boss: true, reduced,
         combat: { hp: 3, gear: 0 },
         rehearsal: { ...attack, watch, finish },
         bossCue: cue,

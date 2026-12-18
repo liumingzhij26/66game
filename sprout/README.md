@@ -6,6 +6,8 @@
 
 ## 进入游戏和全屏
 
+横屏时封面按原画比例显示。游戏会拦截双指缩放和整页拖动，通关卡片会随屏幕旋转自动居中。长说明、图鉴和错题列表仍可单指上下滑动，闯关时可以同时按住两个操作键。
+
 点「开始冒险」或「继续冒险」时，游戏会请求全屏。也可以点首页右上角或暂停页的四角图标，随时进入或退出。退出后本次打开不会反复请求。想一直用窗口玩，可以关闭「设置 → 自动全屏」。浏览器需要[点击或按键](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestFullscreen)才能请求全屏。
 
 有些应用内的浏览器会保留顶栏。点四角图标能查看本机的打开方法。**换入口前在旧页面点「设置 → 存档 → 下载存档」**，在新入口用「读取存档」接上进度。
@@ -74,7 +76,7 @@
 | 火焰 | 初始 | 火花波及身边的小怪 |
 | 冰雪 | 通过第 1 关 | 短暂冻住小怪 |
 | 雷电 | 通过第 3 关 | 闪电连锁到附近的小怪 |
-| 天使 | 通过第 6 关 | 连续起跳、按住滑翔 |
+| 天使 | 通过第 6 关 | 滑翔时下落更慢，能飞得更远 |
 | 骑士 | 通过第 9 关 | 每段有一面可挡一次伤害的盾 |
 | 彩虹 | 通过第 15 关 | 同时获得上述能力和吸星，持续 8 秒，开箱补满 |
 | 超级六六 | 通过第 27 关 | 持续拥有全部能力 |
@@ -132,10 +134,20 @@
 
 ## 操作
 
+新档和还没选过按键样式的旧档默认启用**儿童大按键**。在首页点右上角齿轮，或在闯关时点暂停，再选「手机操作」。可以切换经典按键，调整大小、左右位置、上下位置和不透明度，设置会自动保存，也会随存档备份。
+
+- **左手**按住半透明的左右圆键，左右滑动就能转向，滑到正中间或松手就停。圆圈外沿也能按，手指稍微偏一点也能走。
+- **右手**按住红色攻击键，滑到黄色跳跃键就能边打边跳。滑回红键后可以再次滑到黄键。儿童大按键允许走出平台约 0.18 秒内起跳，也能记住落地前约 0.15 秒按下的跳跃。
+- **过深沟**时，左手按方向，右手按住黄色跳跃键。六六会滑翔，快掉进沟里时自动再跳，飞到平台上方就能落地。松开后会正常下落，来不及落地也可以再点跳跃自救。首领战仍需自己判断起跳时机。
+- **自动攻击小怪**默认关闭。开启后，靠近可见的小怪就会自动出手。仍要自己赶路、躲避和挑战首领。「自动前进」和「自动战斗」保留各自原来的功能。
+- **操作训练场**可以单独练移动、跳跃、攻击和跳攻。训练时手动攻击，云朵会接住六六，不扣心。到达宝箱后可以再练一次。练习不计入学习时长，也不会改变闯关进度和奖励。
+
+[看跳攻](preview/儿童大按键.jpg) · [调按键](preview/手机操作.jpg) · [去训练场看看](preview/操作训练场.jpg)
+
 | 想做什么 | 操作 |
 | --- | --- |
 | 前进或后退 | 按住左右方向键、A 或 D，或长按屏幕上的方向按钮 |
-| 起跳、二段跳、滑翔 | 空格、↑、W 或黄色跳跃键。在空中再按一次可二段跳，按住可以缓降 |
+| 起跳、空中连跳、滑翔 | 按空格、↑、W 或黄色跳跃键。空中可反复点按，不限次数。按住滑翔，过沟时自动补跳 |
 | 点击走路 | 点一下想去的位置，角色会朝那里走，遇到平台边缘会尝试跳跃 |
 | 攻击 | 按 J 或点右下角的红色攻击键，按住可以连续施法，空中也可以用 |
 | 拾取和切换武器 | 碰到发光的武器即可拾取。点左上方的武器名或按 K 切换，也能在暂停画面点「武器库」 |
@@ -143,7 +155,7 @@
 | 答题 | 点击答案，或按 1、2、3 选择对应位置。翻牌前先记住数字，按回车翻面或继续 |
 | 休息 | 点暂停键，或按 P、Esc。答题时按 Esc 可选择保存回家 |
 | 变身、秘境、魔法 | V 打开图鉴，E 进入当前秘境，M 施放星光魔法。手机点屏幕上对应的按钮 |
-| 特殊能力 | 吸星磁力能收集附近的星星，飞翔之翼可以连续起跳，彩虹冲刺把两种能力和加速合在一起 |
+| 特殊能力 | 吸星磁力能收集附近的星星，飞翔之翼能滑翔得更远，彩虹冲刺把两种能力和加速合在一起 |
 
 ## 从宝箱到首领战
 
@@ -211,6 +223,8 @@ node sprout/tests/journey.cjs index.html
 node sprout/tests/progress.cjs index.html
 node sprout/tests/actiongame.cjs index.html
 node sprout/tests/boss-mobile.cjs index.html
+node sprout/tests/mobilecontrols.cjs index.html
+node sprout/tests/padsettings.cjs index.html
 node sprout/tests/bridge.cjs index.html
 node sprout/tests/memory.cjs index.html
 node sprout/tests/recall.cjs index.html
@@ -223,16 +237,20 @@ node sprout/tests/machines.cjs index.html
 node sprout/tests/journey3.cjs index.html
 node sprout/tests/study3.cjs index.html
 node sprout/tests/fullscreen.cjs index.html
+node sprout/tests/landscape.cjs index.html
 node sprout/tests/voices.cjs index.html
 node sprout/tests/music.cjs index.html
 ```
 
-这 20 组浏览器测试使用 Playwright 和本机 Chrome，在独立的临时浏览器环境运行。实际玩游戏无需 Node 或 Playwright。
+这 23 组浏览器测试使用 Playwright 和本机 Chrome，在独立的临时浏览器环境运行。实际玩游戏无需 Node 或 Playwright。
+
+- `mobilecontrols.cjs` 用多点触摸验证滑动换向、连发中跳跃、单独松开、转屏复位和误触防护。`padsettings.cjs` 验证按键自定义、存档恢复和训练场隔离。跳跃时机、附近小怪和训练保护由 `assist.test.cjs` 覆盖。
 
 - `music.cjs` 检查主题曲循环、静音、暂停、切入答题伴奏和切回闯关。主题曲为 G 大调，4/4 拍，128 BPM，共 48 小节。修改 [乐谱](music/score.mjs) 或 [音色和混音](music/render.mjs) 后，先运行 `node sprout/music/render.mjs`（需要 ffmpeg），再运行 `node sprout/build.mjs`。日常构建直接使用已渲染的 `assets/sunrun.mp3`。
 - `voices.cjs` 检查三档朗读、切换试听、刷新保留、语音选择和内置 MP3 解码。只有重新生成音频时才需要 macOS 上的婷婷普通话、ffmpeg 和 `node sprout/make-mandarin.mjs`。常规打包直接复用已生成的音频和索引。
 - `fullscreen.cjs` 使用原生 Chrome 全屏和本地模拟的网站，检查自动进入、手动退出、再次打开、键盘、主屏幕清单和浏览器拒绝时的操作。手机端场景为模拟，需在目标手机上确认顶栏的实际表现。
-- `machines.cjs` 验证九岛机关、三轮选路及触摸操作。`journey3.cjs` 验证首关选题、手记、亲子补桥反问以及五种屏幕尺寸。`study3.cjs` 验证三条续存进度、跨天复习、提示记录与分项计时。
+- `landscape.cjs` 验证旋转屏幕后两张封面的比例、菜单位置和长面板手势。`journey3.cjs` 验证首关选题、手记、亲子补桥反问和结算布局，另用 Chrome 模拟拖动、双击和双指捏合。
+- `machines.cjs` 验证九岛机关、三轮选路及触摸操作。`study3.cjs` 验证三条续存进度、跨天复习、提示记录与分项计时。
 
 - `adventure.cjs` 快进动画帧，核对 27 关、135 个宝箱、54 场首领战、星桥、选路、星阵、伙伴成长、断点恢复及通关奖状。
 - `extras.cjs` 验证角色上传、错题和备份。`journey.cjs` 验证新手教学、触摸、键盘、横竖屏切换和工坊的 18 种排法。`progress.cjs` 使用模拟时钟验证每日开场、暂停、跨日计时、续玩以及通关照片。

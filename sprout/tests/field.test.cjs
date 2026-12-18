@@ -99,6 +99,22 @@ test('all 27 routes and 135 gates are reachable, and all 675 star ids can be col
   }
 });
 
+test('27 关按住方向和跳跃能跨过深沟，仍须在每个宝箱停下', () => {
+  for (let island = 1; island <= 9; island++) for (let stage = 1; stage <= 3; stage++) {
+    const world = setup({ island, stage, reduced: true, controls: { large: true } }, 874, 358);
+    for (let i = 0; i < 5; i++) {
+      if (i) world.advance('', false, null, i === 3 ? 'wing' : '');
+      world.key('right', true);
+      world.key('jump', true);
+      world.run(95);
+      const note = island + '-' + stage + ' 第 ' + (i + 1) + ' 个宝箱';
+      assert.deepEqual(world.result.lost, [], note);
+      assert.equal(world.result.order[i], i, note);
+    }
+    world.destroy();
+  }
+});
+
 test('manual falls stop the run, double jump works and pause freezes all movement', () => {
   const w = setup();
   w.key('right', true);

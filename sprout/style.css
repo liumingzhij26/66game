@@ -29,7 +29,14 @@ body,
   margin: 0;
   overflow: hidden;
 }
+html,
 body {
+  overscroll-behavior: none;
+  touch-action: pan-y;
+}
+body {
+  position: fixed;
+  inset: 0;
   font:
     700 clamp(16px, 1.28vw, 23px)/1.45 Yuan,
     'PingFang SC',
@@ -39,8 +46,7 @@ body {
   color: var(--ink);
   user-select: none;
   -webkit-user-select: none;
-  touch-action: manipulation;
-  overscroll-behavior: none;
+  -webkit-touch-callout: none;
 }
 #app {
   position: relative;
@@ -149,6 +155,7 @@ svg {
 .screen {
   isolation: isolate;
   overflow: hidden;
+  overflow: clip;
 }
 .sky,
 .backdrop {
@@ -355,8 +362,53 @@ svg {
   height: 2.1em;
   filter: drop-shadow(0 0.11em 0.03em #94450670);
 }
-.home .sky {
-  object-fit: fill;
+.home .cover-edge { display: none; }
+/* 角色与风景画在同一张 1672 × 941 的插画里。横屏时按原比例排版，
+   窄屏保留人物所在的右侧，超宽屏只用画作左端的云朵延展天空。 */
+@media (orientation: landscape) {
+  .home {
+    background: linear-gradient(#2cc5e9, #60dcf6 72%, #d7f7ff 95%, #c1f19b);
+  }
+  .home .sky { object-position: 81% center; }
+}
+@media (orientation: landscape) and (max-aspect-ratio: 16/9) {
+  .home:not(.user) .sky {
+    height: auto;
+    inset: auto 0 0 auto;
+    object-fit: contain;
+    mask-image: linear-gradient(transparent, #000 6%);
+  }
+}
+@media (min-aspect-ratio: 16/9) {
+  .home .cover-edge {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: -4;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: left 70%;
+    mask-image: linear-gradient(to right, #000 21%, transparent 30%);
+  }
+  .home:not(.user) .sky {
+    width: auto;
+    height: 100%;
+    inset: 0 0 auto auto;
+    object-fit: contain;
+    mask-image: linear-gradient(to right, transparent, #000 21%);
+  }
+}
+@media (min-aspect-ratio: 19/10) {
+  .home.with-liu .sky {
+    /* 让小芽头顶的星星避开右上角的全屏、声音和设置按钮。 */
+    top: 8.5%;
+    height: 102%;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 19%), linear-gradient(transparent, #000 5%);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(to right, transparent, #000 19%), linear-gradient(transparent, #000 5%);
+    mask-composite: intersect;
+  }
 }
 .rotate-tip,
 #app.rotate-muted .rotate-tip,
@@ -576,24 +628,10 @@ svg {
     transform: translate(var(--drift), 110vh) rotate(690deg) rotateY(1turn);
   }
 }
-@media (min-aspect-ratio: 205/100) {
-  .home .sky {
-    object-fit: cover;
-    object-position: center 35%;
-  }
+@media (max-aspect-ratio: 14/10) and (orientation: landscape) {
   .home-body {
-    left: 26%;
-  }
-}
-@media (max-aspect-ratio: 14/10) and (min-aspect-ratio: 1/1) {
-  .home .sky {
-    width: 132%;
-    object-fit: fill;
-    left: -6%;
-  }
-  .home-body {
-    left: 26%;
-    width: 45vw;
+    left: 24.5%;
+    width: 41vw;
     font-size: 1.64vw;
   }
 }
@@ -2080,13 +2118,20 @@ svg {
 }
 .victory {
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
-  padding: 1em;
-  overflow: auto;
 }
+/* 旋转的光芒大于屏幕，只在背景层内绘制，不能扩大结算页的滚动范围。 */
 .beam {
   position: absolute;
+  inset: 0;
   z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.beam::before {
+  content: '';
+  position: absolute;
   left: 50%;
   top: 50%;
   height: 160vmax;
@@ -2097,8 +2142,11 @@ svg {
   animation: roll 55s linear infinite;
 }
 .result {
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   max-height: 94vh;
+  max-height: 94dvh;
   font-size: clamp(14px, min(2vw, 2.56vh), 26px);
   min-width: min(28em, 92vw);
   max-width: 95vw;
@@ -2331,7 +2379,7 @@ svg {
     width: 117%;
     height: 60%;
     object-position: 70%;
-    object-fit: fill;
+    object-fit: cover;
   }
   .home-body {
     width: 100vw;
@@ -2360,11 +2408,6 @@ svg {
   .tabs .pill {
     font-size: 0.95em;
     padding-inline: 0.59em;
-  }
-}
-@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 14/10) {
-  .home .sky {
-    object-fit: fill;
   }
 }
 @keyframes turning {

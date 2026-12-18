@@ -13,17 +13,21 @@
   .home .home-nav { width:min(98vw,54vh); font-size:min(3.2vw,1.73vh); }
   .home-nav .icon { height:3.35em; }
 }
-@media (min-aspect-ratio:1/1) and (max-aspect-ratio:14/10) {
-  .home .home-nav { width:49.5vw; font-size:1.59vw; }
+@media (orientation:landscape) and (max-aspect-ratio:14/10) {
+  .home .home-nav { width:45vw; font-size:1.59vw; }
 }
 @media (max-height:550px) and (orientation:landscape){
-  .home .home-nav { width:min(49vw,104vh); font-size:min(1.64vw,3.06vh); transform:translateX(4%); }
+  .home .home-nav { width:min(46vw,104vh); font-size:min(1.62vw,3.06vh); transform:translateX(1%); }
   .home-nav span {letter-spacing:0;}
 }
 @media(max-height:355px) and (orientation:landscape){
-  .home .home-nav {width:52vw; transform:translateX(7%); font-size:min(1.75vw,3.12vh);}
+  .home .home-nav {font-size:min(1.62vw,3.12vh);}
   .home .home-body {top:53.5%}
   .home .home-body .logo {max-width:58vh}
+}
+@media (min-aspect-ratio:19/10) {
+  .home .home-body {left:clamp(26.6vw,calc(50% - 54dvh),34vw)}
+  .home .home-nav {transform:none}
 }
 @media(max-width:490px){
   .practice-menu .bridge-links {width:100%;gap:.33em}

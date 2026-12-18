@@ -40,15 +40,6 @@
     font-size: min(1.74vw, 2.44vh);
     gap: 0.45em;
   }
-  .home.with-liu .sky {
-    width: 119%;
-    left: -7%;
-  }
-}
-@media (min-aspect-ratio: 2/1) {
-  .home.with-liu .sky {
-    object-fit: fill;
-  }
 }
 .new-form {
   color: #9a4000;

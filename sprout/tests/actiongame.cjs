@@ -253,7 +253,7 @@ async function test(page) {
   await click('close');
   await click('map');
   await click('island:1');
-  assert.match(await page.locator('.advanced-lock').innerText(), /19 × 19/);
+  assert.match(await page.locator('.advanced-lock').innerText(), /9 × 19.*27/);
   assert.deepEqual(errors, []);
   console.log('通过金币购买、装备继承、自动击败首领及重复通关奖励');
 }

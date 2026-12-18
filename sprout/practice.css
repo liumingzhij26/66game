@@ -1,0 +1,138 @@
+/* 练习与冒险共用同一条控制栏，切换时手指不需要挪位置。 */
+.shade:has(.practice-yard) { padding: 0; }
+.sheet.practice-yard {
+  --yard-left: max(var(--pad), env(safe-area-inset-left));
+  --yard-right: max(var(--pad), env(safe-area-inset-right));
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  background: #5dc8f6;
+  isolation: isolate;
+  animation: none;
+  touch-action: none;
+}
+.yard-sky, .practice-world {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  object-fit: cover;
+}
+.practice-world { touch-action: none; }
+.practice-yard > h2, .yard-tasks, .yard-tools, .yard-tip, .yard-task {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45em;
+}
+.practice-yard > h2, .yard-tasks, .yard-tools, .yard-tip {
+  position: absolute;
+  top: var(--safe-t);
+  white-space: nowrap;
+  font-size: clamp(14px, min(1.65vw, 4dvh), 22px);
+  min-height: max(40px, 2.5em);
+}
+.practice-yard > h2, .yard-tasks, .yard-tip {
+  border-radius: 3em;
+  padding: .38em .86em;
+  border: .15em solid white;
+  box-shadow: 0 .18em #13597c77, 0 .3em .7em #1758783b;
+  pointer-events: none;
+}
+.practice-yard > h2 {
+  left: var(--yard-left);
+  color: #a1334f;
+  background: #fffaf0;
+  letter-spacing: 0;
+  -webkit-text-stroke: 0;
+}
+.practice-yard > h2 span { color: var(--ink); }
+.practice-yard > h2 img { width: 1.32em; height: 1.32em; }
+.yard-tasks {
+  color: #28547b;
+  gap: .8em;
+  background: #fffffff2;
+}
+.yard-task { gap: .24em; }
+.yard-task i {
+  width: 1.15em;
+  height: 1.15em;
+  border-radius: 50%;
+  background: #cee7f7;
+  box-shadow: inset 0 .13em #4985b844;
+  display: grid;
+  place-items: center;
+}
+.yard-task svg { display: none; }
+.yard-task.done { color: #077457; }
+.yard-task.done i { background: #07af7c; }
+.yard-task.done svg { display: block; color: white; width: .9em; height: .9em; }
+.yard-tools { right: var(--yard-right); gap: .67em; }
+.yard-tools .btn.small {
+  min-width: 3.9em;
+  min-height: max(40px, 2.5em);
+  font-size: 1em;
+  padding: .45em .86em;
+}
+.yard-tip {
+  top: calc(var(--safe-t) + max(49px, 3.12em));
+  background: #083e64ef;
+  color: white;
+  padding: .2em 1em .2em .55em;
+  border-color: #c2f6ff;
+}
+.yard-tip .icon { width: 2em; height: 2em; }
+.yard-cover:not([hidden]) {
+  z-index: 8;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #102c528c;
+}
+.yard-card {
+  gap: 1.2em;
+  padding: 1.68em;
+  font-size: clamp(14px, min(4.4vw, 4.75dvh), 24px);
+  max-width: 95%;
+}
+.yard-card h3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .38em;
+  margin: 0;
+  color: #9b4e08;
+  font-size: 1.35em;
+}
+.yard-card .btn.small { font-size: 1.05em; min-height: 2.65em; }
+.practice-yard:is([data-phase="paused"], [data-phase="finish"]) :is(.yard-tools, .yard-tip, .control-bar) {
+  visibility: hidden;
+}
+.practice-yard:is([data-phase="loading"], [data-phase="error"]) .control-bar { visibility: hidden; }
+@media (max-width: 780px) {
+  .practice-yard > h2 span { display: none; }
+  .yard-tasks { gap: .55em; }
+}
+@media (max-width: 630px) and (orientation: landscape) {
+  .yard-tasks { left: 46%; transform: translateX(-50%); font-size: 12px; }
+  .yard-tools { gap: .35em; }
+  .yard-tools .btn.small { min-width: 44px; padding-inline: .42em; }
+  .practice-yard > h2 { padding-inline: .5em; }
+}
+@media (orientation: portrait), (max-width: 475px) {
+  .yard-tasks { top: calc(var(--safe-t) + max(52px, 3.3em)); }
+  .yard-tip { top: calc(var(--safe-t) + max(105px, 6.7em)); }
+}
+@media (orientation: portrait) {
+  .practice-yard > h2 span { display: inline; }
+}
+@media (max-width: 351px) {
+  .practice-yard > h2 span { display: none; }
+}

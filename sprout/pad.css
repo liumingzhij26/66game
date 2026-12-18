@@ -1,0 +1,269 @@
+/* 操作区与预览共用档位。上下左右都要留出手机系统手势区。 */
+.control-bar {
+  --pad-x: max(14px, min(100vw * var(--pad-inset), 16dvh));
+  --pad-floor: max(12px, 100dvh * var(--pad-lift), env(safe-area-inset-bottom));
+  --pad-unit: min(clamp(56px, min(8.9vw, 18dvh), 88px) * var(--pad-scale), 22dvh, 11.45vw);
+  left: max(var(--pad-x), env(safe-area-inset-left));
+  right: max(var(--pad-x), env(safe-area-inset-right));
+  bottom: var(--pad-floor);
+}
+.control-bar .guide {left:50%}
+.control-bar .move, .control-bar .actions {
+  pointer-events: auto;
+  position: relative;
+  touch-action: none;
+}
+.control-bar .hold {opacity:var(--pad-opacity)}
+.control-bar .hold.pressed {opacity:1}
+.control-bar .jump-caption {display:none}
+.control-bar:not(.large-pad) .hold {
+  font-size:calc(clamp(21px, min(3.5vw,5.5dvh), 52px) * var(--pad-scale));
+}
+.control-bar:not(.large-pad) [data-do="jump"] {
+  font-size:calc(clamp(24px, min(4.25vw,6.3dvh),62px) * var(--pad-scale));
+}
+/* 圆键只负责显示。整个透明区域（含两侧外扩）接收触摸，滑过间隙也能转向。 */
+.large-pad .move {
+  --direction-size: min(calc(var(--pad-unit) * .93), calc(29dvh - var(--pad-floor)));
+  width: calc(var(--pad-unit) * 2.48);
+  height: min(calc(var(--pad-unit) * 1.06), calc(29dvh - var(--pad-floor)));
+  gap: 0;
+  align-items: center;
+  justify-content: space-around;
+}
+.large-pad .move .round, .pad-land.large-pad .pad-ghost b {
+  border-radius:50%;
+  border-color:#ffffffd9;
+  background:linear-gradient(#ffffffce, #def6ffa6);
+  color:#0d71a5;
+}
+.large-pad .move .round {
+  width:var(--direction-size);
+  height:var(--direction-size);
+  font-size:calc(var(--direction-size) / 2.04);
+  border-width:.11em;
+  box-shadow:inset 0 -.13em #a5e2f6ab, 0 .13em #167fb6a8, 0 .21em .36em #12487033;
+  transform:none;
+  transition:transform 75ms, box-shadow 75ms;
+}
+.large-pad .move .round.pressed {
+  background:linear-gradient(#f2fdffea, #a9e8ffd4);
+  box-shadow:inset 0 .08em .14em #2982ab33, 0 .06em #167fb6aa;
+  transform:translateY(.09em) scale(.94);
+  filter:none;
+}
+.large-pad .actions {gap:calc(var(--pad-unit) * .23)}
+.large-pad .actions button {
+  border:3px solid white;
+  flex:none;
+  position:relative;
+  transition:transform 75ms,filter 90ms;
+}
+.large-pad .actions [data-do="attack"] {
+  width:var(--pad-unit);
+  height:var(--pad-unit);
+  font-size:calc(var(--pad-unit) * .42);
+}
+.large-pad .actions [data-do="attack"] img {width:1.56em;height:1.56em;margin-top:-.46em}
+.large-pad .actions [data-do="attack"] span {font-size:.53em;bottom:.32em}
+.large-pad .actions [data-do="jump"] {
+  width:calc(var(--pad-unit) * 1.13);
+  height:calc(var(--pad-unit) * 1.13);
+  margin-bottom:calc(var(--pad-unit) * .25);
+  font-size:calc(var(--pad-unit) * .45);
+  flex-direction:column;
+  gap:0;
+  box-shadow:inset 0 -5px #ed991e,0 4px #bf6c12,0 8px 14px #64401244;
+}
+.large-pad [data-do="jump"] svg {height:1.12em;width:1.12em}
+.large-pad .jump-caption {display:block;font-size:.54em;line-height:1.2}
+.large-pad .actions button.pressed {
+  transform:scale(.96);
+  outline:3px solid #fff9b0;
+  box-shadow:0 0 18px #ffdf54;
+  filter:brightness(1.12);
+}
+.large-pad .move::before, .large-pad .actions::before {
+  content:'';
+  position:absolute;
+  inset:-10px;
+  pointer-events:auto;
+}
+.assist-pad [data-do="attack"]::after {
+  content:'助攻';
+  position:absolute;
+  font-size:max(11px, .44em);
+  padding:.18em .46em .22em;
+  color:white;
+  background:#097c68;
+  border:1px solid white;
+  border-radius:1.5em;
+  top:-.59em;
+  left:-.8em;
+  white-space:nowrap;
+}
+.boss-meter[data-state="jump"] ~ .control-bar [data-do="jump"],
+.boss-meter[data-state="open"] ~ .control-bar [data-do="attack"] {
+  opacity:1;
+  outline: .14em solid #ffffa1;
+  filter: drop-shadow(0 0 .3em #fff65e);
+}
+.boss-meter[data-state="jump"] ~ .control-bar [data-do="jump"]::before,
+.boss-meter[data-state="open"] ~ .control-bar [data-do="attack"]::before {
+  content:'';
+  position:absolute;
+  inset:-.3em;
+  border:.1em solid white;
+  border-radius:50%;
+  pointer-events:none;
+  animation:pad-cue .7s ease-out infinite;
+}
+@keyframes pad-cue {to{opacity:0;transform:scale(1.25)}}
+
+@media (orientation:portrait) {
+  .control-bar {
+    --pad-x: max(8px, 75vw * var(--pad-inset));
+    --pad-unit: min(15vw * var(--pad-scale), (100vw - 2 * var(--pad-x) - 64px) / 4.84, 86px);
+  }
+  .control-bar:not(.large-pad) .hold {
+    font-size:min(7.1vw * var(--pad-scale),6.85vw,34px);
+  }
+  .control-bar:not(.large-pad) [data-do="jump"] {font-size:min(8.6vw * var(--pad-scale),7.8vw,40px)}
+  .field .play-rotate {z-index:1}
+  .large-pad .move::before,.large-pad .actions::before {inset:-9px -4px}
+}
+@media (orientation:landscape) and (max-width:650px) {
+  .control-bar .guide .how,.control-bar .battle-call {font-size:clamp(11px,2.22vw,14px)}
+  .control-bar .guide .how {max-width:28vw;white-space:normal;text-align:center}
+}
+@media (max-aspect-ratio: 7/5) and (orientation:landscape) {
+  .control-bar .how:not([role=status]) {display:none}
+}
+
+/* 操作设置。缩略图跟随档位变化，不创建第二套游戏按键。 */
+.sheet .settings-links, .sheet.pause .pause-atlas {gap:.55em;white-space:nowrap}
+.sheet .settings-links .btn,.sheet.pause .pause-atlas .btn {padding-inline:.85em}
+.sheet.pause .pause-atlas .btn {font-size:.94em}
+.sheet.pad-sheet {
+  width:min(94vw,46em);
+  max-height:94dvh;
+  padding:1.05em 1.6em 1.4em;
+  gap:.85em;
+  font-size:clamp(14px, min(2vw,3.7dvh), 22px);
+}
+.pad-layout {
+  display:grid;
+  grid-template-columns:1fr 1.22fr;
+  align-items:stretch;
+  gap:1.5em;
+  width:100%;
+}
+.pad-options, .pad-tuning {display:flex;flex-direction:column;gap:.48em;justify-content:space-between}
+.pad-options small {font-size:.83em;color:var(--muted)}
+.pad-options .toggle {width:100%}
+.pad-choices {
+  display:grid;
+  grid-auto-columns:1fr;
+  grid-auto-flow:column;
+  background:#daf2fc;
+  border-radius:2em;
+  padding:.2em;
+}
+.pad-choices button {
+  min-height:2.38em;
+  border-radius:2em;
+  font-size:.98em;
+  color:#286182;
+  white-space:nowrap;
+}
+.pad-choices button[aria-pressed=true] {
+  color:#753e05;
+  background:linear-gradient(#fff8ad,#ffd446);
+  box-shadow:inset 0 0 0 .12em #ffcc43,0 .14em #dd8a12;
+}
+.pad-tuning > div {display:grid;grid-template-columns:4.65em 1fr;gap:.45em;align-items:center;text-align:left}
+.pad-tuning b {font-size:.99em}
+.pad-options .pad-choices button[aria-pressed=true] {
+  color:white;
+  background:linear-gradient(#13b9df,#087eb0);
+  box-shadow:0 .14em #075e92;
+}
+.pad-land {
+  --demo:calc(2.55em * var(--pad-scale));
+  position:relative;
+  overflow:hidden;
+  border-radius:1em;
+  background:#39c8f0;
+  width:100%;
+  min-height:6em;
+  flex:1;
+  box-shadow:0 .16em .3em #17729f26;
+}
+.pad-land.large-pad {--demo:calc(3.56em * var(--pad-scale))}
+.pad-sky {width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+.pad-kid {height:77%;position:absolute;left:50%;top:5%;transform:translateX(-50%)}
+.pad-ghost, .pad-land > i {
+  position:absolute;
+  bottom:calc(150% * var(--pad-lift));
+  opacity:var(--pad-opacity);
+  display:flex;
+  align-items:center;
+  justify-content:space-around;
+  width:var(--demo);
+}
+.pad-ghost {left:calc(100% * var(--pad-inset))}
+.pad-ghost b,.pad-land > i {
+  background:white;color:#0875ad;
+  border-radius:5em;
+  box-shadow:0 2px #1686b1;
+}
+.pad-ghost b {width:44%;aspect-ratio:1;display:grid;place-items:center;border:1px solid white}
+.pad-land.large-pad .pad-ghost b {width:37.5%;box-shadow:0 2px #167fb6a8}
+.pad-ghost b svg {width:68%;height:68%}
+.pad-land > i {
+  right:calc(100% * var(--pad-inset));
+  background:#ffcc32;
+  border:1.5px solid white;
+  width:calc(var(--demo) * .45);
+  height:calc(var(--demo) * .45);
+  color:#7d3e09;
+  box-shadow:0 2px #cd750e;
+  font-style:normal;
+}
+.pad-land > i:first-of-type {right:calc(100% * var(--pad-inset) + var(--demo) * .53);background:#ff544a}
+.pad-land.large-pad > i:last-child {margin-bottom:calc(var(--demo) * .13)}
+.sheet .pad-instructions {font-size:.97em;color:#125d83}
+.pad-footer .btn {min-height:2.6em;text-wrap:nowrap}
+@media (orientation:landscape) and (max-height:500px) {
+  .sheet.pad-sheet{font-size:clamp(12px,min(4.1dvh,2.23vw),18px);gap:.54em;padding:.65em 1.35em 1em}
+  .pad-options,.pad-tuning{gap:.38em}
+  .pad-layout {gap:1.15em}
+  .pad-land {min-height:4.3em}
+  .pad-options .toggle {font-size:1em;padding-block:.35em}
+  .pad-choices button {min-height:2.34em}
+  .pad-sheet .pad-footer .btn {min-height:2.58em}
+}
+@media (orientation:portrait), (max-width:530px) {
+  .sheet.pad-sheet{width:min(94vw,27em);font-size:clamp(13px,min(4.1vw,2.24dvh),20px);padding:1.32em .88em 1.5em}
+  .pad-layout {grid-template-columns:1fr;gap:.82em}
+  .pad-land {min-height:6.25em}
+  .pad-footer {width:100%}
+  .pad-footer .btn {font-size:.96em;padding-inline:.83em}
+}
+@media(max-width:460px) {
+  .sheet .settings-links,.sheet.pause .pause-atlas {gap:.35em}
+  .sheet .settings-links .btn,.sheet.pause .pause-atlas .btn {font-size:.89em;padding-inline:.58em}
+  .sheet.pause .pause-atlas .btn img {display:none}
+  .sheet .pad-footer .btn {padding-inline:.69em}
+}
+@media(max-width:355px) {
+  .sheet.pause {padding-inline:.46em}
+  .sheet.pad-sheet {gap:.64em}
+  .sheet.pause .pause-atlas .btn {padding-inline:.45em}
+}
+@media(orientation:landscape) and (max-height:300px) {
+  .sheet.pause .note {display:none}
+  .sheet.settings {font-size:12px;gap:.42em}
+  .sheet.pad-sheet {gap:.38em;padding-block:.52em .8em}
+  .pad-land {min-height:3.5em}
+}
