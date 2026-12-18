@@ -151,9 +151,9 @@
       button.innerHTML = svg('back') + '收起';
       button.setAttribute('aria-label', '收起试招');
       const artSet = {};
-      const keys = ['kididle', 'actstep1', 'actcast', 'star', 'heart', 'hedgehog', 'hedgehog2', 'squirrel', 'squirrel2',
+      const keys = ['kididle', 'actstep1', 'actstep2', 'actstep4', 'actcast', 'star', 'heart', 'hedgehog', 'hedgehog2', 'squirrel', 'squirrel2',
         'gear' + id, 'gear3', 'gear4', 'owl', 'owl2'];
-      if (close) keys.push('actstep2', 'actstep3', 'actstep4', 'actstep5', 'actstep6');
+      if (close) keys.push('actstep3', 'actstep5', 'actstep6');
       try {
         await Promise.all(keys.map(async k => { artSet[k === 'kididle' ? 'idle' : k] = await picture(k); }));
       } catch {
@@ -216,8 +216,9 @@
         if (close) ctx.setTransform(1.5, 0, 0, 1.5, 195, -65);
         else ctx.setTransform(1.2, 0, 0, 1.2, 12, 0);
         paint.world(state, time, 0, 800);
-        const pose = state.melee ? { ...hero, dir:state.melee.dir } : hero;
-        window.SproutMotion.draw(ctx, artSet, pose, { time, kid: true, reduced, gear:id, attack:state.cast / 0.24, melee:state.melee });
+        const pose = { ...hero, dir:state.melee?.dir ?? state.kick?.dir ?? hero.dir };
+        window.SproutMotion.draw(ctx, artSet, pose, { time, kid: true, reduced, gear:id, strideDir:hero.dir,
+          attack:state.cast / .24, cast:state.cast, kick:state.kick, melee:state.melee });
         paint.front(state, time, hero, false);
         if (time < 4.2) frame = requestAnimationFrame(animate);
         else draw();

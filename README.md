@@ -1,8 +1,15 @@
-# 星芽奇旅 5.0 · 六六的星桥小队
+# 星芽奇旅 5.5 · 六六的星桥小队
 
 **双击 [单文件游戏 index.html](index.html) 即可玩，也可以打开在线版 <https://66.biyeyuan.com/> 直接玩。** 这个文件包含所有图画、文字、配乐和关卡。可以只复制这一个 HTML 文件，用浏览器打开，不用联网，也不用安装程序。在线版和本地文件各自保存进度，换着玩之前先在「设置 → 存档」下载备份。
 
 **这份游戏包含六六的真人照片和卡通形象，请留在家里使用。** 照片在通关、练习完成和最终奖状上显示。存档备份不含照片。
+
+## 5.5 版，和六六一起试试
+
+- **把 4 × 7 转过来看。** 打开「口诀图鉴」，先选 4，再选 4 × 7。点「交换」，7 排星星会转成 4 排。原来每排 4 颗，现在每排 7 颗，数一数，还是 28 颗。
+- **边跑边打。** 在路上试试连续跳、转身和落地。六六跑动中能举枪瞄准，腾空时也能抡锤。短暂回头时灵宠会等一等，转身跑开才从上方跟过来。想先熟悉动作，可以去「武器商店 → 试招」。
+- **看首领的动作。** 冲撞、投掷、俯冲和震地前，留意首领怎么蓄力。最后一击命中后，六六收招，首领后退、化成星光，金币飞出来。原来的闪避和反击时机照旧。
+- **按自己的节奏玩。** 答对后数字会飞回算式，想继续就直接点「下一题」。商店里第一件工坊武器免费，花金币时才会播放付款动画。想让画面安静些，在首页「设置」里打开「减少动效」。
 
 ## 电脑上怎么选门、过桥
 
@@ -284,6 +291,8 @@
 
 每关路上有三次机会捡到工坊武器，前 12 关就能遇到全部形态。爆裂和睡觉的特殊效果每段路各能触发一次。
 
+下面三段实录来自 5.0 版。5.5 沿用这些操作，调整了角色的步伐、出手和收招。
+
 ### 近战武器实战演示
 
 **9 件武器，约 16 秒，含游戏原声。** 看蝶翼星剑挡开松果后接上连斩，再听听雷面神锤落下的声音。第 10 秒留意那只大蘑菇，分成两只后，雷云风暴还能接着打。
@@ -348,11 +357,14 @@ https://github.com/user-attachments/assets/9a733c98-36e9-4368-af74-bfad710a168b
 
 ## 开发与验证
 
+5.5 沿用 Canvas 和现有角色原画，在本地拆分关节。关卡用同一个游戏时钟驱动角色、灵宠和特效。界面用 CSS 和 Web Animations API，奖励和答题记录在操作时结算。补间库 [Tween.js 25.0.0](sprout/tween.js) 随单文件打包，源码头部保留 MIT 许可。运行时无需联网或另装组件。
+
 [开发入口](sprout/index.html) 直接读取 sprout/ 目录的脚本、样式和素材。改动后在仓库根目录执行以下命令。
 
 ```sh
 node sprout/build.mjs
 node --test sprout/tests/*.test.cjs
+node sprout/tests/feel.cjs index.html
 node sprout/tests/adventure.cjs index.html
 node sprout/tests/kingdom.cjs index.html
 node sprout/tests/rainbow.cjs index.html
@@ -386,10 +398,11 @@ node sprout/tests/voices.cjs index.html
 node sprout/tests/music.cjs index.html
 ```
 
-环境开关：`SPROUT_WEBKIT=1`（webkit 引擎）、`SPROUT_RAINBOW=1`（彩虹门路线）、`SPROUT_SHOTS=<目录>`（存截图）、`SPROUT_DRIVER=<路径>`（覆盖 playwright 解析位置）。需要 Node ≥ 18，Playwright 集成测试由 `sprout/tests/browser.cjs` 解析本地或 `../../prototype` 的安装；构建与音频生成依赖 ffmpeg（普通话音频另需 macOS `say` 的婷婷声音）。
+测试需要 Node ≥ 18。`sprout/tests/browser.cjs` 会查找本地或 `../../prototype` 里的 Playwright，也可以用 `SPROUT_DRIVER` 指定模块路径。支持 WebKit 的脚本可用 `SPROUT_WEBKIT` 指定浏览器可执行文件的路径。若本机无头 Chrome 拒绝原生全屏请求，可用 `SPROUT_CHANNEL=chromium node sprout/tests/fullscreen.cjs index.html` 在 Playwright Chromium 中验证。设置 `SPROUT_RAINBOW=1` 切换到彩虹门路线，`SPROUT_SHOTS` 指定截图目录。
 
 这些浏览器测试使用 Playwright 和本机 Chrome，在独立的临时浏览器环境运行。实际玩游戏无需 Node 或 Playwright。
 
+- `feel.cjs` 在普通和减少动效两种模式下检查星阵交换、按键焦点、首件免费、付费动画和答题结算。`feel.test.cjs`、`hero-motion.test.cjs`、`weapon-motion.test.cjs` 和 `actors.test.cjs` 分别验证伙伴跟随、跑跳、武器衔接和敌人退场。
 - `gatemouse.cjs` 实测门框边缘、悬停和键盘改选。`rescue-ui.cjs` 验证整桥点击与小龙接力。`team5.cjs` 串起修桥、断点、隔天插旗和进阶题。`pause5.cjs` 检查 24 种尺寸下的暂停页。
 - `rainbow.cjs` 验证触屏、键盘、跳过、引路、错选、刷新和回看。`adventure.cjs`、`kingdom.cjs` 默认回归经典路线，设置 `SPROUT_RAINBOW=1` 后跑彩虹门路线。`rainbow.test.cjs` 和 `runway.test.cjs` 另测排题、重复结算、落点、连对及双倍一击。
 - `melee.cjs` 从起点跑到沟边，比较 21 件近战装备和星豆枪的攻击距离、触屏按键和命中停顿。

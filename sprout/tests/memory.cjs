@@ -74,7 +74,7 @@ async function test(page) {
   await flip(qs[1]);
   await answer(qs[1], 1, 4);
 
-  // 同一个选项，明牌选错才算错题。看算术提示也仍计入复习。
+  // 同一个选项，明牌选错才算错题。单看提示记为求助，不新增错题。
   await flip(qs[2]);
   await tap(wrong(qs[2]));
   await faceUp(qs[2]);
@@ -103,9 +103,12 @@ async function test(page) {
   await tap('leavePractice');
   await tap('tab:2');
   const reviews = await page.locator('[data-do^="review:"]').evaluateAll((els) => els.map((el) => el.dataset.do));
-  assert.deepEqual(reviews.sort(), [qs[2], qs[3]].map((q) => 'review:' + q.key).sort());
+  assert.deepEqual(reviews, ['review:' + qs[2].key]);
+  const { helpOnly } = (await state()).trail;
+  assert.equal(helpOnly[qs[3].key], 1);
+  assert.equal(helpOnly[qs[2].key], undefined);
   assert.deepEqual(errors, []);
-  console.log('通过翻错后明牌、单看牌不计错、明牌选错与看提示计复习、刷新和备份恢复、星星去重');
+  console.log('通过翻错后明牌、单看牌不计错、明牌选错与单看提示分开记录、刷新和备份恢复、星星去重');
 }
 
 (async () => {

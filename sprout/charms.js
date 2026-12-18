@@ -341,16 +341,62 @@
       bolt(m.kind, r, t);
       c.restore();
     }
+    // 当前坐标已经在敌人身上。脚下着力，头、尾和手按同一招式的进度运动。
+    function body(m, t, pose) {
+      const { kind, phase, progress: p, r, boss } = m;
+      const act = phase === 'attack';
+      const key = act && !boss && art[kind + '2'] ? kind + '2' : kind;
+      const airborne = m.flying || (boss && m.move === 'dive' && (phase === 'warn' || act));
+      const w = r * 2.56,
+        h = r * 2.26;
+      const scale = min(w / art[key].width, h / art[key].height);
+      const foot = airborne ? 0 : r + 6;
+      c.save();
+      if (pose) {
+        const roll = !m.bolt && kind === 'hedgehog' && act;
+        const angle = roll ? -p * tau * 2 : pose.lean;
+        c.translate(0, foot);
+        c.scale(1 + 0.47 * pose.crouch, 1 - pose.crouch);
+        c.translate(0, -foot);
+        c.rotate(angle);
+      }
+      if (m.armored) {
+        // 叹号亮起便有护甲，头和脚在甲壳后缩回。收起动作不延迟护甲判定。
+        const tuck = pose ? min(1, (p * m.duration) / 0.16) : 1;
+        if (tuck < 1) {
+          c.save();
+          c.translate(0, tuck * r * 0.32);
+          c.scale(1 - 0.36 * tuck, 1 - 0.42 * tuck);
+          stamp(key, 0, foot - (art[key].height * scale) / 2, w, h);
+          c.restore();
+          c.translate(0, -r * 0.34 * (1 - tuck));
+          c.scale(0.68 + 0.32 * tuck, 0.68 + 0.32 * tuck);
+        }
+        shell(r, p);
+      } else if (boss && m.royal && window.SproutRoyals) {
+        c.translate(0, airborne ? 0 : foot - h / 2);
+        c.scale(w / 210, h / 194);
+        window.SproutRoyals.draw(c, m.royal, pose ? t : 0, phase, p, pose);
+      } else {
+        // 原画的透明底边大小各不相同。俯冲中逐渐把支点从脚下移到胸前，再落回地面。
+        const floor = kind === 'rex' ? 386 : kind === 'drake' ? 381 : art[key].height;
+        const flight = boss && m.move === 'dive' ? (phase === 'warn' ? p : act ? 1 - p : 0) : 0;
+        const y = m.flying ? 0 : (r + 6 - (floor - art[key].height / 2) * scale) * (1 - flight);
+        c.translate(0, y);
+        if (pose) window.SproutActors.draw(c, art[key], key, pose, w, h);
+        else stamp(key, 0, 0, w, h);
+      }
+      c.restore();
+    }
     function critter(m, time) {
       const { x, y, r, phase, kind, dir, progress: p, boss } = m;
-      const airborne = m.flying || (boss && m.move === 'dive' && ['warn', 'attack'].includes(phase)),
-        roll = !m.bolt && kind === 'hedgehog' && phase === 'attack';
+      const airborne = m.flying || (boss && m.move === 'dive' && ['warn', 'attack'].includes(phase));
       const act = phase === 'attack',
         warn = phase === 'warn',
         cold = m.frozen > 0;
-      let t = cold ? 0 : time;
-      const side = r * 2.56,
-        h = r * 2.26;
+      const t = cold ? 0 : time;
+      const side = r * 2.56;
+      const pose = !cold && !reduced && window.SproutActors?.pose(m, t);
       const under = m.tile.y + 2;
       if (m.move === 'quake' && (act || warn) && !m.countered) quake(m);
       // 脚下两盏小灯标明连招进度。红色落点和伤害范围仍由同一套坐标决定。
@@ -371,8 +417,10 @@
           c.save();
           c.translate(b.x, b.y);
           c.scale(-dir, 1);
-          c.rotate(0.14 * sin(t * 21 + b.x));
-          stamp('bee', 0, 0, b.r * 2.35);
+          if (pose) {
+            c.rotate(0.09 * sin(t * 12 + b.x));
+            window.SproutActors.draw(c, art.bee, 'bee', pose, b.r * 2.35, b.r * 2.35);
+          } else stamp('bee', 0, 0, b.r * 2.35);
           c.restore();
         }
       }
@@ -382,39 +430,36 @@
         halo(x, y, side * 0.85, '#ff6927');
       }
       if (boss) halo(x, y, side * 0.84, m.combo && (warn || act) ? '#f94561' : '#f97729');
-      const hop = airborne || cold || act || warn ? 0 : abs(sin(t * 5 + m.id)) * 6;
-      const wind = warn && !reduced && !cold ? p : 0;
+      const hop = pose ? pose.hop : 0;
       c.save();
-      c.translate(x, y - hop + wind * 6);
+      c.translate(x, y - hop);
       // 弹头挤压身体，脚底的影子、血条和预告线仍按真实坐标画。
       const struck = range && !reduced && m.flash > 0 && range.recoil(m, events);
       c.scale(-dir, 1);
       if (m.shy) c.globalAlpha = 0.48;
-      if (!reduced) {
-        if (roll) c.rotate(-p * tau * 1.5);
-        else if (warn) c.rotate(sin(55 * t) * 0.065 * p);
-        else if (airborne && act && kind !== 'dragon') c.rotate((1 - p * 2) * -0.4);
-        else if (act && kind === 'frog') c.rotate(-0.32 * cos(2 * PI * p));
-        else if (act && kind === 'robot') c.rotate(-0.18 * sin(3 * PI * p));
-        else if (kind === 'crab') c.rotate(sin(t * 21) * 0.09);
-        else c.rotate(sin(t * 5 + m.id) * 0.042);
+      if (m.flash > 0 && pose && !struck) {
+        const force = sin((PI * m.flash) / 0.125);
+        c.translate(7 * force, -3 * force);
+        c.rotate(0.08 * force);
       }
-      if (m.flash > 0 && !reduced && !struck) c.translate(sin(65 * m.flash) * 5, 0);
       if (!cold && !reduced && !m.bolt && act && !['snowman', 'dragon', 'squirrel'].includes(kind)) {
         for (let i = 0; i < 3; i++)
           ray(0.7 * r, (i - 1) * 18, r * (0.85 + 0.48 * sin(i + 12 * t)), 0, '#fffbe6ae', i === 1 ? 7 : 4);
       }
-      const key = act && !boss && art[kind + '2'] ? kind + '2' : kind;
-      const hh = h * (1 - wind * 0.2),
-        ww = side * (1 + wind * 0.11);
-      const size = min(ww / art[key].width, hh / art[key].height);
-      const feet = airborne ? 0 : r + 6 - wind * 6 - art[key].height * size * 0.5;
-      if (m.armored) shell(r, p);
-      else if (boss && m.royal && window.SproutRoyals) {
-        c.translate(0, airborne ? 0 : r + 6 - wind * 6 - hh / 2);
-        c.scale(ww / 210, hh / 194);
-        window.SproutRoyals.draw(c, m.royal, t, phase, p);
-      } else stamp(key, 0, feet, ww, hh);
+      body(m, t, pose);
+      if (pose && boss && m.move === 'throw' && warn) {
+        const icy = !m.royal && kind === 'drake';
+        const x = m.royal ? -51 : -63,
+          y = kind === 'rex' && !m.royal ? -7 : 0;
+        c.globalAlpha *= pose.wind;
+        halo(x, y, 37, icy ? '#37c7ff' : '#ff932a');
+        for (let i = 0; i < 5; i++) {
+          const angle = 1.5 + i * 0.8,
+            r = 15 + 38 * (1 - ((t * 1.8 + i * 0.23) % 1));
+          diamond(x + r * cos(angle), y + 0.7 * r * sin(angle), 5 + (i % 3), icy ? '#ceffff' : '#fff5b0', angle);
+        }
+        diamond(x, y, 12 + 4 * sin(9 * t), '#fff8ec', t);
+      }
       c.restore();
       if (m.bolt && warn && !cold) trajectory(m, t);
       if (m.shy) text('…', x, y - 49, 28, '#fff', '#592b89');
@@ -430,12 +475,21 @@
         ellipse(x, y, r * 1.25, r * 1.25, '#88ceff22', '#278add', 9);
         ellipse(x, y, r * 1.25, r * 1.25, null, '#bafaff', 4);
         for (let j = 0; j < 4; j++)
-          diamond(
-            x + cos((j * PI) / 2 + t * 3) * r * 1.25,
-            y + sin((j * PI) / 2 + t * 3) * r * 1.25,
-            9,
-            '#ffffff',
-          );
+          diamond(x + cos((j * PI) / 2 + t * 3) * r * 1.25, y + sin((j * PI) / 2 + t * 3) * r * 1.25, 9, '#ffffff');
+      } else if (boss && pose && phase === 'rest' && p * m.duration < 0.16) {
+        // 护盾在反击信号出现时立刻敞开。碎片只在原先盾圈外消散。
+        const f = (p * m.duration) / 0.16;
+        c.save();
+        c.globalAlpha *= 1 - f;
+        c.strokeStyle = '#c5fcff';
+        c.lineWidth = 6;
+        for (let j = 0; j < 8; j++) {
+          const angle = (j * PI) / 4 + 0.05 * f;
+          c.beginPath();
+          c.arc(x, y, r * 1.25 + 25 * f, angle, angle + 0.28 * (1 - f));
+          c.stroke();
+        }
+        c.restore();
       }
       if (m.flash > 0 && !struck) halo(x, y, r * 1.3, '#fffdef');
       if (cold) {
@@ -544,7 +598,7 @@
         hit: 0.21,
         contact: e.heavy ? 0.2 : 0.15,
         rangedHit: range && (e.heavy || e.charged ? 0.28 : 0.19),
-        defeat: 0.56,
+        defeat: e.boss && !reduced ? .77 : .56,
         blast: e.gear >= classics.length ? 0.42 : 0.33,
         burst: 0.71,
         sleep: 1.05,
@@ -560,13 +614,55 @@
       if (
         life &&
         (!reduced || ['pickup', 'hurt', 'defeat', 'freeze', 'block', 'parry', 'chain', 'shell', 'split', 'sleep', 'burst', 'contact', 'rangedHit'].includes(type))
-      )
-        events.push({ ...e, age: 0, type, life });
+      ) {
+        const effect = { ...e, age: 0, type, life };
+        if (reduced) delete effect.actor;
+        events.push(effect);
+      }
     }
     function tick(dt) {
       for (let i = events.length - 1; i >= 0; i--) {
         if ((events[i].age += dt) > events[i].life) events.splice(i, 1);
       }
+    }
+    // 首领被击倒后先承受冲击，再退步。0.2 秒后星光接替角色，0.24 秒起金币在前景飞出。
+    function ending(time) {
+      const e = events.find(a => a.boss && a.type === 'defeat' && a.actor);
+      if (!e || e.age > 0.55) return;
+      const { actor, age, x, y, ground } = e;
+      const press = min(1, age / 0.06) * (1 - min(1, max(0, age - 0.06) / 0.12));
+      const u = max(0, min(1, (age - 0.06) / 0.21)),
+        back = 1 - (1 - u) ** 2;
+      const f = max(0, (age - 0.2) / 0.35);
+      const cx = x - actor.dir * 56 * back,
+        cy = y - 27 * sin(u * PI) - 38 * f;
+      c.save();
+      c.globalAlpha *= 1 - f;
+      ellipse(cx, ground + 2, 86 * (1 - 0.3 * back - 0.7 * f), 14, '#35202040');
+      c.translate(cx, cy);
+      c.scale(-actor.dir, 1);
+      if (f < 0.67) {
+        c.save();
+        c.globalAlpha *= 1 - (f / 0.67) ** 2;
+        c.translate(0, 12 * press);
+        c.rotate(0.25 * back);
+        const size = 1 - 0.89 * (f / 0.67) ** 2;
+        c.scale(size * (1 + 0.09 * press), size * (1 - 0.15 * press));
+        body(actor, time, window.SproutActors?.pose(actor, time));
+        c.restore();
+      }
+      if (f > 0) {
+        const hue = actor.kind === 'drake' && !actor.royal ? '#85edff' : '#ffcd5c';
+        c.globalAlpha *= min(1, 5 * f);
+        halo(0, 0, 142, hue);
+        for (let i = 0; i < 12; i++) {
+          const a = (i * PI) / 6 + 0.22 * f,
+            d = (i % 2 ? 78 : 108) * Math.sqrt(f);
+          diamond(d * cos(a), d * sin(a), i % 2 ? 9 : 16, i % 2 ? hue : '#fff', a);
+        }
+        diamond(0, 0, 68, '#fffce6');
+      }
+      c.restore();
     }
     function world(state, time, camera, tw) {
       c.save();
@@ -581,8 +677,11 @@
         c.globalAlpha *= 1 - p * p;
         c.translate(a.x + a.knock * (a.heavy ? 112 : 73) * p, a.y - lift);
         c.rotate(a.knock * p * (a.heavy ? 3.3 : 1.85));
-        c.scale(a.knock, .8 + .24 * min(1,p * 7));
-        stamp(a.kind,0,0,size*2.56,size*2.26);
+        c.scale(a.actor ? -a.actor.dir : a.knock, 0.8 + 0.24 * min(1, p * 7));
+        if (a.actor) {
+          c.scale(size / a.size, size / a.size);
+          body(a.actor, time, window.SproutActors?.pose(a.actor, time));
+        } else stamp(a.kind, 0, 0, size * 2.56, size * 2.26);
         c.restore();
       }
       if (state.pickup) drop(state.pickup, time);
@@ -675,7 +774,9 @@
       } else if (range && !close) range.hand(s, hero);
       for (const a of events) {
         if (fx && a.radius) continue;
-        const u = a.age / a.life,
+        const delay = a.boss && a.type === 'defeat' && !reduced ? .24 : 0;
+        if (a.age < delay) continue;
+        const u = (a.age - delay) / (a.life - delay),
           f = 1 - (1 - u) ** 2;
         const { x, y, type, gear } = a,
           col = type === 'hurt' ? '#ff6643' : items[gear].color;
@@ -727,6 +828,19 @@
             const d = radius * (1 - 0.12 * (1 + sin(i * 17)));
             stamp('star', x + cos(a) * d, y + sin(a) * d, 27 + (i % 3) * 8);
           }
+        } else if (type === 'defeat' && a.actor?.boss) {
+          // 顺着首领的后退方向散出金币，错开亮相时间，避免第一帧五枚金币挤在同一点。
+          for (let i = -2; i <= 2; i++) {
+            const start = abs(i) * 0.06,
+              travel = (u - start) / (1 - start);
+            if (travel <= 0) continue;
+            const spread = 1 - (1 - travel) ** 2;
+            const px = x - a.actor.dir * 49 + i * (18 + 34 * spread);
+            const py = y - 19 - (98 - abs(i) * 15) * 4 * travel * (1 - travel) + 60 * travel;
+            const size = 41 * min(1, travel * 8) * (1 - 0.42 * travel);
+            stamp('gold', px, py, size);
+            diamond(px - size * 0.38, py - size * 0.4, 8 * min(1, travel * 10), '#fffce1', travel * 3);
+          }
         } else if (type === 'cast') {
           ellipse(x, y, 17 + 26 * f, 20 + 21 * f, null, '#fffad7', 4 * (1 - u));
         } else {
@@ -749,6 +863,7 @@
     }
     return {
       world,
+      ending,
       front,
       event,
       tick,

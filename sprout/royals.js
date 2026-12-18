@@ -482,11 +482,14 @@
     c.restore();
   }
 
-  function draw(c, role, time = 0, phase = 'patrol', progress = 0) {
+  function draw(c, role, time = 0, phase = 'patrol', progress = 0, pose) {
     const cub = role === 'cub',
       t = time * (cub ? 1.24 : 1);
-    const wind = phase === 'warn' ? progress : 0;
-    const strike = phase === 'attack' ? min(1, (1 - progress) * 4) : 0;
+    const wind = pose ? pose.wind : phase === 'warn' ? progress : 0;
+    const strike = pose ? pose.hit : phase === 'attack' ? min(1, (1 - progress) * 4) : 0;
+    const slam = pose?.slam || 0;
+    const raise = pose?.paw || 0;
+    const inhale = pose?.jaw || 0;
     const focused = wind + strike > 0.23;
     const breath = sin(t * 3.4),
       step = phase === 'patrol' ? sin(t * 6) : 0;
@@ -501,17 +504,18 @@
     c.save();
     c.translate(-105, -97);
     c.save();
-    pivot(162, 124, 0.078 * sin(t * 3.6) + 0.08 * strike - 0.09 * wind);
+    pivot(162, 124, 0.078 * sin(t * 3.6) + 0.08 * strike - 0.09 * wind + 0.17 * slam);
     place('tail', tail, 140, 30, 70, 110);
     c.restore();
     place('body', body, 9, 72, 196, 121);
     c.save();
-    c.translate(-13 * strike - 3 * step, -13 * strike - 4 * max(0, step));
-    pivot(103, 137, 0.28 * strike);
+    // 震地先抬爪，爪子触地与地面震波同时发生。轻快的王子步幅更大。
+    c.translate(-13 * strike - 3 * step, -12 * (strike - slam) - (cub ? 8 : 4) * max(0, step) - 12 * raise);
+    pivot(103, 137, 0.28 * (strike - slam) + 0.45 * raise);
     place('paw', paw, 56, 124, 70, 71);
     c.restore();
-    c.translate(3 * wind - 4 * strike, 1.4 * breath + 4 * wind - strike);
-    pivot(74, 121, -0.023 * breath - 0.056 * wind + 0.052 * strike);
+    c.translate(3 * wind - 4 * strike, 1.4 * breath + 4 * wind - strike - 6 * inhale);
+    pivot(74, 121, -0.023 * breath - 0.056 * wind + 0.052 * strike + 0.11 * inhale - 0.1 * slam);
     if (!cub) {
       c.save();
       pivot(78, 91, 0.034 * sin(t * 3.4 + 0.6));
@@ -560,7 +564,7 @@
     c.translate(0, 1.8 * (wind + strike));
     place(focused ? 'focus' : 'brows', (b, k) => brows(b, k, focused), 20, 50, 82, 26);
     c.restore();
-    const roar = strike > 0.2;
+    const roar = strike > 0.2 || inhale > 0.35;
     place(roar ? 'roar' : 'smile', (b, k) => muzzle(b, k, roar), 24, 84, 64, 53);
     c.restore();
     if (wind || strike) {

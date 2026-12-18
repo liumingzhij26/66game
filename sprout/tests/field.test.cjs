@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const vm = require('node:vm');
-const js = ['motion.js', 'field.js']
+const js = ['tween.js', 'feel.js', 'motion.js', 'field.js']
   .map((file) => readFileSync(join(__dirname, '..', file), 'utf8'))
   .join('\n');
 

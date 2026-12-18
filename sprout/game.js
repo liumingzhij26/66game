@@ -412,14 +412,24 @@
     study.tick();
     $('#notice').classList.remove('show');
     const keep = panel === name;
+    // 同一个面板里试武器、换装时，保留当前滚动位置和键盘落点。
+    const retain = keep && ['pack', 'armory', 'spirits', 'settings'].includes(name);
+    const origin = retain && layer.contains(document.activeElement) && document.activeElement.dataset;
+    const scroll = retain ? $('.sheet')?.scrollTop : 0;
     if (!panel) returnFocus = document.activeElement;
     panel = name;
     modalBack = back;
     view.classList.toggle('show-quick', cls === 'quick-prize');
     view.inert = cls !== 'quick-prize';
     layer.innerHTML = `<div class="shade${cls === 'quick-prize' ? ' quick-overlay' : ''}"><section class="sheet ${cls}" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1">${back ? round('close', 'close', '关闭') : ''}<h2>${title}</h2>${html}</section></div>`;
-    if (keep) $('.sheet').style.animation = 'none';
-    $('.sheet').focus({ preventScroll: true });
+    const sheet = $('.sheet');
+    if (keep) sheet.style.animation = 'none';
+    else layer.firstElementChild.classList.add('new-panel');
+    if (scroll) sheet.scrollTop = scroll;
+    const previous = origin && [...sheet.querySelectorAll('button:enabled')].find(b =>
+      (origin.do && b.dataset.do === origin.do) || (origin.spirit && b.dataset.spirit === origin.spirit));
+    const petAction = origin && name === 'spirits' && sheet.querySelector('[data-spirit=""],[data-join]');
+    (previous || petAction || sheet).focus({ preventScroll: true });
     if (studying()) study.touch();
     else if (dirty) save();
   }
@@ -1092,13 +1102,14 @@
     renderBook();
   }
   function dots(size, groups) {
-    return `<div class="dot-grid" role="img" aria-label="${groups} 组星星，每组 ${size} 颗" style="--max:${Math.max(size, groups)};--groups:${groups};--size:${size}">${times(groups, (i) => `<div class="dot-row">${times(size, (j) => art('star', 'dot'))}</div>`)}</div>`;
+    return `<div class="dot-grid" role="img" aria-label="${groups} 组星星，每组 ${size} 颗" style="--max:${Math.max(size, groups)};--groups:${groups};--size:${size}">${times(groups, (i) => `<div class="dot-row" style="--row:${i}">${times(size, () => art('star', 'dot'))}</div>`)}</div>`;
   }
   function renderBook() {
     study.tick();
     data.bookState = { a: bookNum, b: bookSel };
     save();
     const box = $('.book-content');
+    const focused = box.contains(document.activeElement) && document.activeElement.dataset.do;
     document.querySelectorAll('.tabs button').forEach((b, i) => b.classList.toggle('current', bookTab === i));
     if (bookTab === 3) {
       workshop();
@@ -1141,6 +1152,10 @@
       box.innerHTML = `<div class="review"><h2>${list.length ? '再练一练，点亮星星' : '错题本是空的！'}</h2>
   ${list.length ? `<p>同一句口诀连续独立答对两次，就能移出错题本。</p><div class="weak-list">${list.map((key) => btn('review:' + key, key.replace('x', ' × '), 'pill')).join('')}</div>${btn('practice:weak', '复习错题', 'btn gold')}` : hero('jump') + `<p>遇到难题不用怕，它会在这里等你回来复习。</p>${btn('practice:mixed', '练一练', 'btn gold')}`}
   </div>`;
+    }
+    if (focused) {
+      const action = focused.startsWith('fact:') ? 'fact:' + bookSel : focused;
+      box.querySelector('[data-do="' + action + '"]')?.focus({ preventScroll:true });
     }
   }
   // Two rectangles that differ only by rotation use the same multiplication fact.
@@ -1385,10 +1400,14 @@
     });
   }
   function buy(i) {
-    if (panel !== 'armory' || page === 'field' || !F.buy(data, i)) return;
+    if (panel !== 'armory' || page === 'field') return;
+    const before = data.gold;
+    if (!F.buy(data, i)) return;
     const wallet = $('.wallet');
     if (wallet) wallet.textContent = data.gold;
     equip(i, true);
+    if (!data.reduced && before > data.gold)
+      window.SproutFeel.spend($('.forge-wallet img'), $('.forge-feature'));
     S.play(F.get(i)?.stage ? 'evolve' : 'unlock');
     celebrate(24);
   }
@@ -1410,12 +1429,19 @@
   function combatHUD() {
     const { hp, gear } = run.battle;
     const life = $('.life-tray');
+    const previous = life.querySelectorAll('img:not(.empty-heart)').length;
     life.innerHTML = times(3, (i) => art('heart', i < hp ? 'icon' : 'icon empty-heart'));
+    if (previous && hp > previous) {
+      for (let i = previous; i < hp; i++) life.children[i].classList.add('new-heart');
+    }
     life.setAttribute('aria-label', '还剩 ' + hp + ' 颗爱心');
     const item = items[gear];
     $('#gearName').textContent = item.name;
     const meter = $('.equipped-art');
-    meter.innerHTML = art(item.icon);
+    if (meter.dataset.gear !== String(gear)) {
+      meter.innerHTML = art(item.icon, meter.dataset.gear == null ? 'icon' : 'icon new-gear');
+      meter.dataset.gear = gear;
+    }
     const attack = $('[data-do="attack"]');
     attack.querySelector('img').src = src(item.icon);
     attack.style.setProperty('--aura', item.color);
@@ -1603,6 +1629,7 @@
   function bossHit(remaining) {
     run.remaining = remaining;
     bossHUD();
+    $('.boss-health')?.children[remaining]?.classList.add('just-hit');
     if (!remaining) $('.battle-call').textContent = '打赢啦！';
     save();
   }
@@ -2550,6 +2577,9 @@
       if (!machineQuest()) speak('再想一想。' + q.hint);
       return;
     }
+    // 只让数值相同的答案归位。找因数、翻牌和灵宠代答不能把选项误画成乘积。
+    const source = !guided && !data.reduced && q.kind !== 'missing' && q.answer === q.a * q.b
+      ? $(`.choice:not(.back)[data-do="answer:${i}"] b`)?.getBoundingClientRect() : null;
     const firstTry = !puzzle.assisted && !puzzle.missed;
     run.quick = !!(firstTry && run.n && !run.chapter && run.idx !== 2 && run.idx !== 4 &&
       (q.kind === 'calc' || q.kind === 'array') && progress(q.key).first > 0 &&
@@ -2619,6 +2649,7 @@
     save();
     S.play(run.waking || run.buddyUp ? 'unlock' : 'correct');
     if (!bridgeQuest() || guided) renderPuzzle();
+    if (source) window.SproutFeel.solve(source, $('.reward .equation strong'));
     celebrate(run.waking || run.buddyUp ? 72 : 18);
     speak((guided ? '一起记一记。' : run.idx === 0 ? '六六，答对啦！' : '') + L.rhyme(q.a, q.b));
   }
@@ -3475,10 +3506,13 @@
       case 'speakFact':
         speak(L.rhyme(bookNum, bookSel), true);
         break;
-      case 'swap':
+      case 'swap': {
+        const regroup = data.reduced ? null : window.SproutFeel.transpose($('.learn .dot-grid'));
         [bookSel, bookNum] = [bookNum, bookSel];
         renderBook();
+        regroup?.($('.learn .dot-grid'));
         break;
+      }
       case 'review':
         [bookNum, bookSel] = arg.split('x').map(Number);
         bookTab = 0;

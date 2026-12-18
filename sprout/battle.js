@@ -123,6 +123,20 @@
     return '';
   }
 
+  // 预备和收招只供画面读取，不参与碰撞、选敌、冷却或存档。
+  // 最后一击只演完当前一拍；即使手握连斩武器，也不会空放下一拍。
+  function pose(s, winning, reduced) {
+    if (!winning) return s.windup ? { ...s, melee: s.windup } : s;
+    const end = s.follow;
+    if (!end || reduced || winning >= .18) return end ? { ...s, follow: null } : s;
+    const fade = 1 - smooth(clamp((winning - .045) / .135, 0, 1));
+    const hand = end.melee || end.kick;
+    const age = min(end.limit, hand.age + winning);
+    const finish = { ...hand, age, fade };
+    return { ...s, dir: hand.dir, cast: max(0, end.cast - winning),
+      melee: end.melee ? finish : null, kick: end.kick ? finish : null };
+  }
+
   function createBattle(options) {
     const { island, stage, index = 0, road, platforms, hero, emit = () => {}, boss = false, wave = 0 } = options;
     const level = (island - 1) * 3 + stage - 1;
@@ -159,6 +173,9 @@
       shots,
       melee: null,
       kick: null,
+      windup: null,
+      follow: null,
+      swap: null,
       pickup: null,
       invincible: boss ? options.ward || 0 : hero.x > road.start + 125 ? 1.6 : 0,
       cast: 0,
@@ -303,6 +320,12 @@
           maxHp: m.maxHp,
         });
       if (extra) Object.assign(data, extra);
+      // 试招和实战共用终结帧。只传绘制属性，避免画笔反查已经移除或共用槽位的小怪。
+      if (type === 'defeat') {
+        const { kind, id, dir, r, royal, boss, phase, progress, duration, move, flying, armored } = m;
+        data.actor = { kind, id, dir, r, royal, boss, phase, progress, duration, move, flying, armored, bolt: !!m.bolt };
+        data.ground = m.tile.y;
+      }
       if (type === 'cue') {
         Object.assign(data, { cue: m.cue, phase: m.phase, combo: m.combo, move: m.move,
           nextMove: m.nextMove, countered: m.countered });
@@ -313,13 +336,17 @@
       }
       emit(type, data);
     }
-    function select(gear) {
-      if (won || !s.hp || s.gear === gear || !available.includes(gear)) return false;
+    function equip(gear) {
       // 收起手里的近战武器，已离手的远程弹体保持原有轨迹。
       s.cast = rhythm = 0;
-      s.melee = s.kick = null;
+      s.melee = s.kick = s.windup = null;
       counterInput = 0;
       s.gear = gear;
+      s.swap = { age: 0, duration: .3, gear };
+    }
+    function select(gear) {
+      if (won || !s.hp || s.gear === gear || !available.includes(gear)) return false;
+      equip(gear);
       event('switch');
       return true;
     }
@@ -347,9 +374,7 @@
         available.sort((a, b) => a - b);
         // 保留已经在商店挑好的永久武器，按 K 可切到刚刚拾取的武器。
         if (!s.gear || !owned.includes(s.gear)) {
-          s.melee = s.kick = null;
-          counterInput = s.cast = rhythm = 0;
-          s.gear = p.gear;
+          equip(p.gear);
           cooldown = 0;
         }
       }
@@ -438,7 +463,10 @@
         cooldown = s.cast = 0;
         s.melee = null;
       }
-      if (cue !== 'open') counterInput = 0;
+      if (cue !== 'open') {
+        counterInput = 0;
+        s.windup = null;
+      }
       event('cue', m, m);
     }
     // 橙圈、投掷轨迹和判定共用这一组落点。出现“跳”字后停止跟踪。
@@ -901,11 +929,14 @@
       s.dir = facing;
       s.cast = .24;
       s.melee = { ...spell, gear, dir:facing, form:s.form, age:0, power:spell.power * rank,
-        focus:mark, beat:-1, hits:new Set(), guarded:boss && monsters[0].cue !== 'open' };
+        focus:mark, beat:-1, hits:new Set(), guarded:boss && monsters[0].cue !== 'open',
+        ready:s.windup?.ready || 0 };
+      s.windup = null;
       cooldown += auto ? spell.duration : spell.delay * (boss ? 1 : 1 - tier * .01);
       event('cast', {x:hero.x + facing * 42, y:hero.y - 72}, null, gear, { count:spell.beats.length });
     }
     function cast(mark) {
+      s.swap = null;
       // 手动迎击时先瞄准飞来的敌弹。辅助攻击仍需有近处的小怪才能启动。
       const action = spells[s.gear];
       if (action.kind) return swing(mark, action);
@@ -932,7 +963,9 @@
       const life = boss ? 2 : !auto && (advanced || level >= 3) && !mark ? 297 / spell.speed : spell.life;
       const angle = mark ? Math.atan2(mark.y - y, mark.x - x) : s.dir > 0 ? 0 : PI;
       const force = star ? .96 : spell.force;
-      s.kick = { gear, dir:s.dir, age:0, angle, force, duration:.20 };
+      // 连射时手臂保持瞄准，下一发只重置后坐。星豆枪第三发后的长拍也要接住。
+      const hold = spell.style === 'pea' ? .29 : spell.delay <= .25 ? .26 : spell.heavy || charged ? .155 : .105;
+      s.kick = { gear, dir:s.dir, age:0, angle, force, hold, duration:hold + .11 };
       for (let i = 0; i < count; i++) {
         // 齐射只分出一发正面迎击。其余光弹或龙焰保持原来的弹道，飞向发射者。
         const focus = mark?.enemy && i !== Math.floor(count / 2) ? mark.source : mark;
@@ -960,7 +993,16 @@
       m.hp = 0;
       if (boss) {
         won = true;
-        s.melee = s.kick = null;
+        const a = s.melee;
+        if (a) {
+          const { gear, dir, age, beat, tilt, ready, defense } = a;
+          const next = a.beats[beat + 1];
+          const limit = next && beat >= 0 ? (a.beats[beat] + next) / 2 : a.duration;
+          s.follow = { melee: { ...spells[gear], gear, dir, age, beat, tilt, ready, defense }, limit, cast: s.cast };
+        } else if (s.kick) {
+          s.follow = { kick: { ...s.kick }, limit: s.kick.duration, cast: s.cast };
+        }
+        s.melee = s.kick = s.swap = s.windup = null;
         s.cast = 0;
       }
       // 两只小蘑菇共用原来的槽位，只有最后一只消失才登记一次。
@@ -1355,6 +1397,7 @@
       for (const key of ['invincible', 'hurt', 'cast', 'chill', 'slow']) s[key] = max(0, s[key] - dt);
       rhythm = max(0, rhythm - dt);
       if (s.kick && (s.kick.age += dt) >= s.kick.duration) s.kick = null;
+      if (s.swap && (s.swap.age += dt) >= s.swap.duration) s.swap = null;
       collect();
       // 辅助攻击只代按攻击键，沿用手动的伤害、冷却和碰撞。自动前进仍按原规则处理首领。
       const assist = !attack && !auto && !boss && options.controls?.autoAttack;
@@ -1364,6 +1407,14 @@
       const leader = boss && monsters[0], waiting = leader?.cue === 'open' && melee(s.gear);
       counterInput = waiting && attack ? .58 : max(0,counterInput-dt);
       const ready = !waiting || abs(leader.x - hero.x) < 168;
+      // 孩子已经按了反击，但首领还在靠近。先举起武器，真正挥击仍由下方的距离判定触发。
+      if (waiting && counterInput && !ready && !s.melee && !rehearsal) {
+        s.swap = null;
+        const wind = s.windup ??= { ...spells[s.gear], gear: s.gear, dir: Math.sign(leader.x - hero.x),
+          waiting: true, age: 0, beat: -1 };
+        wind.age += dt;
+        wind.ready = smooth(min(1, wind.age / .10));
+      } else if (!counterInput || !waiting) s.windup = null;
       if (!rehearsal && ready && (attack || assist || autoCast || counterInput) && cooldown <= 0) {
         const mark = target(assist);
         if (mark || attack) {
@@ -1393,5 +1444,5 @@
     return { update, cycle, select, setForm, setAid, nova, state: () => s, save };
   }
 
-  window.createBattle = Object.assign(createBattle, { defense, melee });
+  window.createBattle = Object.assign(createBattle, { defense, melee, pose });
 })();

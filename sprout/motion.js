@@ -23,6 +23,8 @@
   const steps = ['actstep1', 'actstep2', 'actstep3', 'actstep4', 'actstep5', 'actstep6'];
   const impulse = [5, 10, 7, 12, 8];
   const unit = (n) => max(0, min(n, 1));
+  const ease = (v) => { const t = unit(v); return t * t * (3 - 2 * t); };
+  const mix = (a, b, t) => a + (b - a) * t;
 
   // 让身体和手里的武器共用战斗时钟。连招两拍的中点是换向处，
   // 剑尖横过正前方、锤头触地的时刻分别对齐各自的命中帧。
@@ -62,6 +64,104 @@
       swing, dt, dir, weight };
   }
 
+  // 手腕与武器约定同一坐标系：脚底为原点，角色正前方为 +X。
+  // 只看本次出手的时间，跑动、腾空、松开方向都不改变握点的进度。
+  function attackPose({ hero, melee: m, kick: k, reduced }) {
+    if (!m && !k) return null;
+    const shot = m || k;
+    const age = shot.age;
+    const fall = unit((hero?.dy || 0) / 600 + .5) - .5;
+    if (m) {
+      const pose = meleePose(m.waiting ? { ...m, age: 0 } : m, reduced);
+      const open = (m.fade ?? 1) * (m.waiting ? 1 : ease((m.duration - age) / .082));
+      if (reduced) return { ...pose, handX: 54, handY: -81, open };
+      const ready = (m.ready || 0) * (m.waiting ? 1 : 1 - ease(age / m.beats[0]));
+      const hammer = m.kind === 'hammer';
+      const reach = pose.weight;
+      const pull = hammer ? 0 : ready * 2;
+      const x = (pose.x - pull) * open;
+      const y = hammer ? (6 * reach - 2) * open : 0;
+      const angle = (pose.angle - .055 * ready) * open;
+      const lift = hammer ? 14 * (pose.swing + .22) : 11 * (pose.swing || 0);
+      const clearance = ease(-(pose.swing || 0)) * 10;
+      return { ...pose, x, y, angle, open,
+        handX: mix(36, 49 + 6 * reach + x + clearance, open),
+        handY: mix(-59, -79 + lift + 5 * fall - 6 * ready, open) };
+    }
+    const open = (k.fade ?? 1) * ease((k.duration - age) / max(.001, k.duration - (k.hold ?? .095)));
+    if (reduced) return { handX:54, handY:-81, x:0, y:0, angle:0, open };
+    const gun = k.gear >= 13 && k.gear <= 15;
+    const action = sin(PI * unit(age / .16));
+    const recoil = sin(PI * unit(age / .1)) * (k.force || 0);
+    const x = open * (gun ? -3.5 * recoil : (impulse[k.gear] || 5) * .7 * action);
+    const angle = open * (gun ? -.04 * recoil : .038 * action);
+    const aim = gun ? 9 * sin(k.angle || 0) : 0;
+    return { x, y:0, angle, open,
+      handX: mix(34, 54 + x - 2 * recoil, open),
+      handY: mix(-59, -81 + aim - 3 * action + 5 * fall, open) };
+  }
+
+  // 一只脚每 168 个世界单位完成一步。着地的前 1/4 周期，鞋底相对身体
+  // 精确后移 42，抵消角色的前进；离地后画收腿、送膝、脚跟前探的弧线。
+  function foot(phase, speed, side, brace) {
+    const swing = unit((phase - .25) / .75);
+    const lift = sin(PI * swing);
+    const x = swing ? -21 * Math.cos(PI * swing) - 20 * sin(2 * PI * swing) : 21 - phase * 168;
+    return {
+      x: mix(side * (11 + 10 * brace), x, speed),
+      y: -16 - 25 * lift * speed,
+      tilt: speed * (lift * (1.08 - 1.83 * swing) + .52 * sin(2 * PI * swing)),
+    };
+  }
+  function place(boot, x, y, tilt, f) {
+    boot.x = mix(boot.x, x, f);
+    boot.y = mix(boot.y, y, f);
+    boot.tilt = mix(boot.tilt, tilt, f);
+  }
+  // 身体由腰关节驱动。转身、落地只让膝盖弯曲，脚底仍在物理落点。
+  function stride(p, o, cycle, strike) {
+    const phase = cycle / 2;
+    const speed = ease(abs(p.dx) / 335);
+    const turn = unit((p.turn || 0) / .12);
+    const brake = sin(turn * PI);
+    const facing = (o.strideDir || p.dir) * p.dir;
+    const heading = p.dx ? Math.sign(p.dx) * p.dir : facing;
+    // 转弯前半段，先蹬住原方向。攻击可以立即接管朝向，无需等转身播完。
+    const pivot = !strike && p.on && turn > .5 && heading < 0 ? -1 : 1;
+    const air = !p.on;
+    const load = unit(((p.landSpeed ?? 560) - 100) / 650);
+    const age = (1 - (p.bounce || 0)) * .2;
+    const land = air ? 0 : ease(age / .045) * (1 - ease((age - .045) / .15));
+    const bend = land * (2 + 10 * load);
+    const open = strike?.open || 0;
+    let wave = Math.cos((phase - .04) * 2 * PI) * speed;
+    const near = foot(phase, speed, -1, open);
+    const far = foot((phase + .5) % 1, speed, 1, open);
+    let hipY = -50 + speed * (5 + 4.5 * Math.cos(4 * PI * (phase - .12))) + bend + brake * 6;
+    let lean = (-.22 + .125 * open) * (1 - speed) + .11 * brake * pivot + bend * .018;
+    if (air) {
+      const push = p.jumps === 1 ? ease((p.dy + 624) / 188) : 1;
+      const tuck = ease((p.dy + 480) / 535);
+      const reach = ease((p.dy - 35) / 550);
+      const raised = phase < .5 ? far : near;
+      const trail = raised === near ? far : near;
+      place(raised, 21 - 8 * tuck + 9 * reach, -29 - 11 * tuck + 24 * reach,
+        .18 + .52 * tuck - .92 * reach, push);
+      place(trail, -19 - 9 * tuck + 15 * reach, -20 - 7 * tuck + 7 * reach,
+        .35 + .48 * tuck - .48 * reach, push);
+      wave = mix(wave, (phase < .5 ? 1 : -1) * (.4 + .5 * tuck - .45 * reach), push);
+      hipY = mix(hipY, -49 + 4 * tuck - 3 * reach, push);
+      lean = mix(lean, -.105 + .08 * tuck + .1 * reach, push);
+    } else if (brake) {
+      place(near, 17, -17, 0, brake);
+      place(far, -16, -17, 0, brake);
+    }
+    const hipX = (strike?.x || 0) * .37 - pivot * facing * brake * 3;
+    hipY += (strike?.y || 0) * .65;
+    lean += (strike?.angle || 0) + (strike?.x || 0) * .009;
+    return { near, far, hipX, hipY, lean, heading: heading * pivot, pivot, open, wave, strike, bend };
+  }
+
   function draw(ctx, art, p, options) {
     const { time, reduced, custom, kid, wing, attack = 0, hurt = 0, gear = 0, fall = 0 } = options;
     const boy = kid && !custom && art.actstep1;
@@ -78,7 +178,9 @@
     let pose = 'idle',
       x = 0,
       y = 0,
-      angle = 0;
+      angle = 0,
+      limbs = null;
+    const strike = attackPose({hero:p, ...options});
 
     if (fall > 0) {
       pose = boy ? 'actouch' : 'jump';
@@ -99,10 +201,14 @@
         y = -13 * recoil;
         angle = -0.1 * recoil;
       }
+    } else if (boy && art.actstep2 && art.actstep4 && !reduced && !options.cheering && window.SproutTransform &&
+      (strike || moving || (!p.on && !gliding) || p.bounce > 0 || p.turn > 0)) {
+      limbs = stride(p, options, cycle, strike);
+      pose = !p.on && !strike && p.dy > -490 && p.dy < 305 ? 'jump' : 'actstep1';
     } else if (options.melee) {
       pose = boy ? 'actcast' : 'run';
       ({ x, y, angle } = meleePose(options.melee, reduced));
-    } else if (attack > (moving ? 0.54 : 0.18)) {
+    } else if (options.kick || attack > (moving ? 0.54 : 0.18)) {
       // Air casts keep their jump momentum. A short follow-through on
       // the ground makes room for the running feet between rapid casts.
       pose = boy ? 'actcast' : 'run';
@@ -158,13 +264,13 @@
     ctx.save();
     if (fall > 0) ctx.globalAlpha *= 1 - unit((fall - 0.43) / 0.57);
     ctx.translate(p.x + p.dir * x, p.y + y);
-    ctx.scale(p.dir, 1);
+    ctx.scale(p.dir * (limbs?.pivot || 1), 1);
     if (angle) ctx.rotate(angle);
     if (window.SproutTransform)
-      window.SproutTransform.draw(ctx, { art, sprite, left, top, width, height, pose, boy: !!boy, p, ...options });
+      window.SproutTransform.draw(ctx, { art, sprite, left, top, width, height, pose, boy: !!boy, p, limbs, ...options });
     else ctx.drawImage(sprite, left, top, width, height);
     ctx.restore();
   }
 
-  window.SproutMotion = { assets, draw, meleePose };
+  window.SproutMotion = { assets, draw, meleePose, attackPose };
 })();

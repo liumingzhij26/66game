@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
-const source = ['battle', 'field']
+const source = ['tween', 'feel', 'battle', 'field']
   .map((name) => readFileSync(require.resolve('../' + name + '.js'), 'utf8'))
   .join('\n');
 

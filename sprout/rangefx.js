@@ -23,15 +23,18 @@
         ray(r * cos(t), r * sin(t), r * (i % 3 ? .12 : .27), t, i % 3 ? white : gold, 3);
       }
     }
-    function gun(id, kick, flash, color) {
+    function gun(id, kick, flash, color, second) {
       // 星豆枪向上弹，双枪交错开火，光枪沿炮身向后坐。
       c.save();
-      c.translate(12 - 7 * kick, id === 14 ? -10 : -3);
-      c.rotate(-kick * (id === 15 ? .05 : id === 14 ? .14 : .24));
+      c.translate(12, id === 14 ? -10 : -3);
       if (id === 14) {
-        // 双枪图标的两把枪原本背对背，出手时将上方的红枪调转。
+        // 两把枪同时出弹，分别绕握把回弹。上方红枪的归位比下方稍迟。
         for (const side of [-1, 1]) {
+          const recoil = side > 0 ? kick : second;
           c.save();
+          c.translate(-8 * recoil, -2 * recoil);
+          c.rotate(-recoil * (side > 0 ? .095 : .17));
+          if (flash) glint(29, side > 0 ? 6 : -21, 16 * flash, side > 0 ? pink : gold);
           c.scale(side, 1);
           c.beginPath();
           c.rect(-42, side > 0 ? -3 : -42, 84, side > 0 ? 45 : 39);
@@ -40,11 +43,9 @@
           icon(id, 0, 0, 78);
           c.restore();
         }
-        if (flash) {
-          glint(29, 6, 16 * flash, pink);
-          glint(29, -21, 16 * flash, gold);
-        }
       } else {
+        c.translate(-(id === 15 ? 10 : 6) * kick, -kick);
+        c.rotate(-kick * (id === 15 ? .05 : .24));
         c.save();
         c.rotate(.38);
         icon(id, 0, 0, 70);
@@ -63,24 +64,34 @@
       const k = s.kick;
       if (!k || k.gear !== s.gear || s.hurt > .28 * .28) return;
       const id = k.gear, color = items[id].color;
-      const moving = hero.on && abs(hero.dx) > 25;
-      const phase = (1 - s.cast / .24) / (moving ? .46 : .82);
-      if (phase >= 1 || k.age >= k.duration) return;
-      const p = k.age / k.duration;
-      const push = reduced ? 0 : sin(PI * phase);
-      const kick = reduced ? 0 : k.force * (1 - p) ** 2;
+      const pose = window.SproutMotion.attackPose({ hero, kick:k, cast:s.cast, gear:id, reduced });
+      if (!pose || k.age >= k.duration) return;
+      // 后坐跟着这一发的时间，落地、停跑都不会把动作跳回起点。
+      const push = reduced ? 0 : sin(PI * min(1, k.age / .16));
+      const recoil = duration => {
+        if (reduced) return 0;
+        const p = min(1, k.age / duration);
+        // 很快推回，越过平衡点一点再收住。
+        return k.force * sin(p * 2 * PI) * (1 - p) ** 2 * 1.62;
+      };
+      const kick = recoil(id === 13 ? .10 : .145);
       const flash = reduced ? 0 : max(0, 1 - k.age / .095);
       const aim = atan2(sin(k.angle), k.dir * cos(k.angle));
       c.save();
       c.translate(hero.x, hero.y);
       c.scale(k.dir, 1);
-      c.translate(([5, 0, 7, 12, 8][id] || 5) * push, moving ? -6 * push : 0);
-      if (!reduced) c.rotate(hero.on ? -.027 * push : max(-.11, min(.11, (hero.dy || 0) * .00022)));
-      c.translate(54, -81);
-      c.rotate(aim);
-      if (!reduced) halo(10, 0, 24 + flash * 19, color);
+      c.translate(pose.handX, pose.handY);
+      const open = pose.open;
+      c.globalAlpha *= open;
+      c.rotate(aim + (reduced ? 0 : .38 * (1 - open)));
+      if (!reduced && k.age < .13) {
+        c.save();
+        c.globalAlpha *= 1 - k.age / .13;
+        halo(10, 0, 24 + flash * 19, color);
+        c.restore();
+      }
       if (id >= 13 && id <= 15) {
-        gun(id, kick, flash, color);
+        gun(id, kick, flash, color, id === 14 ? recoil(.19) : 0);
       } else if (id === 0) {
         c.rotate(.63 - kick * .43 + push * .32);
         icon(id, 9, -18, 71);
@@ -91,8 +102,9 @@
         // 飞星甩腕向前，炸弹脱手后只留下扬起的引线火星。
         if (!reduced) {
           c.rotate((id === 2 ? -.95 : .72) * push);
-          arc(23, -1.4, id === 2 ? 2.6 : 1.6, color + 'a0', 9);
-          arc(23, -1.4, id === 2 ? 2.6 : 1.6, white, 3);
+          const span = (id === 2 ? 2.6 : 1.6) * (.3 + .7 * push);
+          arc(23, -1.4, span, color + 'a0', 9);
+          arc(23, -1.4, span, white, 3);
         }
         if (id === 26) for (let j = 0; j < 3; j++) glint(10 + 6 * j, -18 + 11 * j, 10, relay[j]);
         else if (id === 27) ellipse(18, 0, 8, 17, null, color, 4);
@@ -101,7 +113,8 @@
         c.translate(19 - 6 * kick, -4);
         if (!reduced) {
           if (id === 18) {
-            for (let i = -1; i <= 1; i++) ray(12, i * 4, 32 * flash, .34 * i, i ? '#ff7b2c' : gold, 8);
+            if (flash) for (let i = -1; i <= 1; i++)
+              ray(12, i * 4, 32 * flash, .34 * i, i ? '#ff7b2c' : gold, 8 * Math.sqrt(flash));
           } else if (id === 17 || id === 3) {
             for (let j = 0; j < 4; j++) glint(11 * j, -15 - j * kick * 8, 9 * flash, gold);
           } else if (id === 4) {

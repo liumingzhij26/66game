@@ -22,7 +22,7 @@
     function sweep(m, pose, color) {
       const { swing, dir, dt } = pose;
       const r = m.reach - 59;
-      if (!reduced) {
+      if (!reduced && !m.waiting) {
         c.save();
         c.scale(1, dir);
         const at = swing * dir;
@@ -58,21 +58,23 @@
         ray(0, 0, r * 0.53, 0, '#68374a', 10);
         ray(0, 0, r * 0.53, 0, '#ffcc51', 6);
         c.translate(r * 0.42, 0);
-        c.rotate(m.gear === 22 ? PI + 0.3 : reduced ? 0 : m.age * 18);
+        c.rotate(m.gear === 22 ? PI + 0.3 : reduced || m.waiting ? 0 : m.age * 18);
         icon(m.gear, 0, 0, r * 1.23);
       }
     }
 
     function hammer(m, pose, color) {
-      const { swing, dt, weight } = pose;
+      const { dt, weight } = pose;
+      // 抬锤时让锤头的闪电纹远离额头，落锤时回到原本的命中角度。
+      const swing = pose.swing + .085 * max(0, -pose.swing);
       const size = 96 + (m.reach - 110) * 0.75;
-      if (!reduced && weight > 0.02) {
+      if (!reduced && !m.waiting && weight > 0.02) {
         const span = min(1.58, 1.96 * weight);
         arc(size * 0.58, swing - span, span, color + '99', 13);
         arc(size * 0.64, swing - span * 0.78, span * 0.78, '#fff8bd', 4);
       }
       c.rotate(swing);
-      if (m.gear === 12 && !reduced && abs(dt) < 0.085) {
+      if (m.gear === 12 && !reduced && !m.waiting && abs(dt) < 0.085) {
         for (let i = -1; i <= 1; i++) {
           const y = i * 23;
           ray(53, y, 17, 0.55, '#d7fdff', 4);
@@ -91,7 +93,7 @@
       c.rotate(PI / 4);
       icon(m.gear, size * 0.24, -size * 0.24, size);
       c.restore();
-      if (reduced) return;
+      if (reduced || m.waiting) return;
       for (let i = 0; i < 3; i++) {
         const turn = (m.age * 5 + i / 3) % 1;
         const r = size * (0.34 - 0.15 * turn);
@@ -163,15 +165,19 @@
       ray(0, -5, 6, 0.9, '#b56322', 1.6);
     }
     function melee(m, hero) {
-      const pose = window.SproutMotion.meleePose(m, reduced);
+      const pose = window.SproutMotion.attackPose({ hero, melee:m, gear:m.gear, reduced });
+      if (!pose) return;
       const color = items[m.gear].color;
       c.save();
       c.translate(hero.x, hero.y);
       c.scale(m.dir, 1);
-      c.translate(pose.x, pose.y);
-      c.rotate(pose.angle);
-      if (m.kind === 'vortex' || m.kind === 'spike') surround(m, pose, color);
-      else {
+      c.globalAlpha *= pose.open;
+      const radial = m.kind === 'vortex' || m.kind === 'spike';
+      if (radial && !m.waiting) {
+        c.translate(pose.x, pose.y);
+        c.rotate(pose.angle);
+        surround(m, pose, color);
+      } else {
         if (m.kind === 'crescent' && m.beat > 0 && !reduced) {
           // 弯刀回手能扫到身后，腰间的环弧指示回扫范围。
           c.beginPath();
@@ -183,14 +189,35 @@
           c.lineWidth = 2;
           c.stroke();
         }
-        c.translate(54, -81);
+        // 跳起挥锤、落地收剑时，手套和握柄始终跟着角色当帧的掌心。
+        c.translate(pose.handX, pose.handY);
+        c.rotate(pose.angle);
+        if (m.waiting && !reduced) halo(5, -3, 17 + m.ready * 13, color);
         c.save();
-        if (m.kind === 'hammer') hammer(m, pose, color);
+        if (radial) icon(m.gear, 12, -3, 42);
+        else if (m.kind === 'hammer') hammer(m, pose, color);
         else if (m.kind === 'drill') drill(m, pose, color);
         else sweep(m, pose, color);
         c.restore();
         glove();
       }
+      c.restore();
+    }
+
+    // 刚换上的武器从腰间掠到手边。出招可以立刻打断，旧弹体仍由原武器绘制。
+    function swap(a, hero) {
+      const p = min(1, a.age / a.duration);
+      const rise = reduced ? 1 : 1 - (1 - min(1, p / .62)) ** 3;
+      const color = items[a.gear].color;
+      c.save();
+      c.translate(hero.x + (hero.dir || 1) * (31 + 31 * rise), hero.y - 46 - 30 * rise);
+      c.globalAlpha *= min(1, (1 - p) / .38);
+      if (!reduced) {
+        c.rotate((hero.dir || 1) * (rise - 1) * .8);
+        halo(0, 0, 38, color);
+        diamond(19, -21, 10 * sin(PI * p), '#fffce0');
+      }
+      icon(a.gear, 0, 0, 30 + 22 * rise);
       c.restore();
     }
 
@@ -254,6 +281,7 @@
 
     // 盾和时钟跟随角色，不依赖正在使用的武器，换装后也能看清剩余效果。
     function status(s, hero, t) {
+      if (s.swap && !s.melee && !s.kick && !s.hurt) swap(s.swap, hero);
       if (!s.dreamShield && !s.slow) return;
       c.save();
       c.translate(hero.x, hero.y - 72);

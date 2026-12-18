@@ -122,6 +122,8 @@
   function createField(canvas, cfg) {
     const ctx = canvas.getContext('2d');
     const { island, stage, assets: art, reduced, fx } = cfg;
+    const feel = window.SproutFeel;
+    const starTrail = feel.follower(reduced), petTrail = feel.follower(reduced);
     const arena = !!cfg.boss;
     const rehearsal = arena && cfg.rehearsal;
     let brushed = false;
@@ -276,6 +278,8 @@
       on: spawn,
       flying: false,
       bounce: 0,
+      turn: 0,
+      landSpeed: 0,
     };
     const allMagic = () => cfg.form === 'super' || cfg.form === 'rainbow';
     const magnet = () => rush > 0 || power === 'magnet' || power === 'rainbow' || allMagic();
@@ -398,8 +402,7 @@
             target = null;
             jumpTimer = 0;
             winning = step;
-            cfg.sound('poof');
-            burst(event.x, event.y, 45, 'glint', '#ffea72');
+            if (reduced) cfg.sound('poof');
             cfg.bossHit(0);
             return;
           }
@@ -478,7 +481,8 @@
       if (!running || !next) return;
       Object.assign(cfg, next);
       equipment = next.combat;
-      Object.assign(hero, { x: 0, y: floor.y, on: floor, dir: 1, dx: 0, dy: 0, flying: false, jumps: 0 });
+      Object.assign(hero, { x: 0, y: floor.y, on: floor, dir: 1, dx: 0, dy: 0, flying: false, jumps: 0,
+        landSpeed: 0, turn: 0, bounce: 0 });
       const heldAttack = keys.attack;
       clearControls();
       keys.attack = heldAttack;
@@ -760,6 +764,7 @@
         lastX = p.x;
         lastFloor = p.on = end;
         p.y = end.y;
+        p.landSpeed = p.dy;
         p.dy = 0;
         p.bounce = 1;
       }
@@ -827,7 +832,10 @@
         coyote = cfg.controls?.large ? 0.18 : 0.115;
       } else coyote = max(0, coyote - dt);
       p.dx = approach(p.dx, to, accel * dt);
-      if (dir) p.dir = dir;
+      if (dir && dir !== p.dir) {
+        p.dir = dir;
+        if (!reduced && p.on) p.turn = .12;
+      }
       p.x = clamp(p.x + p.dx * dt, road.start - 116, road.gate);
       if (p.on && (p.x < p.on.x - 6 || p.x > p.on.end + 6)) {
         p.on = null;
@@ -846,12 +854,13 @@
         if (p.dy >= 0) {
           const tile = platforms.find((b) => p.x >= b.x - 6 && p.x <= b.end + 6 && y <= b.y + 1.2 && p.y >= b.y);
           if (tile) {
+            p.landSpeed = p.dy;
             p.on = tile;
             p.y = tile.y;
             p.bounce = 1;
             p.jumps = p.dy = 0;
             p.flying = false;
-            if (!reduced) burst(p.x, p.y - 2, 5, 'puff');
+            if (!reduced) footfall(p, tile);
           } else if (p.flying && !arena && !keys.auto && p.y >= 520 &&
                      !platforms.some(b => p.x >= b.x - 6 && p.x <= b.end + 6 && p.y <= b.y)) {
             // 按住跳跃滑过缺口时，在低于常规草地后补跳。脚下有落点就正常降落。
@@ -928,7 +937,7 @@
         if (a.kind === 'star') continue;
         a.x += a.dx * dt;
         a.y += a.dy * dt;
-        if (a.kind !== 'puff') a.dy += dt * 105;
+        if (a.kind !== 'puff') a.dy += dt * (a.kind === 'drop' ? 660 : 105);
         a.angle += dt * 3;
       }
       if (reduced) return;
@@ -954,6 +963,21 @@
       if (t > sparkleTimer && power) {
         sparkleTimer = t + 0.125;
         burst(hero.x + sin(t * 30) * 60, hero.y - 72 + cos(t * 51) * 66, 1, 'glint', '#ffdc52');
+      }
+    }
+
+    function footfall(p, tile) {
+      const strength = clamp(p.landSpeed / 730, .12, 1);
+      const water = !arena && (island === 3 || island === 4) && tile.kind !== 'cloud';
+      const count = Math.round(2 + strength * 5);
+      if (!water) burst(p.x, p.y - 2, count, 'puff');
+      else {
+        for (let i = 0; i < count; i++) {
+          const side = i % 2 ? -1 : 1;
+          particles.push({ kind: 'drop', angle: side * .4, x:p.x + side * 12, y:p.y,
+            dx:side * (64 + i * 15), dy:-(58 + 110 * strength) * (1 - i / count * .5),
+            life:.29 + .12 * strength, age:0, size:3 + strength * 2 });
+        }
       }
     }
 
@@ -999,6 +1023,7 @@
       const count = b.runway ? 3 : 1;
       for (let i = 0; i < count; i++)
         ctx.drawImage(turf[b.kind], b.x + w * i / count - 9, y, w / count + 18, h);
+      if (!arena && !reduced) feel.grass(ctx, b, hero, island, t);
     }
     function schoolClouds() {
       if (!lessons.length || index || keys.auto || pending || lost) return;
@@ -1141,7 +1166,7 @@
         ctx.rotate(TAU / 12);
       }
       ctx.restore();
-      icon(art.chest, x, cy - 2, 141, 126);
+      feel.chest(ctx, art.chest, x, cy - 2, x - hero.x, reduced);
       const bounce = sin(time * 3.2) * 6;
       ctx.save();
       ctx.translate(x, y - 173 + bounce);
@@ -1244,15 +1269,14 @@
       }
     }
 
-    function player(time) {
+    function player(time, battleState) {
       const p = hero;
       if (cfg.buddy && !lost) {
-        const x = clamp(p.x - 97 * p.dir + sin(time * 2.1) * 9, camera + 42, camera + tw - 42);
-        const y = p.y - (cfg.companion ? 161 : 118) + cos(time * 3.2) * 10;
+        const { x, y, tilt } = starTrail(time, p, camera, tw, -lift, th - lift, 101, cfg.companion ? 161 : 118, fork || departure);
         glow(x, y, 39, '#ffff8fb8');
         ctx.save();
         ctx.translate(x, y);
-        ctx.scale(p.dir, 1);
+        ctx.rotate(tilt);
         for (const side of [-1, 1]) {
           dot(side * 23, -5, 14, '#fff7c4', 6.7, -side * (0.4 + 0.38 * sin(time * 10)));
           dot(side * 20, 2, 10, '#fffdfa', 5, -side * 0.22);
@@ -1281,14 +1305,14 @@
       }
       const ground = p.on || platforms.find((b) => p.x >= b.x && p.x <= b.end && p.y <= b.y);
       if (ground) shadow(p.x, ground.y + 1, 51, clamp(1 - (ground.y - p.y) / 300, 0.2, 0.94));
-      const battleState = battle?.state();
       if (!lost) costume(time);
       ctx.save();
       if (!reduced && !lost && battleState?.invincible > 0 && !battleState.hurt) {
         ctx.globalAlpha = 0.75 + 0.2 * cos(t * 16);
       }
-      const melee = lost || winning ? null : battleState?.melee;
-      const poseHero = (melee || battleState?.cast > 0) && !lost ? { ...p, dir: melee?.dir ?? battleState.dir } : p;
+      const melee = lost ? null : battleState?.melee, kick = lost ? null : battleState?.kick;
+      const poseHero = (melee || kick || battleState?.cast > 0) && !lost
+        ? { ...p, dir: melee?.dir ?? kick?.dir ?? battleState.dir } : p;
       window.SproutMotion.draw(ctx, art, poseHero, {
         time,
         reduced,
@@ -1297,11 +1321,15 @@
         form: cfg.form || '',
         hat: cfg.hat,
         shield: battleState?.shield,
-        cheering: !!winning,
+        cheering: !!winning && (reduced || winning >= .18),
+        cheerDuration: .55,
         arena,
         wing: wing(),
         melee,
-        attack: lost || winning ? 0 : min(1, (battleState?.cast || 0) / 0.24),
+        kick,
+        cast: lost ? 0 : battleState?.cast || 0,
+        strideDir: p.dir,
+        attack: lost ? 0 : min(1, (battleState?.cast || 0) / 0.24),
         hurt: min(1, (battleState?.hurt || 0) / 0.28),
         fall: min(1, fadeTime / 0.65),
         gear: battleState?.gear || 0,
@@ -1309,16 +1337,13 @@
       ctx.restore();
       if (cfg.companion && art[cfg.companion] && !lost && !fork?.slot.guide) {
         // 围巾会随着动作向后扬起。把伙伴留在独立的侧翼，窄屏或靠边时换到空旷的一侧。
-        const left = p.x - camera, right = tw - left;
-        const facing = poseHero.dir;
-        const side = (fork || departure) ? -1 : (facing > 0 ? left : right) < 120 ? facing : -facing;
         const gap = cfg.buddy ? 160 : cfg.kid && !cfg.custom ? 142 : 119;
-        const x = clamp(p.x + side * gap, camera + 46, camera + tw - 46);
+        const { x, y, side, tilt } = petTrail(time, p, camera, tw, -lift, th - lift, gap, 58, fork || departure);
         const prince = cfg.companion === 'prince';
-        const y = clamp(p.y - 58 + (reduced ? 0 : sin(time * 3) * 7), 65 - lift, th - lift - 46);
         ctx.save();
         glow(x, y, 40, '#fef6aa99');
         ctx.translate(x, y);
+        ctx.rotate(tilt);
         ctx.scale(prince ? -side : side, 1);
         const pet = prince && !reduced && art.princeWink && (time % 4 < .23 || hero.bounce > .35)
           ? art.princeWink : art[cfg.companion];
@@ -1334,7 +1359,11 @@
         const f = a.age / a.life;
         ctx.globalAlpha = 1 - f * f;
         if (a.kind === 'star') {
-          icon(art.star, a.x + (hero.x - a.x) * f, a.y + (hero.y - 72 - a.y) * f - 28 * sin(f * PI), 39 * (1 - f));
+          const u = TWEEN.Easing.Quadratic.InOut(f);
+          icon(art.star, a.x + (hero.x - a.x) * u, a.y + (hero.y - 72 - a.y) * u - 34 * sin(f * PI), 39 * (1 - u));
+        } else if (a.kind === 'drop') {
+          dot(a.x, a.y, a.size * .73, '#7deafa', a.size * 1.35, a.angle);
+          dot(a.x - 1, a.y - 1, 1.6, '#fff');
         } else if (a.kind === 'bubble') {
           dot(a.x, a.y, a.size, '#61d6fc7c');
           ctx.strokeStyle = '#dcfcff';
@@ -1473,7 +1502,10 @@
       if (!arena && !road.forkStart && road.gate <= camera + tw + 130) treasure(road.gate, road.landing.y, time);
       schoolClouds();
       gems(time);
-      if (battle && !winning) painter.world(battle.state(), time, camera, tw, platforms);
+      const state = battle?.state();
+      const visible = state && (window.createBattle.pose?.(state, winning, reduced) || state);
+      if (winning) painter?.ending?.(time);
+      else if (state) painter.world(state, time, camera, tw, platforms);
       if (arena && cfg.bridgeLight && !winning && !lost) bridgeBeam(time);
       const scene = forkState(time);
       if (scene) {
@@ -1481,10 +1513,10 @@
         ctx.save();
         window.SproutGateArt?.passenger?.(ctx, scene);
       }
-      player(time);
+      player(time, visible);
       if (scene) ctx.restore();
       if (scene) window.SproutGateArt?.front(ctx, scene);
-      if (battle) painter.front(battle.state(), time, hero, lost);
+      if (visible) painter.front(visible, time, hero, lost);
       paintEffects();
       ambience?.front(time, camera, tw, th, lift);
     }
@@ -1504,8 +1536,20 @@
           continue;
         }
         t += step;
+        hero.turn = max(0, hero.turn - step);
         if (winning) {
+          if (!reduced && winning < .24 && winning + step >= .24) cfg.sound('poof');
           winning += step;
+          // 胜负已定，停下战斗判定。空中取胜时先落回地面，避免庆祝时浮在半空。
+          if (!hero.on) {
+            hero.dy = max(0, hero.dy) + 2800 * step;
+            hero.y = min(floor.y, hero.y + hero.dy * step);
+            if (hero.y >= floor.y) {
+              hero.on = floor;
+              hero.dy = 0;
+              hero.flying = false;
+            }
+          }
           painter.tick(step);
           effects(step);
           if (winning >= (reduced ? 0.23 : 0.83)) {

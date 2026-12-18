@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const js = ['battle', 'gateart', 'field'].map(f =>
+const js = ['tween', 'feel', 'battle', 'gateart', 'field'].map(f =>
   fs.readFileSync(require.resolve('../' + f + '.js'), 'utf8')).join('\n');
 
 const slot = (extra = {}) => ({

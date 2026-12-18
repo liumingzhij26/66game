@@ -582,6 +582,155 @@
       c.restore();
     }
   }
+  // 将原画中的外套、拳头和短靴按墨线单独取出。裁切只在首次使用时发生，
+  // 不读像素，离线打开和阻止 canvas 读回的设备也能得到相同的关节。
+  const parts = new WeakMap();
+  function cut(sprite, x, y, width, height, outline, repair) {
+    if (parts.has(sprite)) return parts.get(sprite);
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const c = canvas.getContext('2d');
+    c.save();
+    c.translate(-x, -y);
+    poly(c, outline);
+    c.clip();
+    c.drawImage(sprite, 0, 0);
+    if (repair) repair(c, sprite);
+    c.restore();
+    parts.set(sprite, canvas);
+    return canvas;
+  }
+  function jacket(sprite, jumping) {
+    if (jumping) return cut(sprite, 0, 0, 383, 368, [
+      0,0, 383,0, 383,289, 319,289, 272,295, 245,293, 234,328, 220,339,
+      188,337, 176,326, 158,332, 136,363, 0,368,
+    ]);
+    return cut(sprite, 0, 0, 340, 297, [
+      0,0, 340,0, 340,163, 300,168, 272,192, 272,209, 248,272, 238,285, 201,269, 181,296,
+      142,296, 132,275, 100,283, 0,283,
+    ], (g, art) => {
+      // 原画中的左手移开后，沿用同一件披风内侧的颜色和明暗。
+      poly(g, [89,239, 122,211, 140,199, 158,224, 137,243, 132,265, 88,268]);
+      g.clip();
+      g.drawImage(art, 67,211, 23,46, 87,198, 75,74);
+    });
+  }
+  // 肘和膝采用两段等长的反向关节。动作拉长到极限后保持伸展，避免
+  // 脚尖越过髋部时膝盖翻面，或收招时手腕离开武器。
+  function joint(x, y, tx, ty, length, side) {
+    const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy);
+    const bend = side * Math.sqrt(max(0, length * length - d * d / 4)) / max(9, d);
+    return [x + dx / 2 + bend * dy, y + dy / 2 - bend * dx];
+  }
+  function leg(c, boot, hipX, hipY, foot, front) {
+    const { x, y, tilt } = foot;
+    const [kx, ky] = joint(hipX, hipY, x, y, 18, 1);
+    const ink = '#231625';
+    c.save();
+    c.lineCap = c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(hipX, hipY);
+    c.lineTo(kx, ky);
+    c.lineTo(x, y - 2);
+    c.strokeStyle = ink;
+    c.lineWidth = 21;
+    c.stroke();
+    c.strokeStyle = ramp(c, kx - 6, ky - 16, ky + 10, front
+      ? ['#62434a','#392b36','#211d27'] : ['#392b34','#231b25','#171422'], kx + 5);
+    c.lineWidth = 18;
+    c.stroke();
+    c.beginPath();
+    c.moveTo(kx - 6, ky + 2);
+    c.quadraticCurveTo(kx,ky - 4,kx + 7,ky - 4);
+    c.quadraticCurveTo(kx - 1,ky - 1,kx - 6,ky + 2);
+    paint(c, front ? '#986d664c' : '#64464c44');
+    c.translate(x, y);
+    c.rotate(tilt);
+    oval(c, 0, -2, 7.5, 5, front ? '#f8ac6e' : '#ce7845', ink, 2.1);
+    c.drawImage(boot, -11.2, -1.5, 27.5, 18.7);
+    c.translate(0, -6);
+    oval(c, 0, 0, 9.3, 3.2, front ? '#392831' : '#271d25', ink, 1.7, -.12);
+    oval(c, -1, -.7, 5.5, .85, front ? '#66454b' : '#493139', null, 0, -.16);
+    c.restore();
+  }
+  function arm(c, hand, x, y, tx, ty, near, P) {
+    const [ex, ey] = joint(x, y, tx, ty, 17, -1);
+    const sleeve = P ? [P[3], P[2], P[1]] : near
+      ? ['#fffffb','#cdd9f5','#7179a9'] : ['#f1f4ff','#adbfdf','#5d5f8a'];
+    const ink = '#281927';
+    c.save();
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(ex, ey);
+    c.lineTo(tx,ty);
+    c.lineWidth = 13;
+    c.strokeStyle = ink;
+    c.stroke();
+    c.lineWidth = 10;
+    c.strokeStyle = ramp(c, ex-4, ey-4, ey+5, ['#ffe2ab','#ffbc83','#db7e53'],ex+2);
+    c.stroke();
+    c.save();
+    c.translate(x, y);
+    c.rotate(Math.atan2(ey-y, ex-x));
+    const d = Math.hypot(ey-y,ex-x);
+    const cloth = ramp(c, 0,-7.7,7.5,sleeve);
+    c.beginPath();
+    c.moveTo(d-1,7);
+    c.quadraticCurveTo(4,9,-1,6);
+    c.bezierCurveTo(-6,3,-5,-5,0,-6);
+    c.quadraticCurveTo(6,-9,d-1,-7);
+    c.quadraticCurveTo(d+3,0,d-1,7);
+    paint(c,cloth,ink,1.6);
+    c.beginPath();
+    c.moveTo(d-8,7);
+    c.quadraticCurveTo(d-12,0,d-8,-7);
+    c.quadraticCurveTo(d-2,-10,d+1,-7);
+    c.quadraticCurveTo(d-3,0,d+1,7);
+    c.quadraticCurveTo(d-3,9,d-8,7);
+    paint(c,cloth,ink,1.4);
+    c.beginPath();
+    c.moveTo(d-5,-6);
+    c.quadraticCurveTo(d-8,-4,d-6,1);
+    paint(c,null,'#ffffff9c',1.3);
+    c.restore();
+    c.translate(tx,ty);
+    c.rotate(Math.atan2(ty-ey,tx-ex)+.53);
+    c.drawImage(hand,-8,-8.5,16.5,17);
+    c.restore();
+  }
+  function articulated(c, sprite, opt, P) {
+    const { near, far, hipX, hipY, lean, heading, strike, wave, open, bend } = opt.limbs;
+    const boot = cut(opt.art.actstep2,145,344,88,61,
+      [145,405, 145,348, 169,346, 218,346, 219,362, 233,362, 233,405]);
+    c.save();
+    c.scale(heading, 1);
+    leg(c,boot,hipX*heading+5,hipY,far,false);
+    leg(c,boot,hipX*heading-5,hipY,near,true);
+    c.restore();
+    const jumping = opt.pose === 'jump';
+    const top = jacket(sprite,jumping);
+    c.translate(hipX, hipY);
+    c.rotate(lean);
+    c.translate(0,44);
+    if (jumping) {
+      c.drawImage(top,opt.left,opt.top,top.width*.328,top.height*.328);
+      return;
+    }
+    const fist = cut(opt.art.actstep4,283,177,48,50,
+      [283,204, 286,177, 331,177, 331,227, 288,227]);
+    // 反算前臂目标，让倾身、压膝和持械互相独立，武器握点固定在掌心。
+    let hx = 26 + wave * 15, hy = -61 - 10 * wave + .42 * bend;
+    if (strike) {
+      const dx = strike.handX - hipX, dy = strike.handY - hipY;
+      hx = dx * cos(lean) + dy * sin(lean);
+      hy = dy * cos(lean) - dx * sin(lean) - 44;
+    }
+    arm(c,fist,17,-63,hx,hy,false,P);
+    c.drawImage(top,opt.left,opt.top,top.width*.338,top.height*.338);
+    arm(c,fist,-10,-65,-7 - wave * 25 - 10 * open,
+      -48 + 9 * wave - 9 * wave * wave - 4 * open + bend * .5,true,P);
+  }
   function draw(c, opt) {
     let { sprite, left, top, width, height, pose } = opt;
     const { boy, p, art, form = '', shield = false, reduced = false, cheering = false, arena = false } = opt;
@@ -598,7 +747,7 @@
     c.lineJoin = 'round';
     if (cheering) {
       if (!cheers.has(c)) cheers.set(c, t);
-      const progress = clamp((t - cheers.get(c)) / 0.73);
+      const progress = clamp((t - cheers.get(c)) / (opt.cheerDuration || 0.73));
       if (!reduced) c.translate(0, -53 * sin(PI * progress));
       if (boy && art?.jump) {
         sprite = art.jump;
@@ -622,10 +771,19 @@
     }
     const body = () => {
       if (boy) {
+        c.save();
+        if (opt.limbs) {
+          const { hipX, hipY, lean } = opt.limbs;
+          c.translate(hipX, hipY);
+          c.rotate(lean);
+          c.translate(0, 44);
+        }
         streamer(c, cx - 22, cy - 3, speed, t, P || ['#00484f', '#027668', '#2ad9bb']);
+        c.restore();
         if (P) sprite = dye(sprite, form, P);
       }
-      c.drawImage(sprite, left, top, width, height);
+      if (opt.limbs) articulated(c, sprite, opt, P);
+      else c.drawImage(sprite, left, top, width, height);
       if (boy) {
         if (waiting > 1) idleFace(c, waiting, seat > 0.85 ? 1 : yawn);
         clasp(c, cx, cy, P);
