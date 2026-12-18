@@ -223,6 +223,7 @@ async function test(page) {
   assert.equal(await page.locator('.victory .level-reward').count(), 1);
   console.log('通过五个宝箱、手动首领战、逐次扣血、首领战续玩与通关奖励');
 
+  await click('journal');
   await click('shop');
   await click('forge:classic');
   await click('buy:1');
@@ -234,6 +235,7 @@ async function test(page) {
   assert.equal(await page.locator('[data-do="buy:1"]:enabled').count(), 0, '已购买的武器不能重复扣款');
   await click('close');
   await wait('.victory:not([inert] *)');
+  await click('journal');
   await start('level:1');
   assert.equal((await checkpoint()).battle.gear, 1, '已购买的武器应能带到下一轮冒险');
   await reachBoss();

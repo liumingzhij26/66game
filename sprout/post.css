@@ -189,3 +189,81 @@
  .post-shade .post-letter,.post-shade .post-book{font-size:min(2.22vw,4.4vh)}
  .post-shade .post-book{grid-template-columns:minmax(0,1fr) 15em;width:min(95vw,46em)}
 }
+
+/* 保留到期复习的原位，桃子来信独立打开，不覆盖原来的练习。 */
+.post-invite { display:flex; width:100%; gap:.48em; align-items:center; justify-content:space-between; padding:.28em .68em; min-height:44px; background:linear-gradient(#fff3de,#ffe2c2); border-radius:1em; border:.14em solid #ffcb91; color:#84511c; text-align:left; }
+.post-invite small { display:block; font-size:.9em; margin-top:.2em; line-height:1.25; }
+.post-invite .icon, .post-invite .picnic-basket { width:4.1em; height:3.55em; object-fit:contain; flex:none; }
+.post-invite strong { display:flex; align-items:center; white-space:nowrap; color:#a23b11; }
+.post-invite strong svg { height:1em; width:1em; }
+.sheet.recall-sheet .post-example { grid-column:1/-1; background:#eafbf0; }
+.post-example div { display:grid; grid-template-columns:repeat(3,1fr); gap:.28em; text-align:center; color:#195571; font-size:.87em; }
+.post-example b { display:block; margin-top:.18em; color:#087565; font-size:.88em; }
+.recall-result .row.has-adventure { display:flex; justify-content:center; gap:.57em; max-width:100%; flex-wrap:wrap; }
+.recall-result .has-adventure .btn { font-size:.93em; padding-inline:.88em; min-height:max(44px,2.4em); }
+@media (orientation:portrait) {
+  .post-invite { font-size:.92em; }
+  .post-invite .icon { display:none; }
+  .post-invite .picnic-basket { order:-1; width:3.25em; }
+  .recall-result .has-adventure .btn { font-size:.82em; padding-inline:.62em; }
+}
+@media (orientation:landscape) and (max-height:420px) {
+  .post-letter .post-footer .btn, .post-letter .post-wish { min-height:44px; }
+  .post-letter .post-tip { font-size:max(11px,.88em); }
+}
+@media (orientation:landscape) and (max-height:330px) {
+  .post-shade .post-letter { width:min(96vw,45em); gap:.53em; padding-block:1em .86em; }
+  .post-shade .post-letter .post-greeting { padding:0 .32em; grid-template-columns:3.74em 1fr; }
+  .post-letter .post-greeting img { width:3.45em; height:3.25em; }
+  .post-letter .post-greeting p { margin-top:.04em; }
+  .post-letter .post-wish { font-size:1.08em; padding:.22em .66em .32em; }
+  .post-letter .post-wish .icon { height:2.8em; }
+  .post-letter .post-footer .btn { font-size:1.06em; }
+  .post-invite .icon, .post-invite .picnic-basket { height:3.15em; }
+  .post-shade .sheet.number-pad { width:min(97vw,47em); padding-block:.58em .86em; }
+  .number-pad .num-keys { grid-template-columns:repeat(4,1fr); gap:.48em; }
+  .number-pad .num-key { height:max(44px,14.4vh); }
+  .number-pad .pad-foot .btn { min-height:44px; }
+  .number-pad .pad-story { gap:.32em; }
+  .number-pad .pad-layout { gap:.78em; }
+  .number-pad .pad-array .dot-grid { --dot:.62em; gap:.02em; }
+  .number-pad .pad-array .pad-hint { font-size:.82em; }
+  .recall-result .has-adventure .btn { font-size:.86em; }
+}
+/* 矮屏横放时把勋章和成长记录并排，冒险小愿保持在可见范围。 */
+@media (orientation:landscape) and (max-height:420px) {
+  .number-pad .pad-foot .btn { min-height:44px; }
+  .victory .paper.recall-result {
+    position:relative;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    align-items:center;
+    justify-items:center;
+    padding:.76em .8em .96em;
+    gap:.65em;
+    width:min(94vw,42em);
+    font-size:clamp(11px,min(4.35vh,2.1vw),17px);
+  }
+  .recall-result .souvenir { position:absolute; top:1.35em; left:2.3em; font-size:.48em; }
+  .recall-result :is(h2,p,.row) { grid-column:1/-1; }
+  .recall-result :is(h2,p) { margin-left:6.4em; width:calc(100% - 6.4em); text-wrap:balance; }
+  .recall-result .recall-message { line-height:1.25; }
+  .recall-result .trial-gift, .recall-result .recall-score {
+    width:100%;
+    font-size:.93em;
+    padding:.25em .24em .4em;
+    min-height:44px;
+    justify-content:center;
+  }
+  .recall-result .recall-score:only-of-type { grid-column:1/-1; width:fit-content; padding-inline:1.4em; }
+  .recall-result .row { width:100%; }
+  .recall-result .row .btn { padding-inline:.82em; }
+  .recall-result .row:has(>button:nth-child(4)) .btn { padding-inline:.56em; font-size:.82em; }
+}
+@media (orientation:portrait) and (max-width:430px) {
+  .victory .paper.recall-result { padding:1.12em .7em; gap:.8em; }
+  .recall-result .souvenir { font-size:.78em; }
+  .recall-result .row.has-adventure .btn { font-size:.88em; padding-inline:.52em; }
+  .recall-result .row:has(>button:nth-child(4)) { display:grid; grid-template-columns:1fr 1fr; }
+  .recall-result .trial-gift, .recall-result .recall-score { min-height:44px; }
+}

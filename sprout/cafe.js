@@ -5,7 +5,7 @@
   const price = 3;
   const stickers = ['小食客','美食家','星级大厨'];
   const rank = count => !count ? 0 : count < 3 ? 1 : count < 6 ? 2 : 3;
-  const steps = [[3,4],[3,4],[2,3],[3,5],[2,4],[3,2],[2,6],[3,3],[2,5],[3,6]];
+  const steps = [[3,4],[2,5],[2,3],[3,5],[2,4],[3,2],[2,6],[3,3],[2,2],[3,6]];
   const repeat = (n, fn) => Array.from({length:n},(_,i)=>fn(i)).join('');
 
   function clean(raw) {
@@ -21,7 +21,16 @@
       count += n;
       meals[id] = n;
     }
-    return count >= spent / price && count <= 3 * spent / price ? {spent,meals} : empty;
+    if (count < spent / price || count > 3 * spent / price) return empty;
+    const tab = {spent,meals};
+    for (const id of Object.keys(meals)) {
+      const r = raw.last?.[id];
+      if (r && ['candy','berry'].includes(r.kind) &&
+          steps.some(([g,e])=>g===r.groups && e===r.each)) {
+        (tab.last ||= {})[id] = {kind:r.kind,groups:r.groups,each:r.each};
+      }
+    }
+    return tab;
   }
 
   function order(kind, chosen, pets, spent, turn = spent / price) {
@@ -43,9 +52,21 @@
   }
   function deal(o, answer) {
     if (o.paid || o.taken >= o.total) return false;
-    if (answer === undefined) o.taken += o.kind==='candy' ? 1 : o.each;
+    if (answer === undefined) {
+      if (o.shortage) {
+        delete o.shortage;
+        o.taken = 0;
+      } else o.taken += o.kind==='candy' ? 1 : o.each;
+    }
     else if (answer === (o.kind==='candy' ? o.each : o.total)) o.taken = o.total;
+    else if (o.kind==='candy' && Number.isInteger(answer) && answer>=1 && answer<=6) {
+      // 留下少分的糖，下次点击可以接着分。多分时只放现有的糖，缺口留给虚线。
+      o.shortage = Math.max(0,answer-o.each);
+      o.taken = o.shortage ? 0 : answer*o.groups;
+      return false;
+    }
     else return false;
+    delete o.shortage;
     return true;
   }
 
@@ -56,7 +77,10 @@
     o.paid = true;
     data.stars -= price;
     tab.spent += price;
-    for (const id of o.team) tab.meals[id] = (tab.meals[id] || 0) + 1;
+    for (const id of o.team) {
+      tab.meals[id] = (tab.meals[id] || 0) + 1;
+      (tab.last ||= {})[id] = {kind:o.kind,groups:o.groups,each:o.each};
+    }
     return true;
   }
 
@@ -74,7 +98,14 @@
           '<path d="M18 23Q20 18 25 17" stroke="#fff" stroke-linecap="round" fill="none" stroke-width="3"/></g>')+'</svg>';
   }
 
-  function open(data,pets,current,ui,back) {
+  function badge(data,id) {
+    const r = rank(data.cafe?.meals[id]);
+    if (!r) return '';
+    return '<span class="cf-badge" data-rank="'+r+'" role="img" aria-label="'+stickers[r-1]+'贴纸">'+
+      snack(data.cafe.last?.[id]?.kind || 'berry')+'<b>'+repeat(r,()=>'★')+'</b></span>';
+  }
+
+  function open(data,pets,current,ui,back,rematch) {
     const {modal,art,svg,save,sound,quiet,speak} = ui;
     const lookup = id => pets.find(p=>p.id===id);
     const meals = id => data.cafe.meals[id] || 0;
@@ -122,9 +153,9 @@
           const right = deal(o,key==='deal' ? undefined : Number(value));
           if (!right) {
             sound('retry');
-            const delta = Number(value) * (o.kind==='candy' ? o.groups : 1) - o.total;
-            find('.cf-hint').textContent = (delta>0 ? '多了 ' : '还少 ')+Math.abs(delta)+' 颗。'+
-              (o.kind==='candy' ? '试试轮流分！' : '试试一盘盘拿！');
+            if (o.kind==='candy') return update(Number(value));
+            const delta = Number(value) - o.total;
+            find('.cf-hint').textContent = '拿 '+value+' 颗，'+(delta>0 ? '多了 ' : '还少 ')+Math.abs(delta)+' 颗。试试一盘盘拿！';
             return;
           }
           sound(o.taken===o.total ? 'correct' : 'star');
@@ -177,26 +208,41 @@
       speak(question);
     }
 
-    function update() {
-      const {groups,each,total,taken,kind} = o;
+    function update(guess) {
+      const {groups,each,total,taken,kind,shortage=0} = o;
       const ready = taken === total, share = kind === 'candy';
-      const counts = split(o);
+      const counts = shortage ? Array(groups).fill(each) : split(o);
+      const unit = o.team.length===1 ? '盘' : '只';
       root.querySelectorAll('.cf-tray').forEach((plate,i)=>{
-        plate.classList.toggle('cf-target', !ready && (share ? taken%groups : taken/each)===i);
-        plate.setAttribute('aria-label','第 '+(i+1)+' 盘有 '+counts[i]+' 颗');
-        if (plate.dataset.count === String(counts[i])) return;
-        plate.dataset.count = counts[i];
-        plate.innerHTML = '<span>'+repeat(counts[i],()=>snack(kind))+'</span><b>'+counts[i]+'</b>';
+        plate.classList.toggle('cf-target', !ready && !shortage && (share ? taken%groups : taken/each)===i);
+        plate.setAttribute('aria-label','第 '+(i+1)+' 盘有 '+counts[i]+' 颗'+(shortage?'，缺 '+shortage+' 颗':''));
+        const key = counts[i]+'-'+shortage;
+        if (plate.dataset.count === key) return;
+        plate.dataset.count = key;
+        plate.innerHTML = '<span>'+repeat(counts[i],()=>snack(kind))+
+          repeat(shortage,()=>'<i class="cf-empty" aria-hidden="true"></i>')+'</span><b>'+counts[i]+'</b>';
       });
       const actions = find('.cf-actions');
       const menuBtn = button('menu','换一份')+button('another','换一题');
       if (!ready) {
+        for (const b of root.querySelectorAll('.cf-quick button'))
+          b.classList.toggle('cf-tried', b.dataset.cafe==='pick:'+guess);
+        const dealBtn = find('[data-cafe=deal]');
+        if (share) dealBtn.lastChild.textContent = shortage ? '收回重分' : '分一颗';
+        const hint = find('.cf-hint');
+        hint.classList.toggle('cf-short', !!shortage);
+        if (shortage) {
+          hint.textContent = '每'+unit+' '+guess+' 颗，要 '+groups*guess+' 颗，还差 '+groups*shortage+' 颗。';
+          actions.innerHTML = menuBtn;
+          return;
+        }
         find('.cf-hint').innerHTML = share
-          ? '还剩 '+(total-taken)+' 颗 <span class="cf-basket" aria-hidden="true">'+repeat(total-taken,()=>snack(kind))+'</span>'
+          ? (guess?'每'+unit+' '+guess+' 颗，':'')+'还剩 '+(total-taken)+' 颗 <span class="cf-basket" aria-hidden="true">'+repeat(total-taken,()=>snack(kind))+'</span>'
           : '已拿 '+taken+' 颗，试试一盘盘拿或直接选总数';
         actions.innerHTML = menuBtn;
         return;
       }
+      find('.cf-hint').classList.remove('cf-short');
       const equation = each+' × '+groups+' = '+total;
       find('.cf-hint').textContent = (share ? equation : counts.join(' + ')+' = '+total)+'　'+(share ? total+' ÷ '+groups+' = '+each : equation);
       find('.cf-serve').innerHTML = '<strong>'+(share ? '每盘 '+each+' 颗，正好分完！' : '一共 '+total+' 颗，每盘一样多！')+'</strong>';
@@ -233,7 +279,15 @@
         image.src = lookup(id).src;
       });
     }
-    menu();
+    if (rematch==='orchard') {
+      o = order('candy',chosen,pets,data.cafe.spent,0);
+      serve();
+    } else if (rematch && data.cafe.last?.[chosen]) {
+      const last = data.cafe.last[chosen];
+      const turn = steps.findIndex(([g,e])=>g===last.groups && e===last.each);
+      o = order(last.kind==='candy'?'berry':'candy',chosen,pets,data.cafe.spent,turn);
+      serve();
+    } else menu();
   }
-  window.SproutCafe = { clean, snack, open, order, split, deal, pay, rank };
+  window.SproutCafe = { clean, snack, badge, open, order, split, deal, pay, rank };
 })();

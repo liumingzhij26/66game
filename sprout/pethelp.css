@@ -205,3 +205,24 @@
   .quiz:not(.correct):has(.pet-call) { padding-block:.62em .91em; gap:.39em }
   .quiz:not(.correct):has(.pet-call) .problem { gap:.38em }
 }
+
+/* 讲解、代答各有入口，确认键刻意不放在刚才的代答键下方。 */
+.pet-confirm .row {flex-wrap:nowrap;width:100%;gap:.52em}
+.pet-confirm .row .btn {min-width:0;min-height:44px;padding-inline:.83em;white-space:nowrap}
+.pet-confirm .row [data-do=askPay] {font-size:1em}
+.pet-confirm .row .btn img {width:1.22em;height:1.22em;margin:0}
+.pet-guests button {min-width:44px;min-height:44px}
+.pet-guests img {object-fit:contain}
+.pet-confirm button {touch-action:none}
+@media (orientation:landscape) and (max-height:375px) {
+  .pet-overlay .shade {padding:0}
+  .sheet.pet-confirm {width:min(95vw,35em);max-height:96dvh;padding:.7em 1em .9em;gap:.46em}
+  .pet-confirm .pet-wallet {top:.5em}
+  .pet-confirm h2 {align-self:center;margin:0}
+  .pet-chat>img {width:4.6em;height:4.6em}
+  .pet-chat>div {padding:.3em 1em}
+}
+@media(max-width:360px) {
+  .pet-confirm .row .btn {padding-inline:.68em}
+  .pet-guests {gap:.17em}
+}

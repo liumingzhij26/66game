@@ -69,3 +69,39 @@ test('护眼按今天的累计活动毫秒提醒，跨日重算，错误的选�
     assert.equal(Post.shouldRest(p,'2027-01-01',t),active);
   }
 });
+
+test('真实装篮后才出现来信。跳日、换伙伴、重玩保留未分完的桃子，完成只算一次',()=>{
+  const p=Post.clean(null,{}), [day,later,missed]=dates(3);
+  assert.equal(Post.waiting(p,later),false);
+  Post.harvest(p,day,'rex');
+  assert.equal(Post.waiting(p,day),false);
+  assert.equal(Post.share(p,day,4),false);
+  assert.ok(Post.share(p,later,3));
+  const saved=Post.clean(p);
+  Post.harvest(saved,missed,'prince');
+  assert.deepEqual(saved.orchard,{day,pet:'rex',pick:3,done:''});
+  assert.equal(Post.share(saved,missed,-1),false);
+  assert.equal(Post.share(saved,missed,'4'),false);
+  assert.ok(Post.share(saved,missed,5));
+  assert.ok(Post.share(saved,missed,4));
+  assert.equal(Post.share(saved,missed,4),false);
+  assert.equal(Post.waiting(Post.clean(saved),'2027-01-01'),false);
+  assert.equal(Post.clean({orchard:{day:'2027-02-29'}}).orchard,null);
+  assert.deepEqual(Post.clean({orchard:{day,pet:'<script>',pick:4,done:day}}).orchard,
+    {day,pet:'',pick:0,done:''});
+});
+test('手输预告按到期题序展示，未掌握的题保留三选一，轮次至多五题',()=>{
+  const p={ready:['3x4','7x8']};
+  assert.equal(Post.preview(p,['5x6','6x8','3x4']),'先选 2 题，再手输 1 题');
+  assert.equal(Post.preview(p,['3x4','7x8','5x6']),'先手输 2 题，再选 1 题');
+  assert.equal(Post.preview(p,['5x6','7x8','6x8','3x4','1x2','2x3']),'选1 → 手输1 → 选1 → 手输1 → 选1');
+  assert.equal(Post.preview(p,['5x6']),'手输 1 题');
+});
+test('成长记录只展示实际操作日期，旧档的金星与独立次数不推断为隔天输入',()=>{
+  const rows={'3x4':{first:1}}, old=Post.clean({shiny:['3x4']},rows);
+  assert.equal(Post.example(old,{}),'');
+  const p=Post.clean({...old,picked:{'3x4':'2026-12-13','2x2':'2026-10-10'},typed:{'3x4':'2026-12-14'}},rows);
+  const sample=Post.example(p,{'3x4':{view:'2026-12-12'},'5x6':{view:'2026-12-15'}});
+  assert.match(sample,/3 × 4.*看过讲解.*2026-12-12.*独立选对.*2026-12-13.*隔天自己输对.*2026-12-14/);
+  assert.deepEqual(Object.keys(p.picked),['3x4']);
+});

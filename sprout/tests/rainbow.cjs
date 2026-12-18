@@ -19,8 +19,11 @@ async function play(browser) {
     const level = Number(sessionStorage.getItem('completed'));
     if (level) {
       sessionStorage.removeItem('completed');
+      const cleared = Number(sessionStorage.getItem('advanced'));
+      sessionStorage.removeItem('advanced');
       localStorage.setItem('starseed.v1', JSON.stringify({
         v: 1, levels: Object.fromEntries(Array.from({ length: level }, (_, i) => [i + 1, 3])),
+        kingdom: { cleared },
         facts: {}, auto: true, autoFull: false, muted: true, reduced: level === 27,
       }));
     }
@@ -301,6 +304,69 @@ async function play(browser) {
   assert.equal((await read()).voyage.coins.length, 25);
   assert.deepEqual(errors, []);
   console.log('进阶篇保留第三个宝箱动画，之后必须选门才可通过，不影响九九篇口诀记录');
+
+  await begin();
+  const firstMiss = await enter(1);
+  await tap(lane(1-firstMiss.correct));
+  const fixing = await cross(firstMiss,'miss');
+  await tick({count:3});
+  await snap('repair');
+  assert.equal(await page.locator('.rg-leave').count(),1);
+  assert.equal((await read()).checkpoint.battle.hp,fixing.checkpoint.battle.hp);
+  await tap('.rg-leave');
+  await tick({count:2});
+  assert.equal(await page.locator('.rg-leave').count(),0);
+  assert.deepEqual((await read()).facts,fixing.facts);
+  await chest(2);
+  console.log('普通门选错，门旁补组动画可提前走，安全衔接且不重复记题');
+
+  await page.evaluate(() => sessionStorage.setItem('advanced',9));
+  await seed(27);
+  assert.match(await page.locator('.orbit-trip').innerText(),/可以看演示过桥/);
+  await act('voyage:19');
+  await ready();
+  await tick({ selector: '.starlab' });
+  await tap('[data-lab=skip]');
+  await tap('[data-lab=continue]');
+  const last = await enter(3);
+  for(const [width,height] of [[568,240],[320,568],[874,358]]) {
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(([w,h]) => {
+      const canvas = document.getElementById('world');
+      return innerWidth===w && innerHeight===h && Math.abs(canvas.width/canvas.height - w/h)<.001;
+    },[width,height],{polling:20});
+    await tick({count:3});
+    const bad = await page.locator('.rg-tools button,.rg-target').evaluateAll(list=>list.filter(el=>{
+      const r=el.getBoundingClientRect();
+      return r.height < 43.9 || r.left < -1 || r.right > innerWidth+1 || r.bottom > innerHeight+1 ||
+        !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }).map(el=>el.innerText));
+    await snap('tools'+width);
+    assert.deepEqual(bad,[],width+' 过桥操作不遮挡');
+    await gate('demo');
+    await tick({count:4});
+    await snap('demo'+width);
+    assert.equal(await page.locator('.rg-stars i').count(),171);
+    assert.equal(await page.locator('.rg-sum').textContent(),'90 + 81 = 171');
+    await page.keyboard.press(String(2-last.correct));
+    await tick({count:5});
+    assert.equal((await read()).voyage.rain.results[3],null);
+    if (width===568) {
+      await act('pause');
+      await act('resume');
+    } else if (width===320) await gate('cancelDemo');
+  }
+  await gate('follow');
+  await snap('guided');
+  const free = await cross(last,'help');
+  assert.deepEqual(free.petLessons,last.data.petLessons);
+  assert.deepEqual(free.voyage.rain.guides,[]);
+  assert.deepEqual(free.voyage.rain.hints,[3]);
+  assert.equal(free.voyage.rain.strike,false);
+  assert.ok(free.trail.log['9x19'].help);
+  assert.ok(!free.trail.log['9x19'].solo);
+  assert.deepEqual(errors,[]);
+  console.log('免费双色演示、暂停、取消、横竖屏、带路过桥和非独立记录通过');
 }
 
 (async () => {

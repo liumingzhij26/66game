@@ -791,3 +791,28 @@ test('第二岛以后远程小怪在屏内先示警再进入自动瞄准范围�
   assert.ok(w.s.shots.some(s=>s.enemy));
   assert.equal(w.s.hp,3);
 });
+
+test('最后一下我来会挡住连射、误按和残余攻击，等反击时一次轻点，也能返回全自动', () => {
+  for (const level of [0, 11, 26]) {
+    for (const gear of [0,1,2,3,4,6,10,14,18,24,34,37]) {
+      let semi = true;
+      const w = arena(level,Math.floor(level/9),gear,{myFinish:()=>semi,rainStrike:true});
+      const target = w.s.monsters[0];
+      w.step(120 * 32,false,true);
+      assert.equal(target.hp,1,'必须留一格血 '+level+'/'+gear);
+      assert.equal(w.seen('defeat').length,0);
+      assert.equal(w.s.hp,3);
+      if (level===11) semi=false;
+      else {
+        for(let i=0;i<1200 && target.cue==='open';i++) w.step(1,false,true);
+        w.step(1,true,true);
+        assert.equal(target.hp,1);
+        for(let i=0;i<1200 && target.cue!=='open';i++) w.step(1,false,true);
+        assert.equal(target.cue,'open');
+        w.step(1,true,true);
+      }
+      w.step(120 * 12,false,true);
+      assert.equal(w.seen('defeat').length,1,'反击必须生效 '+level+'/'+gear);
+    }
+  }
+});

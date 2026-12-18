@@ -16,7 +16,7 @@ test('食堂轮流分与直接作答每一餐都等分，初始只有王子也�
     const quick = json(order);
     if (!turn) assert.deepEqual([order.total,order.groups,order.each],[12,3,4]);
     assert.equal(c.deal(quick,1),false);
-    assert.equal(quick.taken,0);
+    assert.equal(quick.taken,kind==='candy'?order.groups:0);
     assert.ok(c.deal(quick,kind==='candy'?order.each:order.total));
     for (let i=0;i<(kind==='candy'?order.total:order.groups);i++) {
       assert.ok(c.deal(order));
@@ -43,7 +43,9 @@ test('只有最后确认才花星星，切换伙伴、余额不足、重复付�
   assert.ok(c.pay(data,o));
   assert.equal(c.pay(data,o),false);
   assert.equal(c.pay(data,stale),false);
-  assert.deepEqual(json(data),{stars:9,gold:4,cafe:{spent:3,meals:{cub:1,prince:1,rex:1}}});
+  const recipe = {kind:'candy',groups:3,each:4};
+  assert.deepEqual(json(data),{stars:9,gold:4,cafe:{spent:3,meals:{cub:1,prince:1,rex:1},
+    last:{cub:recipe,prince:recipe,rex:recipe}}});
   assert.deepEqual(json(c.clean(data.cafe)),json(data.cafe));
   assert.deepEqual([0,1,2,3,5,6,7].map(c.rank),[0,1,1,2,2,3,3]);
 });
@@ -53,4 +55,23 @@ test('旧档和异常餐费不改变已收集的星星',()=>{
     {spent:3,meals:{rex:1,prince:1,cub:1,drake:1}},{spent:3,meals:{king:'1'}},{spent:9,meals:{rex:1}}]) {
     assert.deepEqual(json(c.clean(raw)),{spent:0,meals:{}});
   }
+});
+
+test('糖果不足不让付款，没分完可以接着分，旧档或异常记忆不虚构餐单',()=>{
+  const tab = {spent:3,meals:{prince:1}};
+  assert.deepEqual(json(c.clean(tab)),tab);
+  assert.deepEqual(json(c.clean({...tab,last:{prince:{kind:'berry',groups:3,each:97}}})),tab);
+  const o = c.order('candy','prince',pets,0);
+  assert.equal(c.deal(o,5),false);
+  assert.equal(o.shortage,1);
+  assert.equal(c.pay({stars:3,cafe:c.clean()},o),false);
+  c.deal(o);
+  assert.equal(o.taken,0);
+  assert.equal(c.deal(o,3),false);
+  assert.deepEqual([...c.split(o)],[3,3,3]);
+  c.deal(o);
+  assert.deepEqual([...c.split(o)],[4,3,3]);
+  c.deal(o);
+  c.deal(o);
+  assert.deepEqual([...c.split(o)],[4,4,4]);
 });

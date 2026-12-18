@@ -23,6 +23,16 @@ function check(slot,q) {
   const max = q.kind === 'missing' ? 9 : q.kind === 'advanced' ? 171 : 81;
   assert.ok(slot.options.every(n => Number.isInteger(n) && n > 0 && n <= max));
 }
+test('原地补星区分总数和组数，多一组与每组多一颗分别修正', () => {
+  const shape = (a,b,choice,kind='calc') => ({...R.repair({a,b,kind},choice)});
+  assert.deepEqual(shape(1,7,4),{rows:1,cols:7,fromRows:1,fromCols:4});
+  assert.deepEqual(shape(4,5,24),{rows:4,cols:5,fromRows:4,fromCols:6});
+  assert.deepEqual(shape(4,5,25),{rows:4,cols:5,fromRows:5,fromCols:5});
+  assert.deepEqual(shape(8,9,8,'missing'),{rows:8,cols:9,fromRows:8,fromCols:8});
+  assert.equal(R.repair({a:7,b:14,kind:'advanced'},91),null);
+  assert.equal(R.repair({a:4,b:5,kind:'calc'},20),null);
+  assert.equal(R.repair({a:4,b:5,kind:'calc'},23),null);
+});
 test('27 关保留原口诀、机关、星桥、第三段选路和结尾，门在每次进入新关时避免三次同边', () => {
   const data = blank();
   let count = 0, last = '';

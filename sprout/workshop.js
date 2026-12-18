@@ -35,10 +35,11 @@
         cancelAnimationFrame(frame);
         window.SproutTrials.open({
           session, id:selected, reduced:data.reduced, modal, art, svg, sound, trialAnswer, trialWin,
-          back() {
+          back(preview) {
             const returnToShop = () => {
               draw(session.won);
-              document.querySelector('.forge-trial, .forge-step[aria-pressed=true]')?.focus({preventScroll:true});
+              if (preview) demo();
+              document.querySelector(preview ? '.forge-test' : '.forge-trial, .forge-step[aria-pressed=true]')?.focus({preventScroll:true});
             };
             if (!session.won || !offerRest?.(returnToShop)) returnToShop();
           },

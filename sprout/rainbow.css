@@ -82,6 +82,48 @@
 .rg-tools [data-gate=pet] > img,.rg-check strong img,.rg-result > img {width:2.6em;height:2.6em;object-fit:contain}
 .rg-tools small {display:flex;justify-content:center;align-items:center;gap:.36em;color:#9e5406;font-size:.94em}
 .rg-tools small .icon {width:1.1em;height:1.1em}
+.rg-tools [data-gate=demo],.rg-tools [data-gate=follow] {
+  color:#713b05;background:linear-gradient(#fff78d,#ffbf23);
+  box-shadow:inset 0 -.15em #ffa51d,0 .19em #bb6412,0 .29em .6em #16386c4d;
+}
+.rg-tools [data-gate=demo] {padding-inline:.14em .86em}
+.rg-tools [data-gate=demo] .icon {height:2.6em;width:2.6em}
+.rg-tools [data-gate=demo] small {font-size:.83em;color:#744509}
+.rg-advanced .rg-tools button {white-space:nowrap}
+.rg-advanced .rg-hint {font-variant-numeric:tabular-nums}
+.rg-advanced .rg-hint span:first-child,.rg-products span:first-child,.rg-sum b:first-child {color:#96440a}
+.rg-advanced .rg-hint span:last-child,.rg-products span:last-child,.rg-sum b:last-child {color:#00696c}
+.rg-teaching [data-lane] {display:none}
+.rg-demo {
+  position:absolute;top:max(var(--safe-t),4dvh);left:27%;transform:translateX(-50%);
+  width:min(43vw,27em);display:grid;justify-items:center;gap:.42em;line-height:1.18;
+  font-size:min(1.89vw,3.8dvh);color:#104975;text-align:center;white-space:nowrap;
+  padding:.42em .45em .58em;border:.2em solid white;border-radius:1.46em;
+  background:linear-gradient(#fff,#fff9dc);box-shadow:inset 0 -.2em #ffd66a,0 .23em #1286b7,0 .44em .62em #16336c88;
+}
+.rg-demo strong {display:flex;align-items:center;gap:.3em;font-size:1.7em}
+.rg-rabbit {height:1.6em;width:1.6em}
+.rg-stars {
+  display:flex;justify-content:center;align-items:center;gap:.9em;width:100%;
+  border-radius:.93em;background:linear-gradient(#153873,#11578b);padding:.58em .2em;
+}
+.rg-stars>div {display:flex;gap:.12em}
+.rg-stars>div>div {display:grid;background:#ffffff12;border-radius:.28em}
+.rg-stars i {
+  width:min(1.58vw,2.92dvh);height:min(1.58vw,2.92dvh);
+  background:linear-gradient(#fffd96,#ffbb18 80%);
+  clip-path:polygon(50% 0,65% 30%,99% 38%,75% 62%,81% 97%,50% 80%,19% 97%,25% 62%,1% 38%,35% 30%);
+}
+.rg-stars>div+div i {background:linear-gradient(#bcffea,#0aefdf 70%)}
+.rg-products {display:flex;justify-content:center;gap:.52em;font-size:1.19em}
+.rg-products span {padding:.19em .42em .25em;border-radius:.6em;background:#ffecad}
+.rg-products span+span {background:#b5f8e9}
+.rg-sum {font-size:1.69em;font-weight:900}
+.rg-stars>div,.rg-products span,.rg-sum {animation:rg-count .34s ease-out both}
+.rg-stars>div+div,.rg-products span+span {animation-delay:.68s}
+.rg-sum {animation-delay:1.34s}
+.reduced .rg-demo * {animation:none}
+@media(prefers-reduced-motion:reduce) {.rg-demo * {animation:none}}
 .rg-tools b {background:#1d95c2;color:white;width:1.36em;height:1.36em;border-radius:50%;line-height:1.36}
 .rg-check {display:flex;align-items:center;padding:.35em .65em .55em}
 .rg-check strong {gap:.28em;margin-bottom:.14em;}
@@ -102,6 +144,12 @@
 .rg-result small {display:block;color:#00796a;font-size:.95em}
 .rg-result > div {white-space:nowrap}
 .rg-result[data-result=miss] small:first-child {color:#945419}
+.rg-leave {
+  min-width:44px;min-height:44px;padding:.22em .61em .4em;pointer-events:auto;
+  background:linear-gradient(#e6ffff,#91ebff);color:#0a4875;
+  font-size:.96em;white-space:nowrap;border-radius:1.6em;
+  box-shadow:inset 0 -.16em #43c5ed,0 .13em #007caa;
+}
 .rg-array {
   display:flex;gap:.095em;align-items:center;
   background:#11416c;padding:.32em;border-radius:.6em;
@@ -178,4 +226,30 @@
   .field .rg-result,.field:has(.secret-door .door-btn) .rg-result {
     left:50%;top:calc(var(--safe-t) + 2 * var(--control));transform:translateX(-50%);
   }
+}
+@media(max-aspect-ratio:8/5) {
+  .rg-demo {left:24%}
+}
+@media(max-aspect-ratio:6/5) {
+  .rg-demo {top:calc(var(--safe-t) + 1.15 * var(--control));left:24%}
+  .rg-advanced .rg-assist {flex-direction:column-reverse;gap:.36em}
+}
+@media(max-aspect-ratio:749/1000) {
+  .rg-demo {left:50%;width:86vw;font-size:min(3.6vw,2.05dvh)}
+  .rg-stars i {height:min(3.35vw,1.78dvh);width:min(3.35vw,1.78dvh)}
+}
+@media(max-width:400px) {
+  .rg-advanced .rg-assist {font-size:12px}
+  .rg-advanced .rg-tools {gap:.34em}
+  .rg-advanced .rg-tools button {padding-inline:.37em}
+  .rg-advanced .rg-tools b {display:none}
+}
+/* 桥头的星组留在门旁。过渡时收起跑道状态，提示移至左上，给星组留出完整视野。 */
+.field:has(.rg-leave) :is(.adventure-stats,.secret-door,.magic-dock,.life-board,.buffs) {visibility:hidden}
+.field:has(.rg-leave) .rg-result {
+  left:var(--pad); top:var(--safe-t); transform:none;
+}
+.rg-result:has(.rg-leave) .rg-array {display:none}
+@media(max-aspect-ratio:749/1000) {
+  .field:has(.rg-leave) .rg-result {left:50%;top:calc(var(--safe-t) + 1.3 * var(--control));transform:translateX(-50%)}
 }

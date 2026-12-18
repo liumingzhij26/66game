@@ -285,3 +285,62 @@
   .practice-menu .mode { flex-direction:row; min-height:11.65vh; gap:.62em; }
   .practice-menu .mode .icon { width: min(2.5em,5vh); height:min(2.5em,5vh); }
 }
+
+/* 风车草原的果园。盘子只在首次出现时依次接到桃子，重试不会再等一遍。 */
+.windy-orchard { overflow:hidden; }
+.windy-orchard > .icon, .windy-orchard > .picnic-basket { width:43%; height:94%; object-fit:contain; }
+.orchard-trees { display:block; width:min(100%,29em); height:min(4.4em,14vh); margin:auto; }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not(.reduced) .fresh .windy-orchard .plate-dish svg { animation:orchard-wind .46s ease-out calc(.19s * var(--dish)) both; }
+  :root:not(.reduced) .windy-orchard .picnic-basket { animation:plate-mark .52s ease-out; }
+  :root:not(.reduced) .shared .picnic-guest img { animation:plate-mark .52s ease-out; }
+}
+@keyframes orchard-wind {
+  0% { opacity:0; transform:translate(-28%,-64%) rotate(-14deg); }
+  68% { opacity:1; transform:translate(0,5%) rotate(2deg); }
+  85% { transform:translate(0,-5%); }
+}
+.picnic, .picnic-choices { width:100%; display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:1em; }
+.picnic-table { height:13em; flex-wrap:nowrap; align-items:stretch; }
+.picnic-guest { width:33%; display:grid; justify-items:center; grid-template-rows:42% 58%; }
+.picnic-guest .icon { display:block; width:90%; height:100%; object-fit:contain; filter:drop-shadow(0 .12em .09em #37847342); }
+.picnic-guest .plate-dish { width:100%; height:100%; min-height:0; }
+.picnic-table[data-pick="5"] .plate-dish b { color:#93361b; border-color:#ff9565; }
+.picnic-choices { justify-items:center; gap:.85em; }
+.picnic-hint { display:flex; align-items:center; justify-content:center; gap:.62em; font-size:1.06em; color:#72411e; line-height:1.42; text-align:left; }
+.picnic-hint .picnic-basket { width:5em; height:4.3em; flex:none; }
+.picnic-keys { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); width:min(100%,23em); gap:.55em; }
+.picnic-choices .picnic-num { width:100%; min-height:max(44px,2.1em); font-size:1.52em; padding:.12em 0 .24em; border-radius:.65em; }
+.picnic-num[aria-pressed=true] { background:#ffeb89; color:#7e4212; box-shadow:inset 0 -.14em #ffbb4a,0 .14em #cc7c22; }
+.picnic-choices .btn:not(.picnic-num) { min-height:max(44px,2.62em); padding:.32em 1.35em .46em; }
+.shared .picnic-hint { color:#057864; }
+.shared .picnic-choices > b { color:#135472; }
+@media (orientation:portrait) and (max-width:660px) {
+  .picnic-table { height:min(31vh,12em); }
+  .picnic-hint { font-size:.96em; }
+  .picnic-choices { gap:1em; }
+  .picnic-keys { gap:.35em; }
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .picnic { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.9em; }
+  .picnic-table { height:min(59vh,12.5em); }
+  .picnic-choices { gap:.66em; }
+  .picnic-hint { font-size:1em; }
+  .picnic-keys { gap:.29em; }
+  .picnic-choices .picnic-num { font-size:1.47em; }
+  .sheet.plates-sheet :is(.plate-help,.plate-next) { min-height:44px; }
+}
+@media (orientation:landscape) and (max-height:290px) {
+  .picnic { grid-template-columns:minmax(0,.87fr) minmax(0,1.13fr); gap:.52em; }
+  .picnic-choices { gap:.52em; }
+  .picnic-hint { gap:.32em; }
+  .picnic-hint .picnic-basket { width:3.98em; height:3.4em; }
+  .picnic-hint span { font-size:.96em; }
+  .picnic-keys { gap:.24em; }
+}
+@media (min-height:521px) and (orientation:landscape) {
+  .sheet.picnic-sheet { font-size:min(2.45vw,2.9vh,30px); }
+}
+@media (orientation:portrait) and (min-width:661px) {
+  .sheet.picnic-sheet { font-size:min(2.45vw,2.9vh,30px); }
+}

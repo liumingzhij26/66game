@@ -208,7 +208,7 @@
   padding: .4em .76em .51em;
   border: .14em solid white;
   font-size: 1.1em;
-  min-height: max(40px, 2.65em);
+  min-height: max(44px, 2.65em);
   background: linear-gradient(#fff, #d3f4ff);
   color: #12638e;
   box-shadow: inset 0 -.15em #99d8f1, 0 .14em #2586b9, 0 .21em .36em #164f7a47;
@@ -287,7 +287,7 @@
 }
 .starlab[data-phase="result"] .lab-actions button {padding-inline:.42em}
 .starlab[data-phase="result"] .lab-actions [data-lab="replay"] {
-  width:max(34px,2.65em); padding:0;
+  width:max(44px,2.65em); padding:0;
 }
 .starlab[data-phase="result"] [data-lab="replay"] svg {display:block;width:1.28em;height:1.28em}
 .lab-actions [data-lab="slice"], .lab-actions [data-lab="cut"] {
@@ -383,7 +383,7 @@
   display:flex;align-items:center;justify-content:center;flex-direction:column;
   gap:.68em;
 }
-.lab-slice-ui .lab-move button {min-width:max(38px,2.85em);padding:0}
+.lab-slice-ui .lab-move button {min-width:max(44px,2.85em);padding:0}
 .lab-slice-ui .lab-move button:disabled {opacity:.45}
 .lab-slice-ui .lab-move [data-lab="cut"] {flex:1;font-size:1.22em;padding-inline:1em}
 .lab-slice-ui .lab-actions:last-child button {font-size:1em}
@@ -393,12 +393,44 @@
   box-shadow:inset 0 -.16em #fb9010,0 .14em #cc6512,0 .22em .35em #aa5d1c40;
 }
 @container (max-height:278px) and (aspect-ratio > 6/5) {
-  .lab-slice-ui .lab-actions button {min-height:36px}
+  .lab-slice-ui {padding-block:.24em .52em}
   .lab-slice-ui .lab-math, .lab-aim {gap:.35em}
   .lab-aim .lab-split span {padding-block:.22em}
   .lab-aim {padding-bottom:.5em}
 }
 
+/* 松手前把两边的列数举到手指上方，单列切口也能看清。 */
+.lab-lens {
+  display:none;position:absolute;left:clamp(3.7em,var(--edge),100% - 3.7em);bottom:100%;
+  transform:translate(-50%,-.12em);pointer-events:none;padding:.12em .54em .16em;
+  color:white;background:#08335b;border:.1em solid #71fff6;border-radius:2em;
+  font-size:max(17px,1.35em);text-shadow:0 .06em #00264c;
+  box-shadow:0 .12em .48em #00137488;
+}
+.lab-dragging .lab-lens {display:block}
+.lab-last {display:none}
+.lab-twice .lab-math {gap:.31em}
+.lab-twice .lab-compare {
+  display:grid;gap:.16em;font-size:1.32em;line-height:1.24;
+  font-variant-numeric:tabular-nums;
+}
+.lab-twice .lab-last,.starlab .lab-twice .lab-sum {
+  display:grid;grid-template-columns:2.55em 1.8em auto 1.8em auto 1.8em;
+  align-items:center;justify-content:center;gap:.25em;font-size:1em;
+}
+.lab-twice .lab-last::before,.lab-twice .lab-sum::before {
+  content:"上次";border-radius:1em;color:#425780;background:#e1ecfa;font-size:.71em;
+}
+.lab-twice .lab-sum::before {content:"这次";background:#10678e;color:white}
+.lab-twice :is(.lab-last,.lab-sum) b:last-child {background:#ffea98;border-radius:.32em}
+.starlab[data-cut="done"] .lab-twice .lab-sum {animation:none}
+@container (max-height:278px) and (aspect-ratio > 6/5) {
+  .lab-twice .lab-line {padding:.13em 0}
+  .lab-twice .lab-line b {font-size:1.32em}
+  .lab-twice .lab-math {gap:.2em}
+  .lab-twice .lab-compare {font-size:1.24em}
+}
+.lab-aim .lab-move {width:100%}
 .starlab[data-cut="aim"] .lab-saber {animation:saber-glow 1.3s ease-in-out infinite alternate}
 .starlab[data-cut="done"] .lab-saber {
   animation:saber-dive .34s ease-out;

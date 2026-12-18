@@ -211,6 +211,20 @@ async function play(browser) {
     await ready();
     const waves = b < 16 ? 1 : 2;
     const hp = b < 13 ? 3 : b < 16 ? 4 : 5;
+    if (b===10) {
+      for(const [width,height] of [[568,240],[874,358]]) {
+        await resize(width,height);
+        const reachable=await page.locator('.wind-mode button:visible').evaluateAll(bs=>bs.length===2&&bs.every(btn=>{
+          const r=btn.getBoundingClientRect();
+          return btn.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }));
+        assert.ok(reachable, '进阶自动战斗可直接接手最后一下 '+width);
+      }
+      await hit('takeStrike');
+      assert.equal((await read()).voyage.finale,true);
+      await hit('auto');
+      assert.ok(!(await read()).voyage.finale);
+    }
     const boss=(await read()).voyage;
     if (rainbow) assert.equal(boss.rain.results[3], active ? 'hit' : 'help');
     assert.equal(boss.remaining,hp);

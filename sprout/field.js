@@ -330,9 +330,10 @@
         aid: cfg.aid || 0,
         ward: cfg.ward || 0,
         rainStrike: cfg.rainStrike,
-        strikeSpent() {
+        myFinish: cfg.myFinish,
+        strikeSpent(doubled) {
           cfg.rainStrike = false;
-          cfg.strikeSpent?.();
+          cfg.strikeSpent?.(doubled);
         },
         visible: (x) => x > camera + 24 && x < camera + tw - 36,
         tutorial: lessons.length > 0 && index === 0,
@@ -1507,6 +1508,9 @@
       const time = reduced ? 0 : t;
       if (ambience) ambience.back(time, camera, tw, th, lift);
       else scenery(time);
+      if (!arena && !cfg.advanced && cfg.repaired?.()) {
+        window.SproutBreeze.landmark(ctx, island, camera, tw, time, stage, index, cfg.lastPath?.());
+      }
       if (shake > 0) {
         const power = (shake / .125) ** 2 * cos((.125 - shake) * 106);
         ctx.translate(impulseX * power, impulseY * power);
@@ -1550,7 +1554,8 @@
     function animate(now) {
       frame = 0;
       if (!running || pending || paused) return;
-      const rate = rehearsal?.watch ? 0.5 : slowing() ? 0.75 : 1;
+      const lastHit = arena && keys.auto && cfg.myFinish?.() && battle?.state().monsters[0]?.cue === 'open';
+      const rate = lastHit ? 0.4 : rehearsal?.watch ? 0.5 : slowing() ? 0.75 : 1;
       if (last !== null) elapsed += clamp((now - last) / 1000, 0, 0.12) * rate;
       last = now;
       while (elapsed >= step && running && !paused && !pending) {
@@ -1592,6 +1597,13 @@
             cfg.gameOver?.(lost);
           }
           continue;
+        }
+        // 选错门的提示仍在桥头。光点归位前不推进下一段的敌人、飞弹和角色。
+        const repair = departure?.slot.repair;
+        if (repair) {
+          repair.time -= step;
+          if (repair.time > 0) continue;
+          repair.end();
         }
         for (const tile of platforms) {
           if (tile.bob && !reduced) tile.y = tile.base + tile.bob * sin(t * 1.65 + tile.x);
@@ -1689,6 +1701,10 @@
       if (equipment && grantShield) equipment = { ...equipment, rainShield: true };
       grantShield = false;
       setBattle();
+      if (departure?.slot.repair && battle) {
+        const s = battle.state();
+        s.invincible = max(s.invincible, departure.duration + .4);
+      }
       if (departure?.cannon) {
         if (battle) {
           const s = battle.state();

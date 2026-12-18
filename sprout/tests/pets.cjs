@@ -24,7 +24,7 @@ async function check(browser) {
     await page.screenshot({path:resolve(process.env.SPROUT_SHOTS, name+'.jpg'),quality:94});
   };
   const help = () => tap('.pet-call');
-  const ask = async () => { await help(); await action('yes'); await page.locator('.spiritlab').waitFor(); };
+  const ask = async () => { await help(); await action('teach'); await page.locator('.spiritlab').waitFor(); };
   const finish = async () => { await sub('skip'); await sub('continue'); };
   // 等旧页面的 pagehide 存档完成，再替换测试场景。
   await page.addInitScript(() => {
@@ -41,14 +41,62 @@ async function check(browser) {
   };
   await page.goto(pathToFileURL(resolve(process.argv[2] || 'sprout/index.html')).href);
   await action('skipIntro');
+  const date = d=>page.clock.setFixedTime(new Date('2026-12-'+d+'T12:00:00'));
+  const yesterday = {
+    stars:0, facts:{'2x3':{first:1,total:1,streak:1,miss:0}},
+    post:{ready:['2x3']},recalls:{'2x3':{day:'2026-12-15',kind:'array',solo:true}},
+  };
+  const hand = async () => {
+    await action('mail'); await action('handMail');
+    await action('digit:6'); await action('digit:ok');
+    return status();
+  };
+  await date(16);
+  await seed(yesterday);
+  await action('mail'); await action('wishMath');
+  await ask();
+  assert.deepEqual((await status()).petExplained,{},'未到结果页前不留下跨轮标记');
+  await finish();
+  assert.deepEqual((await status()).petExplained,{'2x3':'2026-12-16'});
+  const daily = (await status()).warmup.qs[0];
+  await action('answer:'+daily.options.indexOf(6));
+  await action('continue'); await action('leavePractice');
+  await page.reload();
+  const same = await hand();
+  assert.deepEqual(same.post.shiny,[],'同日看完讲解后重新手输不发金星');
+  assert.equal(same.facts['2x3'].first,1);
+  assert.equal(same.recalls['2x3'].retained,'');
+  assert.equal(same.recalls['2x3'].solo,false);
+  assert.deepEqual(same.post.typed,{});
+  assert.deepEqual(same.warmup.assists,[0]);
+  await action('continue'); await action('leavePractice');
+  await date(17); await page.reload();
+  const tomorrow = await hand();
+  assert.deepEqual(tomorrow.post.shiny,['2x3']);
+  assert.equal(tomorrow.post.typed['2x3'],'2026-12-17');
+  assert.equal(tomorrow.facts['2x3'].first,2);
+  await seed({...yesterday, trail:{log:{'2x3':{view:'2026-12-17'}}}});
+  assert.deepEqual((await hand()).post.shiny,['2x3'],'普通查看记录不等于完整讲解');
+  console.log('当天完整讲解后跨轮不发首答与金星，隔日恢复，普通查看不影响手输');
   await seed({stars:2});
   await action('book');
   await action('practice:facts');
   await help();
-  assert.ok(await page.locator('[data-do=yes]').isDisabled());
+  assert.ok(await page.locator('[data-do=askPay]').isDisabled());
   await action('no');
   assert.equal((await status()).stars,2);
   assert.deepEqual((await status()).drill.assists,[]);
+  await ask();
+  await finish();
+  const taught = await status();
+  assert.equal(taught.stars,2);
+  assert.deepEqual(taught.petLessons,[]);
+  assert.deepEqual(taught.drill.assists,[0]);
+  assert.ok(!taught.drill.result);
+  const first = taught.drill.qs[0];
+  await action('answer:'+first.options.indexOf(first.answer));
+  assert.equal((await status()).drill.first,0);
+  assert.equal((await status()).facts[first.key].first,0);
   await action('close'); await action('leavePractice'); await action('home');
   await seed({stars:15,fx:1,levels:{1:3,2:2,3:1}});
   await action('more');
@@ -65,17 +113,22 @@ async function check(browser) {
   await snap('memory');
   await help(); await action('no');
   assert.equal((await status()).stars,15);
-  await help(); await tap('[data-guest=prince]'); await snap('ask'); await action('yes');
+  await help(); await tap('[data-guest=prince]'); await snap('ask'); await action('askPay');
+  assert.equal((await status()).stars,15);
+  await action('no');
+  await action('teach');
   assert.deepEqual((await status()).drill.assists,[0]);
-  assert.equal((await status()).stars,12);
+  assert.equal((await status()).stars,15);
   await sub('next'); await sub('prev'); await sub('skip');
   assert.equal(await read('.sp-title mark'),String(q.answer));
   await sub('replay'); await page.keyboard.press('Escape');
   await page.reload(); await action('keepPractice');
   await ask(); await sub('skip'); await snap('explain');
-  assert.equal((await status()).stars,12);
+  assert.equal((await status()).stars,15);
   await sub('continue');
+  await help(); await action('askPay'); await action('yes');
   const solved = await status();
+  assert.equal(solved.petLessons.length,1);
   assert.equal(solved.drill.first,0);
   assert.equal(solved.drill.result,true);
   assert.equal(solved.stars,13);
@@ -97,7 +150,7 @@ async function check(browser) {
   await action('close');
   await action('map'); await action('kingdom'); await action('screening'); await action('reel:19'); await action('watch:199');
   await tap('[data-lab=skip]');
-  for (const [w,h] of [[320,568],[568,320],[874,358]]) {
+  for (const [w,h] of [[320,568],[568,240],[568,320],[874,358]]) {
     await shape(w,h); await snap('adv'+w); await help(); await snap('confirm'+w); await action('no');
     assert.equal(await page.locator('.starlab').getAttribute('data-phase'),'result');
   }
@@ -119,11 +172,15 @@ async function check(browser) {
   await shape(1200,730); await snap('spwork'); await sub('skip'); await snap('spresult');
   assert.equal(await read('.sp-title mark'),'171');
   await sub('continue');
+  assert.equal((await status()).stars,100);
+  await help(); await action('askPay'); await action('yes');
   await page.locator('.film-room').waitFor();
   assert.equal((await status()).stars,97);
   assert.deepEqual((await status()).kingdom.seen,[199]);
   assert.deepEqual((await status()).facts,{});
   await action('watch:199'); await ask(); await finish();
+  await tryIt(); await help(); await action('askPay'); await action('yes');
+  await page.locator('.film-room').waitFor();
   assert.equal((await status()).stars,97);
   console.log('进阶换解法、取消回到原步骤、9×19 最终答案、免费重看和星阵记录通过');
   await page.reload(); await action('settings'); await action('backup');

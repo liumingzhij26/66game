@@ -21,7 +21,7 @@
     const total = a * b, advanced = kind === 'advanced';
     const machine = q.special === 'six' ? 6 : q.machine;
     const model = q.special === 'bridge' ? bridge : q.special === 'nova' ?
-      [q.prompt, '排', '只小怪'] : machines[machine];
+      [q.prompt, '排', '只小怪'] : q.orchard ? [q.prompt,'棵树','个桃子'] : machines[machine];
     // 生活题先还原原题中的量词、单位和已知数，例如“每盒有 3 块饼干”。
     const story = !model && kind === 'story' ? q.prompt : '';
     const [, noun, item] = story.match(/^每(.)有\s*\d+\s*([^，。]+)/) || [];
@@ -141,7 +141,7 @@
   const control = (name, text) => '<button type="button" data-spirit="' + name + '" aria-label="' + text + '">' +
     icon(name) + '<span>' + text + '</span></button>';
 
-  function open({ root, q, pet, reduced, art, sound, speak, done, continueLabel = '继续冒险' }) {
+  function open({ root, q, pet, reduced, art, sound, speak, done, revealed, continueLabel = '继续冒险' }) {
     const { title, question, answer, steps, cols, size, group, cards, seq, blank } = plan(q, pet);
     const last = steps.length - 1;
     const lab = document.createElement('section');
@@ -260,6 +260,7 @@
         const result = document.createElement('mark');
         result.textContent = answer;
         heading.append(before, result, after);
+        revealed?.();
       }
       const work = find('.sp-work');
       work.replaceChildren();

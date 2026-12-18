@@ -34,6 +34,13 @@ function validate(q, id = 'prince') {
   return lesson;
 }
 
+test('果园故事沿用九棵桃树的数量和单位',()=>{
+  const q = {...Lessons.make(1,9,'story'), orchard:true, prompt:'每棵树结 1 个桃子，9 棵树一共几个？'};
+  const lesson = validate(q,'rex');
+  assert.match(lesson.steps[0].say,/9 棵树/);
+  assert.match(lesson.steps.at(-1).say,/9 个桃子/);
+});
+
 test('六只灵宠都能分组讲解九九表，缺数题填组数，翻牌沿用原位置', () => {
   for (let a = 1; a <= 9; a++) {
     for (let b = 1; b <= 9; b++) {

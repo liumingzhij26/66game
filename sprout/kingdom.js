@@ -98,27 +98,30 @@ window.SproutKingdom = (() => {
     const current = data.voyage?.chapter === b;
     const go = current ? '继续冒险' : cleared(k, b) ? '再闯一次' : '出发';
     const a = current ? data.voyage.factor : factor(k, b);
+    const bridge = current ? !!data.voyage.rain?.slots[3] && data.voyage.idx <= 3 : data.rainbow;
     const hint = current && data.voyage.boss ? '继续第 ' + (data.voyage.wave + 1) + ' 战' :
-      current && data.voyage.watched ? '星阵已经点亮' : '每关看一次，不用答题';
+      bridge ? '可以看演示过桥' : current && data.voyage.watched ? '星阵已经点亮' : '跟小芽一起看星阵';
     return portrait + '<p>' + art('star') + '看动画　' + a +
       ' × ' + b + '</p><small>' + hint + '</small>' +
       btn('voyage:' + b, svg('play') + go, 'btn gold orbit-go') + '</div>';
   }
 
   // 九十个例子均可在放映室自由回看，不影响关卡、星星和金币。
-  function library(k, b, { art, btn, header, dust }) {
-    const selected = route(b);
+  function library(k, b, { art, btn, header, dust, svg }, slicing = false) {
     const buttons = routes.map(({ b: number }) => btn('reel:' + number, '×' + number,
       'reel-tab', '', 'aria-pressed="' + (b === number) + '"')).join('');
     const films = Array.from({ length: 9 }, (_, j) => {
       const a = j + 1, id = code(a, b), seen = k.seen.includes(id);
-      return btn('watch:' + id, art(seen ? 'star' : 'gem') + '<b>' + a + ' × ' + b + '</b>',
-        'film-btn' + (seen ? ' seen' : ''), '播放 ' + a + ' 乘 ' + b + (seen ? '，已看过' : ''));
+      return btn((slicing ? 'cutFilm:' : 'watch:') + id, art(seen ? 'star' : 'gem') + '<b>' + a + ' × ' + b + '</b>',
+        'film-btn' + (seen ? ' seen' : ''), (slicing ? '切开 ' : '播放 ') + a + ' 乘 ' + b + (seen ? '，已看过' : ''));
     }).join('');
     return art('night', 'sky') + dust(35) + header('乘法放映室', 'kingdom', '<span class="film-count">' +
       art('star') + k.seen.length + ' / 90</span>') + '<section class="film-room">' +
       '<div class="reel-tabs">' + buttons + '</div><div class="film-body"><div class="film-host">' +
-      art('jump') + '<p>点一下，看 ' + selected.b + ' 的乘法！</p></div><div class="film-grid">' +
+      art('jump', 'film-rabbit') + '<div class="film-mode" role="group" aria-label="选择玩法">' +
+      btn('filmMode:' + b, svg('play') + '看动画', 'film-play', '', 'aria-pressed="' + !slicing + '"') +
+      btn('cutMode:' + b, art('gear5') + '我来切', 'film-cut', '', 'aria-pressed="' + slicing + '"') +
+      '</div></div><div class="film-grid" aria-label="' + (slicing ? '选择星阵切一刀' : '选择乘法动画') + '">' +
       films + '</div></div></section>';
   }
   return { routes, route, unlocked, blank, clean, code, validCode, next, available, waves, royal, name, icon,

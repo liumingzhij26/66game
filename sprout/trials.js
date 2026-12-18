@@ -20,16 +20,16 @@
         <div class="trial-task" aria-live="polite" aria-atomic="true"></div>
       </div>`;
     let hitTimer, nextTimer;
-    function leave() {
+    function leave(preview = false) {
       clearTimeout(hitTimer);
       clearTimeout(nextTimer);
-      back();
+      back(preview === true && session.won);
     }
     modal(title, content, leave, 'trial', 'trial');
     const sheet = document.querySelector('.sheet.trial');
     const task = sheet.querySelector('.trial-task');
     const meter = sheet.querySelector('.trial-meter');
-    let question, offer;
+    let question, offer, practice, footprint = 0;
     function action(key, label, main = false, disabled = false) {
       return '<button type="button" ' + (disabled ? 'disabled ' : '') + 'data-trial="' + key + '" class="btn small' +
         (main ? ' gold' : '') + '">' + label + '</button>';
@@ -37,8 +37,12 @@
     function phase(name) {
       sheet.dataset.phase = name;
       const n = session.won ? 3 : session.streak;
-      meter.setAttribute('aria-label', '锻造进度 ' + n + ' / 3');
-      [...meter.children].forEach((star, i) => star.classList.toggle('lit', i < n));
+      const review = ['miss','practice','review'].includes(name);
+      meter.setAttribute('aria-label', review ? '本轮答对 '+footprint+' 题' : '锻造进度 ' + n + ' / 3');
+      [...meter.children].forEach((star,i)=>{
+        star.classList.toggle('lit',i<n);
+        star.classList.toggle('footprint',review && i<footprint);
+      });
       sheet.focus({ preventScroll: true });
     }
     function ask() {
@@ -65,7 +69,7 @@
         <div class="trial-tip">${note}</div>
         <strong class="trial-message">${target.name}进化成功！</strong>
         <p>${target.tip}</p>
-        <div class="trial-actions">${action('back','已装备，回工坊', true)}</div>`;
+        <div class="trial-actions">${action('back','回工坊')}${action('demo','试试新招',true)}</div>`;
     }
     function miss() {
       phase('miss');
@@ -75,10 +79,22 @@
         a === 1 ? '一组一个，' + b + ' 组就是 ' + b + ' 个' :
         a + ' × ' + (b - 1) + ' = ' + a * (b - 1) + '，再加 ' + a + ' 就是 ' + a * b;
       task.innerHTML = `
-        <div class="trial-tip">一起记住「${window.Lessons.rhyme(a,b)}」</div>
+        <div class="trial-tip">本轮答对 ${footprint} 题 · ${window.Lessons.rhyme(a,b)}</div>
         <strong class="trial-equation">${a} × ${b} = <mark>${a*b}</mark></strong>
         <p>${explain}</p>
-        <div class="trial-actions">${action('back','回工坊')}${action('retry','再试 3 题', true)}</div>`;
+        <div class="trial-actions">${action('practice','练这句')}${action('retry','重试 3 题', true)}</div>`;
+    }
+    // 练习换一种问法，不推进锻造，不再写入答题统计。试炼本身仍抽取三道新题。
+    function rehearse() {
+      phase('practice');
+      const {a,b} = question;
+      practice = window.Lessons.make(a,b,question.kind==='missing'?'calc':'missing');
+      task.innerHTML = `
+        <div class="trial-tip">练这句 · 不算连对</div>
+        <strong class="trial-equation">${practice.equation.replace('□','<mark>?</mark>')}</strong>
+        <div class="trial-options">${practice.options.map((v,i)=>
+          '<button type="button" aria-label="选择 '+v+'" data-trial="'+i+'"><small>'+(i+1)+'</small>'+v+'</button>').join('')}</div>
+        <div class="trial-base" role="status">先想一想，再选数字</div>`;
     }
     function strike(answer) {
       phase('hit');
@@ -99,10 +115,30 @@
       }, reduced ? 470 : 820);
     }
     function choose(key, button) {
-      if (!sheet.isConnected || button.disabled) return;
+      if (!sheet.isConnected || button.disabled || !task.contains(button)) return;
       const state = sheet.dataset.phase;
       if (key === 'back') return leave();
+      if (state === 'won' && key === 'demo') return leave(true);
+      if (state === 'miss' && key === 'practice') return rehearse();
+      if (state === 'practice' && /^[012]$/.test(key)) {
+        const {a,b,options,answer} = practice;
+        if (options[Number(key)] !== answer) {
+          button.disabled = true;
+          sound.play('retry');
+          task.querySelector('.trial-base').textContent = window.Lessons.rhyme(a,b)+'，再试一次！';
+          return;
+        }
+        phase('review');
+        sound.play('correct');
+        task.innerHTML = `
+          <div class="trial-tip">练会啦！${window.Lessons.rhyme(a,b)}</div>
+          <strong class="trial-equation">${a} × ${b} = <mark>${a*b}</mark></strong>
+          <p>重新连对 3 题，就能免费进化！</p>
+          <div class="trial-actions">${action('back','回工坊')}${action('retry','重试 3 题',true)}</div>`;
+        return;
+      }
       if (state === 'ask' && /^[012]$/.test(key)) {
+        footprint = session.streak;
         const correct = session.answer(question, Number(key));
         if (correct === null) return;
         if (correct) strike(button);
@@ -110,7 +146,7 @@
         // 解锁在最后一击就生效，切后台或关掉弹窗不丢奖励。
         trialAnswer(question, correct);
         if (session.won) trialWin(id);
-      } else if ((state === 'miss' && key === 'retry') || (state === 'confirm' && key === 'cancel')) {
+      } else if ((['miss','review'].includes(state) && key === 'retry') || (state === 'confirm' && key === 'cancel')) {
         sound.play('click');
         ask();
       } else if (state === 'ask' && key === 'medal' && offer) {
@@ -147,7 +183,7 @@
       } else if (e.key === 'Enter' || e.key === ' ') {
         if (e.repeat || e.target === sheet) e.preventDefault();
         if (!e.repeat && e.target === sheet)
-          sheet.querySelector('[data-trial=retry],[data-trial=back]:only-child')?.click();
+          sheet.querySelector('[data-trial=retry],[data-trial=demo]')?.click();
       }
     });
     ask();

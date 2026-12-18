@@ -423,10 +423,62 @@
     c.restore();
   }
 
+  // 与门牌共用世界坐标。金色是选中的星星，青色逐组补足，橘色多出的部分收回去。
+  function mend(c, s) {
+    const {rows,cols,fromRows,fromCols,time,duration} = s.repair;
+    const f = s.reduced ? 1 : limit(1 - time / duration);
+    const width = max(cols,fromCols), height = max(rows,fromRows);
+    const unit = min(35,145 / height,max(8,(s.x - s.camera - 132) / width));
+    const h = unit * height;
+    c.save();
+    c.translate(s.x - 108, s.y + cy(s.correct));
+    c.lineJoin = c.lineCap = 'round';
+    const star = new Path2D('M0-.47L.14-.16L.46-.14L.22.1L.28.42L0 .26L-.28.42L-.22.1L-.46-.14L-.14-.16Z');
+    for (let j = 0; j < width; j++) {
+      const x = (j + .5 - width) * unit;
+      const column = j < cols && j >= fromCols;
+      const rank = (j - fromCols) / max(1,cols - fromCols);
+      const lit = ease(limit((f - .09 - rank * .31) / .23));
+      c.save();
+      if (j >= cols) c.globalAlpha *= 1 - ease(limit((f - .19) / .38));
+      const color = j >= cols ? '#ff947a' : column && lit > .5 ? '#56ffe4' : '#fffbbc';
+      for (const [line,tint] of [[1.04,color],[.86,'#113d70']]) {
+        c.strokeStyle = tint;
+        c.lineWidth = unit * line;
+        c.beginPath();
+        c.moveTo(x,-h/2 + unit*.45);
+        c.lineTo(x,h/2 - unit*.45);
+        c.stroke();
+      }
+      for (let i=0; i<height; i++) {
+        const plus = column || i >= fromRows, extra = i >= rows || j >= cols;
+        const y = h/2 - (i + .5)*unit;
+        const pop = column ? lit : ease(limit((f - .1 - .2*j/width)/.2));
+        c.save();
+        c.translate(x,y);
+        if (extra) c.globalAlpha *= 1 - ease(limit((f - .19) / .38));
+        const size = unit * (plus ? .6 + .33*pop : .88);
+        c.scale(size,size);
+        c.fillStyle = extra ? '#ff9167' : plus ? pop < .5 ? '#39638e' : '#4cffe5' : '#ffdb30';
+        c.fill(star);
+        c.restore();
+      }
+      c.restore();
+      if (!s.reduced && j < cols && f > .53) {
+        const p = ease(limit((f - .53 - .11*j/width) / .32));
+        const beam = x + (51 - x)*p, y = -h * 1.5 * p * (1-p);
+        glow(c,beam,y,15,'#39fbfe');
+        glint(c,beam,y,8,'#fffda3');
+      }
+    }
+    c.restore();
+  }
+
   function front(c, s) {
     c.save();
     c.lineJoin = c.lineCap = 'round';
     vehicle(c, s, s.reduced ? 0 : s.time);
+    if (s.repair) mend(c,s);
     c.restore();
   }
 

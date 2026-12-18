@@ -29,6 +29,12 @@
     const pets = list(data, src);
     const active = pets.find(p => p.id === currentId && p.open);
     const featured = active || pets[0], id = featured.id;
+    const cafe = window.SproutCafe, last = data.cafe.last?.[id];
+    // 只让亲自收过桃子的伙伴提起那一篮，第一次进乐园的旧档应当正常打招呼。
+    const orchard = !last && data.post?.orchard?.pet===id;
+    const invitation = orchard ? '我收了 12 个桃子！试试分 12 颗糖？' : last ? (last.kind==='candy'
+      ? '上次每盘 '+last.each+' 颗糖。来算算 '+last.groups+' 盘莓果！'
+      : '上次拿了 '+last.each*last.groups+' 颗莓果。来平分这么多糖！') : '';
     const portrait = (p, cls) => '<img src="' + p.src + '" alt="" class="' + cls + '" draggable="false">';
     const tiles = pets.map(p => {
       const here = p === active;
@@ -36,7 +42,7 @@
       const badge = here ? svg('check') : p.open ? '' : svg('lock');
       return '<button type="button" class="spirit-tile" data-spirit="' + p.id + '" ' +
         (p.open ? 'aria-pressed="' + here + '"' : 'disabled') + '>' +
-        portrait(p, 'spirit-face') + '<strong>' + p.name + '</strong>' +
+        portrait(p, 'spirit-face') + (p.open ? cafe.badge(data,p.id) : '') + '<strong>' + p.name + '</strong>' +
         '<span>' + badge + label + '</span></button>';
     }).join('');
     const phoenix = id === 'drake';
@@ -56,6 +62,7 @@
             ${art('cloud', 'spirit-cloud')}
             <button type="button" class="spirit-star" data-play="pet" aria-label="摸摸${featured.name}的头">
               <canvas width="480" height="420"></canvas>
+              ${cafe.badge(data,id)}
               <span class="paw-target${phoenix ? ' phoenix-palm' : ''}" hidden>${palm}</span>
             </button>
             <div class="pet-sparks" aria-hidden="true"></div>
@@ -80,8 +87,10 @@
           <div class="spirit-tiles">${tiles}</div>
         </section>
       </div>
-      <div class="spirit-footer"><p class="spirit-note">摸头、击掌、聊天都免费。<span>讲题花 <b>${art('star')} 3 颗星</b>，重看免费。</span></p>
-        <button type="button" data-play="cafe">${window.SproutCafe.snack('berry')} 星芽小食堂 ${svg('right')}</button>
+      <div class="spirit-footer">
+        ${invitation ? '<button type="button" data-play="invite">'+portrait(featured,'spirit-host')+'<span>'+invitation+'</span>'+svg('right')+'</button>'
+          : '<p class="spirit-note">聊天、讲解免费。<span>代答或开饭花 <b>'+art('star')+' 3 颗星</b>。</span></p>'}
+        <button type="button" data-play="cafe">${cafe.snack('berry')} 星芽小食堂 ${svg('right')}</button>
       </div>`;
     modal('灵宠乐园',html,back,'spirits','spirits');
     const root = document.querySelector('.sheet.spirits');
@@ -207,12 +216,12 @@
       const fromDiary = record.contains(el);
       if (fromDiary) controls();
       switch(action) {
-        case 'cafe':
+        case 'invite': case 'cafe':
           voice.stop();
-          return window.SproutCafe.open(data, pets, featured.id, options, () => {
+          return cafe.open(data, pets, featured.id, options, () => {
             open(data, src, currentId, { ...options, joining:false });
-            document.querySelector('[data-play=cafe]')?.focus({preventScroll:true});
-          });
+            document.querySelector('[data-play='+action+']')?.focus({preventScroll:true});
+          }, action==='invite' && (orchard?'orchard':'meal'));
         case 'pet': if (waiting) high(); else if (!replies.hidden) friends.play(data,id,key); else pat(); break;
         case 'pat': pat(); break;
         case 'high':

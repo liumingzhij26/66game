@@ -18,7 +18,7 @@
     return { left, right, amber: a * left, mint: a * right, ten: left === 10 || right === 10 };
   }
 
-  function open({ root, a, b, reduced, art, sound, speak, done, report, crossing, canBridge, autoBridge, pendingBridge, continueLabel = '继续冒险' }) {
+  function open({ root, a, b, reduced, art, sound, speak, done, report, crossing, canBridge, autoBridge, pendingBridge, directCut = false, continueLabel = '继续冒险' }) {
     const extra = b - 10;
     const tens = a * 10, ones = a * extra, total = a * b;
     const expression = `${a} × ${b}`;
@@ -105,7 +105,7 @@
       speak?.(message);
     }
     // 在结果页临时接管星阵，退出时把原来的列放回演示。探索不判题、不收费。
-    let cutter;
+    let cutter, latest, previous;
     function explore() {
       lab.dataset.phase = 'slice';
       const board = find('.lab-board'), grid = find('.lab-grid');
@@ -114,7 +114,8 @@
       track.className = 'lab-track';
       track.innerHTML = `
         <span class="lab-bracket left"></span><span class="lab-bracket right"></span>
-        <div class="lab-saber"><i></i><b></b></div>`;
+        <div class="lab-saber"><i></i><b></b></div>
+        <div class="lab-lens" aria-hidden="true"></div>`;
       track.prepend(...columns);
       grid.append(track);
       board.setAttribute('role', 'slider');
@@ -137,15 +138,17 @@
         <div class="lab-math">
           <div class="lab-line lab-amber"><span></span><b></b></div>
           <div class="lab-line lab-mint"><span></span><b></b></div>
-          <div class="lab-sum" aria-live="polite"></div>
+          <div class="lab-compare" aria-live="polite" aria-atomic="true">
+            <div class="lab-last"></div><div class="lab-sum"></div>
+          </div>
         </div>
         <div class="lab-actions">
           <button type="button" data-lab="again">${icon('replay')}再切一次</button>
-          <button type="button" data-lab="back">回到结果 ${icon('continue')}</button>
+          <button type="button" data-lab="back">${directCut ? continueLabel : '回到结果'} ${icon('continue')}</button>
         </div>`;
       find('.lab-book').append(panel);
       const here = s => panel.querySelector(s);
-      let cursor = Math.floor(b / 2), finger;
+      let cursor = latest?.left || Math.floor(b / 2), finger;
       const ready = () => !paused && !closed && !document.hidden && !lab.inert;
       function aim(x) {
         const { left, right } = split(a, b, x);
@@ -158,21 +161,32 @@
         board.setAttribute('aria-valuetext', `每列 ${a} 颗，左边 ${left} 列，右边 ${right} 列`);
         find('.lab-bracket.left').textContent = here('.lab-split .lab-amber').textContent = left + ' 列';
         find('.lab-bracket.right').textContent = here('.lab-split .lab-mint').textContent = right + ' 列';
-        here('.lab-cut-product').textContent = expression + ' = ' + total;
+        find('.lab-lens').textContent = left + ' 列 | ' + right + ' 列';
+        here('.lab-cut-product').textContent = expression + (solved ? ' = ' + total : '');
         here('[data-lab="prev"]').disabled = left === 1;
         here('[data-lab="next"]').disabled = right === 1;
         find('.lab-coach span').textContent = `每列 ${a} 颗。点一条缝，或竖着划一刀！`;
       }
       function cut() {
         if (!ready() || lab.dataset.cut !== 'aim') return;
-        const { left, right, amber, mint, ten } = split(a,b,cursor);
+        if (!solved) { solved = true; report?.('view'); }
+        if (latest && latest.left !== cursor) previous = latest;
+        latest = split(a,b,cursor);
+        const { left, right, amber, mint, ten } = latest;
         lab.dataset.cut = 'done';
         here('.lab-cut-product').innerHTML = `${expression} = ${a} × (<b class="lab-amber">${left}</b> + <b class="lab-mint">${right}</b>)`;
         here('.lab-amber.lab-line span').textContent = left + ' 列';
         here('.lab-mint.lab-line span').textContent = right + ' 列';
         here('.lab-amber.lab-line b').textContent = `${a} × ${left} = ${amber}`;
         here('.lab-mint.lab-line b').textContent = `${a} × ${right} = ${mint}`;
-        here('.lab-sum').innerHTML = `<b class="lab-amber">${amber}</b> + <b class="lab-mint">${mint}</b> = ${total}`;
+        const sum = part => `<b class="lab-amber">${part.amber}</b> + <b class="lab-mint">${part.mint}</b> = <b>${total}</b>`;
+        here('.lab-sum').innerHTML = sum(latest);
+        if (previous) {
+          panel.classList.add('lab-twice');
+          here('.lab-last').innerHTML = sum(previous);
+          here('.lab-last').setAttribute('aria-label', '上次 ' + here('.lab-last').textContent);
+          here('.lab-sum').setAttribute('aria-label', '这次 ' + here('.lab-sum').textContent);
+        }
         board.focus({ preventScroll:true });
         sound?.(ten ? 'starlight' : 'discover');
         const message = ten ? `凑十最省力！${a} 个十是 ${tens}！`
@@ -187,6 +201,7 @@
         if (!ready() || !event.isPrimary || event.button !== 0 || finger != null) return;
         event.preventDefault();
         finger = event.pointerId;
+        lab.classList.add('lab-dragging');
         board.setPointerCapture(finger);
         board.focus({ preventScroll:true });
         point(event);
@@ -196,11 +211,15 @@
       }
       function finish(event) {
         if (finger !== event.pointerId) return;
-        finger = null;
+        cancelDrag();
         if (event.type === 'pointerup' && ready()) {
           point(event);
           cut();
         }
+      }
+      function cancelDrag() {
+        finger = null;
+        lab.classList.remove('lab-dragging');
       }
       function key(event) {
         if (!ready() || event.altKey || event.metaKey || event.ctrlKey) return;
@@ -217,6 +236,7 @@
       }
       function action(name) {
         if (name === 'back') {
+          if (directCut) { destroy(); done(solved); return; }
           cutter.destroy();
           cutter = null;
           show(last);
@@ -236,8 +256,9 @@
       speak?.(find('.lab-coach span').textContent);
       return {
         action,
-        cancel() { finger = null; },
+        cancel: cancelDrag,
         destroy() {
+          cancelDrag();
           board.removeEventListener('pointerdown', start);
           board.removeEventListener('pointermove', move);
           for (const name of ['pointerup','pointercancel','lostpointercapture']) board.removeEventListener(name, finish);
@@ -272,16 +293,16 @@
     function questionLabel() {
       const button = find('.pet-call');
       if (button && button.title !== '免费重看') {
-        const label = guessing() ? '灵宠作答' : '换个解法';
+        const label = guessing() ? '灵宠帮忙' : '换个解法';
         button.querySelector('b').textContent = label;
-        button.title = label + '，3 颗星';
+        button.title = label + '，免费讲解';
         button.setAttribute('aria-label', button.title);
       }
     }
     function presence() {
       clearTimeout(timer);
       cutter?.cancel();
-      if (!paused && !crossingNow && !document.hidden && step !== last && !guessing()) show(step);
+      if (!paused && !crossingNow && !cutter && !document.hidden && step !== last && !guessing()) show(step);
     }
     function show(index, correct = false) {
       clearTimeout(timer);
@@ -362,8 +383,11 @@
     }
     document.addEventListener('visibilitychange', presence);
     lab.addEventListener('click', click);
-    show(0);
-    find('[data-lab="skip"]').focus({ preventScroll: true });
+    if (directCut) cutter = explore();
+    else {
+      show(0);
+      find('[data-lab="skip"]').focus({ preventScroll: true });
+    }
     if (pendingBridge) bridge(pendingBridge);
     return {
       destroy,

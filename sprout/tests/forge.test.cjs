@@ -53,7 +53,7 @@ test('补给只重置场景技能，保留装备、试用道具和生命', () =>
   assert.deepEqual(state,base);
 });
 
-test('相同题面只收一次星星，星星不足不会取得讲解，九种机关均可求助', () => {
+test('相同题面只收一次星星，星星不足不会取得代答权，九种机关均可求助', () => {
   const data = {stars:2, petLessons:[]};
   const q = Lessons.make(3,4,'story',2,1);
   assert.equal(H.unlock(data,q),false);

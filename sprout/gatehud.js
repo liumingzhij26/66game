@@ -19,35 +19,36 @@
   }
   function missed(q, choice, hinted) {
     const {a, b, kind} = q;
-    const delta = choice - a * b;
-    const way = delta > 0 ? '多' : '少';
-    const why = kind === 'missing' ? '每组 ' + a + ' 颗，要 ' + b + ' 组' :
-      delta % a === 0 ? way + '了 ' + Math.abs(delta / a) + ' 组，每组 ' + a + ' 颗' :
-      delta % b === 0 ? '每组' + way + '了 ' + Math.abs(delta / b) + ' 颗，要 ' + a + ' 颗' :
-      b + ' 组，每组 ' + a + ' 颗';
+    const plan = R.repair(q,choice);
+    const way = choice > (kind === 'missing' ? b : a*b) ? '多' : '少';
+    const why = !plan ? b + ' 组，每组 ' + a + ' 颗' :
+      plan.fromCols !== b ? way + '了 ' + Math.abs(plan.fromCols - b) + ' 组，每组 ' + a + ' 颗' :
+      '每组' + way + '了 ' + Math.abs(plan.fromRows - a) + ' 颗，要 ' + a + ' 颗';
     // 方框题用列数解释，乘积题按错因解释，始终画出目标分组。
     const dots = '<div class="rg-array" aria-label="' + b + ' 组，每组 ' + a + ' 颗">' +
       ('<div>' + '<i></i>'.repeat(a) + '</div>').repeat(b) + '</div>';
-    return { dots, why, label: (hinted ? '看提示后选了 ' : '你选了 ') + choice };
+    return { dots, why, plan, label: (hinted ? '看提示后选了 ' : '你选了 ') + choice };
   }
-  function create({root, run, data, assets, field, ready, pet, petIcon, art, save, sound, speak, quiet, touch}) {
+  function create({root, run, data, assets, field, ready, pet, petIcon, art, save, sound, speak, quiet, touch, review}) {
     const slots = run.rain?.slots.map((slot,i) => slot && {
       ...slot, bossId: window.SproutKingdom.royal(run) || slot.bossId, pet: assets[pet()] || assets.prince,
       // 只有确认后尚未过桥的断点才接着带路。重玩时仍免费，但需要重新点选。
       guide: run.rain.guides.includes(i) && !run.rain.results[i],
     });
     let box, hud, lanes, idx, slot, q, pressed, confirming = false, selected = -1;
+    let lesson = null;
     const guided = () => slot.guide;
     const hinted = () => run.rain.hints.includes(idx);
 
     function refresh() {
       if (!box) return;
-      slot.pet = assets[pet()] || assets.prince;
+      if (lesson) return;
+      if (!slot.sprout) slot.pet = assets[pet()] || assets.prince;
       const free = help.knows(data,q);
       const can = free || data.stars >= help.price;
       const caption = slot.special === 'boss' ? '彩虹桥 · 双倍一击' :
         slot.special === 'shield' ? '彩虹桥 · 破盾' : slot.special === 'cannon' ? '彩虹桥 · 弹射' : '彩虹桥';
-      const prompt = guided() ? '跟着灵宠走！' : confirming ? '要请灵宠带路吗？' :
+      const prompt = guided() ? (slot.sprout ? '跟着小芽走！' : '跟着灵宠走！') : confirming ? '要请灵宠带路吗？' :
         selected !== -1 ? '选了' + (selected ? '下门 ' : '上门 ') + slot.options[selected] :
         slot.desktop ? '点数字过桥，或按 1、2' : '点数字，选门过桥';
       const math = (q.kind === 'missing' ? slot.equation : slot.equation + ' = □').replace('□', '<mark>?</mark>');
@@ -61,20 +62,73 @@
           '<div class="rg-check"><strong>' + petIcon() + (free ? '这题免费带路' :
             can ? '带路花 3 颗星' : '还差 ' + (help.price - data.stars) + ' 颗星') + '</strong>' +
             '<div>' + button('no','自己选') + button('yes','带我走',can ? '' : 'disabled') + '</div></div>' :
-          '<div class="rg-tools">' + button('pet',petIcon() + '<span>灵宠带路<small>' +
+          '<div class="rg-tools">' +
+            (run.chapter ? button('demo',art('fly') + '<span>跟小芽看一次<small>免费讲解</small></span>') : '') +
+            button('pet',petIcon() + '<span>灵宠带路<small>' +
             (free ? '免费' : art('star') + ' × 3') + '</small></span>') +
             button('hint', '<b>?</b>' + (box.dataset.hint ? '收起' : '提示'),
               'aria-expanded="' + !!box.dataset.hint + '"') + '</div>') +
         (confirming || guided() || !box.dataset.hint ? '' : '<div class="rg-hint">' + groups(q) + '</div>') + '</div>';
     }
+    // 显示完整答案前先记下帮助。即使中途切到暂停或重新读档，也不会再算独立作答。
+    function demo() {
+      if (!run.chapter || confirming || lesson || guided()) return;
+      if (!hinted()) run.rain.hints.push(idx);
+      review?.(q);
+      save();
+      field().forkHold(true);
+      const {left,right,amber,mint} = window.SproutStarLab.split(q.a, q.b, q.b === 10 ? 5 : 10);
+      const stars = n => ('<div>' + '<i></i>'.repeat(q.a) + '</div>').repeat(n);
+      box.classList.add('rg-teaching');
+      slot.teaching = false;
+      lanes.forEach(b => b.disabled = true);
+      hud.innerHTML = '<section class="rg-demo" role="status">' +
+        '<strong>' + art('fly','rg-rabbit') + q.a + ' × ' + q.b + '</strong>' +
+        '<div class="rg-stars" aria-hidden="true"><div>' + stars(left) + '</div><div>' + stars(right) + '</div></div>' +
+        '<div class="rg-products">' + groups(q) + '</div>' +
+        '<div class="rg-sum"><b>' + amber + '</b> + <b>' + mint + '</b> = ' + q.answer + '</div></section>' +
+        '<div class="rg-assist"><div class="rg-tools">' +
+        button('cancelDemo','自己选') + button('follow','跟小芽过桥') + '</div></div>';
+      const state = lesson = {elapsed:0, last:null};
+      hud.querySelector('[data-gate=follow]').focus({preventScroll:true});
+      sound('hint');
+      speak(left + '列有' + amber + '颗，' + right + '列有' + mint + '颗，一共' + q.answer + '颗。');
+      // 标签页切后台时不快进，也不给暂停中的世界发送选门指令。
+      const step = now => {
+        if (state !== lesson) return;
+        if (!box?.isConnected || !ready()) return cancel();
+        if (state.last !== null && !document.hidden) state.elapsed += Math.min(100,now - state.last);
+        state.last = now;
+        if (state.elapsed >= (data.read && !data.muted ? 5700 : 3500)) return follow();
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+    function follow() {
+      if (!lesson || !ready()) return;
+      lesson = null;
+      slot.pet = hud.querySelector('.rg-rabbit');
+      slot.guide = slot.sprout = true;
+      touch();
+      refresh();
+      sound('starlight');
+      field().guideLane();
+    }
     function cancel() {
-      if (!confirming) return;
+      if (!confirming && !lesson) return;
+      if (lesson) {
+        lesson = null;
+        slot.teaching = !slot.desktop;
+        box.classList.remove('rg-teaching');
+        lanes.forEach(b => b.disabled = false);
+        quiet();
+      }
       confirming = false;
       field()?.forkHold(false);
       refresh();
     }
     function pick(lane) {
-      if (!box || !ready() || confirming || guided()) return;
+      if (!box || !ready() || confirming || lesson || guided()) return;
       touch();
       field().pickLane(lane);
     }
@@ -87,6 +141,9 @@
       }
       touch();
       switch (b.dataset.gate) {
+        case 'demo': return demo();
+        case 'follow': return follow();
+        case 'cancelDemo': return cancel();
         case 'hint':
           if (box.dataset.hint) delete box.dataset.hint;
           else {
@@ -140,6 +197,7 @@
       document.querySelector('#notice').classList.remove('show');
       box = document.createElement('div');
       box.className = 'rainbow-run';
+      if (run.chapter) box.classList.add('rg-advanced');
       box.setAttribute('role','group');
       box.setAttribute('aria-label', slot.equation + '，点数字过桥，按 1 选上门，按 2 选下门');
       box.innerHTML = '<div class="rg-hud"></div>' + slot.options.map((n,j) =>
@@ -198,8 +256,8 @@
       const miss = result === 'miss' ? missed(q, choice, hinted) : null;
       const feedback = win ? power + (prize ? '  +' + prize + ' 星' : '') :
         miss ? miss.why :
-        guided ? '灵宠带你过门啦' : '借助提示选对啦！';
-      msg.innerHTML = (win ? art('star') : miss ? miss.dots : petIcon()) +
+        slot.sprout ? '和小芽一起过桥啦！' : guided ? '灵宠带你过门啦' : '借助提示选对啦！';
+      msg.innerHTML = (win ? art('star') : miss ? miss.dots : slot.sprout ? art('fly') : petIcon()) +
         '<div>' + (miss ? '<small>' + miss.label + '</small>' : '') + '<strong>' +
         q.a + ' × ' + q.b + ' = ' + q.a * q.b + '</strong><small>' +
         feedback + '</small></div>' +
@@ -209,13 +267,30 @@
         msg.innerHTML += '<div class="rg-rain" aria-hidden="true">' + Array.from({length:n}, (_,j) =>
           '<i style="--x:' + (n === 5 ? j*8-16 : (j*37)%94-47) + 'vw;--d:' + (j%10)*.067 + 's"></i>').join('') + '</div>';
       }
+      if (miss?.plan) {
+        // 只挂到场景内的门副本，存档和答题记录已经结算。由游戏帧控制，可暂停、可提前走。
+        const duration = data.reduced ? .72 : 1.24;
+        const leave = document.createElement('button');
+        leave.type = 'button';
+        leave.className = 'rg-leave';
+        leave.textContent = '先走';
+        msg.append(leave);
+        const skip = e => { if (ready() && !e.target.closest('.tools')) patch.time = 0; };
+        const patch = slot.repair = { ...miss.plan, duration, time:duration, end() {
+          root.removeEventListener('pointerdown',skip,true);
+          leave.remove();
+          delete slot.repair;
+        }};
+        root.addEventListener('pointerdown',skip,true);
+        leave.onclick = skip;
+      }
       root.append(msg);
       setTimeout(() => msg.remove(), 2450);
       sound(win ? combo === 5 ? 'rainSong' : 'rainPrize' : 'hint');
       speak(run.chapter ? q.a + '乘' + q.b + '等于' + q.a * q.b : window.Lessons.rhyme(q.a,q.b));
     }
     return { cfg:{rainbows:slots,onFork,forkTargets,laneChange}, cancel, refresh, pick, finish,
-      active:()=>!!box, asking:()=>confirming };
+      active:()=>!!box, asking:()=>confirming || !!lesson };
   }
   window.SproutGateHUD = { create };
 })();

@@ -354,3 +354,21 @@
 .trial-price .icon {width:1.39em;height:1.39em}
 .trial-price b {color:#804104;padding:.1em .43em;background:#ffea9e;border-radius:1em;white-space:nowrap}
 .trial-actions .btn:disabled {opacity:.65}
+.trial-meter .footprint {filter:sepia(.15) drop-shadow(0 0 .21em #ffda78);opacity:.84}
+.trial-actions .btn {min-height:44px;min-width:0;white-space:nowrap;padding-inline:.93em}
+.trial-medal {min-height:44px}
+.sheet.trial button {touch-action:none}
+@media (orientation:landscape) and (max-height:440px) {
+  .forge-choices button,.forge-choices.with-trial button {min-height:44px}
+  .trial[data-phase=miss] .trial-tip {font-size:1em}
+}
+@media (orientation:landscape) and (max-height:300px) {
+  .sheet.trial {--room:min(4.45dvh,2.31vw);width:100%;gap:.5em}
+  .trial-task {min-height:14em;gap:.26em}
+  .trial-options {margin:.2em auto .35em}
+  .trial-tip {font-size:1.12em}
+  .trial-medal {font-size:1.2em}
+  .trial-actions .btn {padding-inline:.7em}
+  .forge-side {gap:.18em}
+  .forge .forge-desc p {display:none}
+}

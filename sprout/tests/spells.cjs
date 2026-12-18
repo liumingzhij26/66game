@@ -150,6 +150,7 @@ async function test(page) {
     Object.values((await read()).facts).reduce((s, f) => s + f.total, 0),
     5,
   );
+  await click('journal');
   await click('atlas:ice');
   await press('[data-use="form"]');
   assert.equal((await read()).expedition.form, 'ice');

@@ -49,7 +49,7 @@ window.SproutCompanions = (() => {
     bubble.hidden = true;
     root.querySelector('#world').after(target,bubble);
     let next = 0, until = 0, begin = 0, lastTap = 0, taps = 0, call = '', id = '';
-    let lastPos = '', width = 0, height = 0, captionWidth = 0;
+    let lastPos = '', width = 0, height = 0, captionWidth = 0, badgePet, badgeSpent;
     function resize() {
       width = root.clientWidth;
       height = root.clientHeight;
@@ -99,6 +99,12 @@ window.SproutCompanions = (() => {
         return;
       }
       if (target.hidden) target.hidden = false;
+      // 暂停时可以更换伙伴或喂食，恢复跑道时更新贴纸，平时不逐帧改动 DOM。
+      if (badgePet !== who || badgeSpent !== data.cafe?.spent) {
+        badgePet = who;
+        badgeSpent = data.cafe?.spent;
+        target.innerHTML = window.SproutCafe.badge(data,who);
+      }
       const px = Math.round(width*x), py = Math.round(height*y);
       const hit = Math.max(44,Math.round(width*size*1.12));
       const css = 'translate3d('+(px-hit/2)+'px,'+(py-hit/2)+'px,0)';
@@ -113,7 +119,9 @@ window.SproutCompanions = (() => {
       if (!bubble.hidden) {
         // 跟在灵宠正上方，靠屏幕边缘时仅移动尖角，不让文字盖住六六的脸。
         if (!captionWidth) captionWidth = bubble.offsetWidth;
-        const left = Math.max(7,Math.min(width-captionWidth-7,px-captionWidth/2));
+        // 首领战的小横屏左侧有独立的武器栏。把气泡让到两侧按钮之间。
+        const inset = arena && height < 300 && width > 460 ? Math.round(width*.245) : 7;
+        const left = Math.max(inset,Math.min(width-captionWidth-inset,px-captionWidth/2));
         const tip = Math.max(14,Math.min(captionWidth-14,px-left));
         const distance = arena ? Math.min(height*.11, Math.max(width*size*.76,23)) :
           Math.min(height*.16,Math.max(width*size*1.43,40));

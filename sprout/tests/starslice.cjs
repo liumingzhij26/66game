@@ -26,6 +26,7 @@ async function run(browser) {
     return {facts,stars,gold,kingdom,trail};
   });
   const phase = () => p.locator('.starlab').getAttribute('data-phase');
+  const sizes=[[480,233],[568,240],[568,320],[320,568],[390,844],[874,358],[768,768],[1280,720]];
   function shot(name) {
     if (process.env.SPROUT_SHOTS) return p.screenshot({path:resolve(process.env.SPROUT_SHOTS,name+'.jpg'),quality:93});
   }
@@ -37,7 +38,7 @@ async function run(browser) {
       await document.fonts.ready;
       const bad = [];
       const card = document.querySelector('.lab-book').getBoundingClientRect();
-      const items = '.lab-board, .lab-actions button, .lab-cut-product, .lab-math, .lab-star, .lab-bracket';
+      const items = '.lab-board, .lab-actions button, .lab-cut-product, .lab-math, .lab-star, .lab-bracket, .lab-last, .lab-sum';
       for (const el of document.querySelectorAll(items)) {
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height) continue;
@@ -73,6 +74,20 @@ async function run(browser) {
   await tap('map');
   await tap('kingdom');
   await tap('screening');
+  for (const [w,h] of sizes) {
+    await p.setViewportSize({width:w,height:h});
+    await p.waitForFunction(([w,h])=>innerWidth===w && innerHeight===h &&
+      document.querySelector('#app').clientHeight===h,[w,h]);
+    const bad = await p.locator('.film-room button').evaluateAll(buttons => buttons.filter(el => {
+      const r = el.getBoundingClientRect();
+      return r.left<0 || r.right>innerWidth+1 || r.top<0 || r.bottom>innerHeight+1 ||
+        ((innerWidth===568 || innerWidth===874) && r.height<43.9) ||
+        !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }).map(el=>el.dataset.do));
+    assert.deepEqual(bad,[],w+'×'+h+' 片单');
+    if(w===568 || w===874) await shot('片单'+w+'x'+h);
+  }
+  await p.setViewportSize({width:874,height:358});
   await movie(7,14);
   const before = await read();
   await lab('slice');
@@ -85,6 +100,7 @@ async function run(browser) {
   if (engine) {
     await p.mouse.move(tenX,y);
     await p.mouse.down();
+    assert.equal(await p.locator('.lab-lens').innerText(),'10 列 | 4 列');
     await p.mouse.move(tenX,y+height,{steps:8});
     await p.mouse.up();
   } else {
@@ -93,6 +109,7 @@ async function run(browser) {
       type:'touch'+type,touchPoints:delta==null ? [] : [{x:tenX,y:y+delta}],
     });
     await swipe('Start',0);
+    assert.equal(await p.locator('.lab-lens').innerText(),'10 列 | 4 列');
     for (let i=1;i<=5;i++) await swipe('Move',height*i/5);
     await swipe('End');
     await cdp.detach();
@@ -102,6 +119,7 @@ async function run(browser) {
   await lab('again');
   await p.touchscreen.tap(x+width/2,y+height/2);
   await cutCheck(7,14,7);
+  assert.equal(await p.locator('.lab-last').textContent(),'70 + 28 = 98');
   await shot('光剑平分');
   await p.keyboard.press('Home');
   for (let i=0;i<3;i++) await p.keyboard.press('ArrowRight');
@@ -116,7 +134,6 @@ async function run(browser) {
   await lab('continue');
   assert.deepEqual((await read()).kingdom.seen,[147]);
   await movie(9,19);
-  const sizes=[[480,233],[568,320],[320,568],[390,844],[874,358],[768,768],[1280,720]];
   for (const [w,h] of sizes) await layout(w,h);
   await lab('slice');
   for (const [w,h] of sizes) await layout(w,h);
@@ -142,6 +159,25 @@ async function run(browser) {
   await cutCheck(1,10,5);
   await lab('back');
   assert.equal(await p.locator('.lab-ten .lab-col').count(),10);
+  await lab('continue');
+  await tap('cutMode:10');
+  await tap('reel:14');
+  const preCut = await read();
+  await tap('cutFilm:144');
+  assert.equal(await phase(),'slice');
+  await lab('back');
+  assert.deepEqual(await read(),preCut,'只打开光剑没有切分，不记观看');
+  await tap('cutFilm:144');
+  await lab('cut');
+  await cutCheck(4,14,7);
+  await lab('back');
+  const watched = await read();
+  assert.ok(watched.kingdom.seen.includes(144));
+  assert.deepEqual(watched.facts,preCut.facts);
+  assert.equal(watched.stars,preCut.stars);
+  assert.equal(watched.gold,preCut.gold);
+  await tap('filmMode:14');
+  await movie(4,14);
   await lab('continue');
   assert.deepEqual(errors,[]);
   console.log('放映室光剑切分、凑十、平分、整十、旋转、键盘、重播和学习记录隔离通过。');

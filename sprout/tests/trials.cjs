@@ -49,6 +49,11 @@ async function test(browser) {
           issues.push(el.className + ' 溢出 ' + [el.scrollWidth,el.clientWidth,el.scrollHeight,el.clientHeight]);
         if (el.matches('button:enabled') && document.elementFromPoint(r.x + r.width/2,r.y + r.height/2)?.closest('button') !== el)
           issues.push(el.className + ' 遮挡');
+        if ([568,874].includes(innerWidth) && el.matches('.forge-trial,[data-trial]:enabled')) {
+          for (const dy of [-21,21])
+            if (r.height<43.9 || document.elementFromPoint(r.x+r.width/2,r.y+r.height/2+dy)?.closest('button')!==el)
+              issues.push((el.className || el.dataset.trial)+' 热区偏小');
+        }
       }
       return issues;
     });
@@ -78,7 +83,7 @@ async function test(browser) {
   await p.locator('.forge-buy').tap();
   assert.equal(await text('.forge-trial'),'剑术试炼');
   assert.equal(await p.locator('.forge-buy').getAttribute('data-do'),'buy:6');
-  const sizes = [[320,568],[568,320],[812,270],[874,358],[844,390],[1024,768],[1280,720],[390,844]];
+  const sizes = [[320,568],[568,240],[568,320],[812,270],[874,358],[844,390],[1024,768],[1280,720],[390,844]];
   for (const [w,h] of sizes) await layout(w,h);
   await click('forge:trial');
   for (const [w,h] of sizes) await layout(w,h);
@@ -92,6 +97,20 @@ async function test(browser) {
   const missed = await solve(false,true);
   await snap('miss');
   assert.equal(await count('.trial-options'),0);
+  assert.deepEqual((await save()).owned,[0,5]);
+  const attempt = await save();
+  assert.equal(await count('.trial-meter .footprint'),1);
+  await layout(568,240);
+  await press('practice');
+  await phase('practice');
+  await layout(320,568);
+  await layout(568,240);
+  const b = Number(missed.split(/[×=]/)[1]);
+  await p.locator('.trial-options button:not([aria-label="选择 '+b+'"])').first().tap();
+  await phase('practice');
+  await p.locator('.trial-options button[aria-label="选择 '+b+'"]').tap();
+  await phase('review');
+  assert.deepEqual((await save()).facts,attempt.facts);
   assert.deepEqual((await save()).owned,[0,5]);
   await press('retry');
   assert.match(await text('.trial-tip'),/0 \/ 3/);
@@ -107,7 +126,11 @@ async function test(browser) {
   assert.equal(Object.values(done.facts).reduce((s,f)=>s+f.total,0),5);
   await phase('won');
   await snap('won');
-  await press('back');
+  await press('demo');
+  await p.locator('.forge-stage.demonstrating canvas').waitFor();
+  await click('forge:try');
+  assert.deepEqual((await save()).facts,done.facts);
+  assert.equal((await save()).gold,done.gold);
   assert.match(await text('.forge-stage b'),/进化成功/);
   await p.locator('.forge-step[data-do="forge:7"]').tap();
   await click('forge:trial');
@@ -147,7 +170,7 @@ async function test(browser) {
     await press('medal');
     await phase('confirm');
     assert.match(await text('.trial-price'),/原价\s*20\s*实付\s*10\s*余额\s*\d+/);
-    for (const [w,h] of [[320,568],[568,320],[812,270],[390,844]]) await layout(w,h);
+    for (const [w,h] of [[320,568],[568,240],[568,320],[812,270],[390,844]]) await layout(w,h);
     await snap('half'+gold);
     await press('cancel');
     assert.equal((await save()).trialUsed,'');
@@ -176,7 +199,7 @@ async function test(browser) {
     }
   }
   assert.deepEqual(errors,[]);
-  console.log('武器试炼前置、八种尺寸、触摸和键盘、错题重来、连续答对、完美勋章、半价勋章、余额不足与刷新保存通过');
+  console.log('武器试炼前置、九种尺寸、触摸和键盘、错句练习、三连中、直达试招、完美和半价勋章、余额不足与刷新保存通过');
 }
 (async()=>{
   const browser = engine ? await webkit.launch(engine==='1'?{}:{executablePath:engine}) : await chromium.launch({channel:'chrome'});

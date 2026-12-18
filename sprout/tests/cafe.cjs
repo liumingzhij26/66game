@@ -30,6 +30,11 @@ async function check(browser) {
           // 按钮的透明伪元素会扩大热区，检查面板和实际文案，热区另用命中测试。
           if (el===sheet && (el.scrollWidth>el.clientWidth+2 || el.scrollHeight>el.clientHeight+2)) return true;
           if (el.dataset.cafe && el.scrollWidth>el.clientWidth+2) return true;
+          if ([568,874].includes(innerWidth) && innerWidth>innerHeight &&
+              el.matches('[data-cafe],[data-play=cafe],[data-play=invite],.pet-actions button')) {
+            for (const dy of [-21,21])
+              if (r.height<43.9 || document.elementFromPoint(r.x+r.width/2,r.y+r.height/2+dy)?.closest('button')!==el) return true;
+          }
           return el.matches('button') && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')!==el;
         }).map(el=>(el.className||el.dataset.cafe)+' '+[el.scrollHeight,el.clientHeight,el.scrollWidth,el.clientWidth].join('/'));
       });
@@ -55,9 +60,17 @@ async function check(browser) {
   await cafe('pet:cub');
   await cafe('order:candy');
   await layout('serve');
-  await cafe('pick:1');
-  assert.match(await p.locator('.cf-hint').innerText(),/还少 9/);
-  for(let n=0;n<12;n++) await cafe('deal');
+  await cafe('pick:5');
+  assert.match(await p.locator('.cf-hint').innerText(),/要 15 颗，还差 3/);
+  assert.equal(await p.locator('.cf-empty').count(),3);
+  assert.equal(await p.locator('.cf-tray svg').count(),12);
+  assert.equal(await p.locator('[data-cafe=pay]').count(),0);
+  await layout('short');
+  await cafe('deal');
+  await cafe('pick:3');
+  assert.match(await p.locator('.cf-hint').innerText(),/还剩 3/);
+  assert.deepEqual(await p.locator('.cf-tray b').allTextContents(),['3','3','3']);
+  for(let n=0;n<3;n++) await cafe('deal');
   assert.deepEqual(await p.locator('.cf-tray b').allTextContents(),['4','4','4']);
   assert.match(await p.locator('.cf-hint').innerText(),/12 ÷ 3 = 4/);
   await layout('ready');
@@ -73,13 +86,18 @@ async function check(browser) {
   assert.deepEqual(first.cafe.meals,{cub:1,prince:1,rex:1});
   assert.equal(await p.locator('.player-card b').innerText(),'3');
   await cafe('back');
+  assert.equal(await p.locator('.spirit-tile .cf-badge').count(),3);
+  await layout('memory');
+  await tap('[data-play=invite]');
+  assert.match(await p.locator('.cf-question').innerText(),/每只吃 4 颗莓果/);
+  await go('close');
   await go('close');
   await p.reload();
   await open();
   assert.deepEqual((await state()).cafe,first.cafe);
   await cafe('order:berry');
   await cafe('deal');
-  await cafe('pick:12');
+  await cafe('pick:10');
   await cafe('pay');
   assert.equal((await state()).stars,0);
   await cafe('menu');
@@ -99,8 +117,15 @@ async function check(browser) {
   await tap('#confirm');
   const restored = await state();
   for (const k of ['stars','gold','cafe','petBonds','facts']) assert.deepEqual(restored[k],first[k]);
-  await p.evaluate(()=>localStorage.setItem('starseed.v1',JSON.stringify({v:1,levels:{},facts:{},stars:3,autoFull:false,muted:true})));
+  await p.evaluate(()=>localStorage.setItem('starseed.v1',JSON.stringify({v:1,levels:{},facts:{},stars:3,
+    post:{orchard:{day:'2026-01-01',pet:'prince'}},autoFull:false,muted:true})));
   await p.reload();
+  await go('petHome');
+  await tap('[data-play=invite]');
+  assert.equal(await p.locator('.cf-basket svg').count(),12);
+  await go('close');
+  await go('close');
+  assert.equal((await state()).stars,3);
   await open();
   assert.equal(await p.locator('[data-cafe^="pet:"]:enabled').count(),1);
   await layout('solo');
@@ -112,7 +137,11 @@ async function check(browser) {
   assert.match(await p.locator('.cf-question').innerText(),/平均分成 3 盘/);
   await cafe('pick:4');
   await cafe('pay');
-  assert.deepEqual((await state()).cafe,{spent:3,meals:{prince:1}});
+  assert.deepEqual((await state()).cafe,{spent:3,meals:{prince:1},last:{prince:{kind:'candy',groups:3,each:4}}});
+  await cafe('back');
+  await go('close');
+  await go('start');
+  await p.locator('.pet-target .cf-badge').waitFor();
   assert.deepEqual(errors,[]);
   assert.deepEqual(bad,[]);
   console.log('食堂 9 种尺寸、两类套餐、手分、直接回答、领取贴纸、取消、余额不足和读档通过。');

@@ -214,7 +214,11 @@
       rhythm = 0,
       counterInput = 0,
       auto = false,
+      finishArmed = false,
+      heldLast = false,
       won = false;
+    // 小芽继续躲招。只在最后一次真正的反击窗口接收新的按键，挡掉早先的飞弹和连击。
+    const waitingForChild = m => boss && auto && m?.hp === 1 && options.myFinish?.();
     function setForm(id) {
       s.form = forms.has(id) && !rehearsal ? id : '';
       s.shield = s.rainShield || s.dreamShield || (!shieldSpent && enchanted(s.form, 'knight'));
@@ -1156,6 +1160,7 @@
       return true;
     }
     function impact(m, ball, power) {
+      if (waitingForChild(m) && (!finishArmed || m.cue !== 'open')) return;
       if (m.armored && !auto) {
         m.flash = 0.125;
         event('shell', m, m);
@@ -1169,7 +1174,7 @@
       if (boss) {
         if (rainStrike) {
           rainStrike = false;
-          options.strikeSpent?.();
+          options.strikeSpent?.(strike);
           if (strike) event('burst', m, m, ball.gear, { radius: 245 });
         }
         signal(m, 'guard');
@@ -1519,7 +1524,12 @@
       collect();
       // 辅助攻击只代按攻击键，沿用手动的伤害、冷却和碰撞。自动前进仍按原规则处理首领。
       const assist = !attack && !auto && !boss && options.controls?.autoAttack;
-      const autoCast = auto && (!boss || monsters[0].cue === 'open');
+      const last = waitingForChild(monsters[0]);
+      if (!last || monsters[0].cue !== 'open') finishArmed = false;
+      else if (attack && !heldLast) finishArmed = true;
+      heldLast = !!attack;
+      if (last && !finishArmed) attack = false;
+      const autoCast = auto && (!boss || (monsters[0].cue === 'open' && (!last || finishArmed)));
       if (boss && !auto && attack) armDefense(monsters[0]);
       // 首领前倾时记住孩子刚按下的攻击，等进入真实的触及范围再起手。
       const leader = boss && monsters[0], waiting = leader?.cue === 'open' && melee(s.gear);

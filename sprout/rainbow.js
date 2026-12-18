@@ -28,6 +28,16 @@
     if (!bridge && tier === 2 && a !== b && Math.random() < .5) return (a === 9 ? 8 : a + 1) * b;
     return answer + sign * gap * a;
   }
+  // 门旁只画这一次真正选过的分组。方框题的选项代表组数，普通题的选项代表总数。
+  function repair({ a, b, kind }, choice) {
+    if (kind === 'advanced' || choice === (kind === 'missing' ? b : a * b)) return null;
+    const cols = kind === 'missing' ? choice : choice / a;
+    if (Number.isInteger(cols) && cols >= 1 && cols <= 9) return { rows:a, cols:b, fromRows:a, fromCols:cols };
+    const rows = choice / b;
+    if (kind === 'calc' && Number.isInteger(rows) && rows >= 1 && rows <= 9)
+      return { rows:a, cols:b, fromRows:rows, fromCols:b };
+    return null;
+  }
   function gate(run, i, correct, other, slow) {
     const q = question(run, i);
     const island = chapterOf(run);
@@ -130,5 +140,5 @@
     }
     return { fresh, result, prize, combo, win, slot, choice, hinted, guided };
   }
-  window.SproutRainbow = { places, prepare, question, restore, settle };
+  window.SproutRainbow = { places, prepare, question, restore, settle, repair };
 })();

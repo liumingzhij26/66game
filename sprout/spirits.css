@@ -349,3 +349,76 @@
 @media (orientation:landscape) and (max-height:460px) {
   .spirit-footer [data-play=cafe]::after {position:absolute;content:'';inset:-.36em}
 }
+
+/* 火龙身旁的餐厅徽章随伙伴移动，完全不参与命中。 */
+.spirit-tile {position:relative}
+.spirit-tile .cf-badge, .cf-badge, .spirit-tile[aria-pressed=true] .cf-badge {
+  --tier:#ffad7b; position:absolute;right:.08em;top:.1em;display:grid;place-items:center;
+  width:2.3em;height:2.3em;min-width:0;min-height:0;pointer-events:none;border-radius:50%;
+  background:linear-gradient(#fff9cd,var(--tier));border:.16em solid white;
+  box-shadow:0 .11em .15em #45244c66;transform:rotate(9deg);padding:0
+}
+.cf-badge[data-rank="2"] {--tier:#62e2c8!important}
+.cf-badge[data-rank="3"] {--tier:#ffc22c!important}
+.cf-badge svg {width:1.76em;height:1.76em}
+.cf-badge b {
+  position:absolute;bottom:-.27em;line-height:1.12;font-size:.8em;color:#ffcb1b;
+  text-shadow:1px 0 #aa531d,-1px 0 #aa531d,0 1px #aa531d,0 -1px #aa531d
+}
+.spirit-star .cf-badge {font-size:1.42em;right:5%;top:auto;bottom:8%}
+.field .pet-target .cf-badge {font-size:clamp(7px,1.1vw,14px);top:auto;bottom:4%;left:0}
+.spirit-footer [data-play=invite] {
+  border-radius:1.6em;padding:.16em .55em;gap:.28em;background:#d6f4ff;border:.12em solid white;
+  color:#175585;box-shadow:0 .14em #79b5d7;line-height:1.25;min-height:2.62em
+}
+.spirit-host {height:2em;width:2em}
+.spirit-footer [data-play=invite] svg {width:1.07em;height:1.07em;flex:none}
+.sheet.spirits button {touch-action:none}
+@media (orientation:portrait) {
+  .spirit-footer [data-play=invite] {font-size:.84em}
+  .spirit-host {display:none}
+  .spirit-star .cf-badge {font-size:.98em;right:0;bottom:1%}
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .sheet.spirits {
+    width:min(96vw,75em);height:95dvh;max-height:95dvh;display:grid;
+    grid-template-columns:43fr 55fr;grid-template-rows:40px minmax(0,1fr) 44px;
+    padding:2px 1em .83em;gap:.5em .94em;
+  }
+  .sheet.spirits > h2 {grid-area:1/1/2/-1;justify-self:center;font-size:max(15px,1.8em)}
+  .sheet.spirits .pet-volume,.sheet.spirits .spirit-heading button {top:4px;min-height:34px}
+  .sheet.spirits > .round {top:3px}
+  .spirit-body {display:contents}
+  .spirit-stage {
+    grid-area:2/1/-1/2;height:100%;padding:.47em .68em .75em;gap:.38em;
+    grid-template-rows:max(22px,2em) minmax(0,1fr) max(30px,3.22em) 44px;
+  }
+  .pet-actions button,.pet-replies button {font-size:max(11px,1.14em)}
+  .pet-actions,.pet-replies {gap:.43em}
+  .pet-replies {grid-template-columns:1fr 1fr 44px}
+  .pet-bubble {font-size:max(11px,1.12em);padding-block:.13em}
+  .pet-bond {font-size:max(10px,1em)}
+  .spirit-pack {grid-area:2/2/3/3;height:100%;gap:.24em}
+  .spirit-heading {height:0;overflow:hidden;padding:0!important}
+  .spirit-tiles {flex:1;min-height:0;grid-template-rows:repeat(2,minmax(0,1fr));gap:.62em}
+  .spirit-tile {grid-template-rows:minmax(0,1fr) 1.51em 1.62em;min-height:0;font-size:max(9px,1em)}
+  .spirit-face {min-height:0}
+  .spirit-footer {grid-area:3/2/-1/3;justify-content:center}
+  .spirits .spirit-footer button {min-height:44px;font-size:max(11px,1.08em)}
+  .spirit-footer [data-play=cafe]::after {display:none}
+  .spirit-footer [data-play=invite] {font-size:max(10px,1em)}
+  .spirit-footer .spirit-note {font-size:max(10px,1.06em);line-height:1.28}
+  .spirit-note span {display:block}
+  .spirit-host {display:none}
+}
+@media (orientation:landscape) and (max-height:310px) {
+  .spirit-tile {grid-template-rows:minmax(0,1fr) 1.52em;padding:.1em 0 .2em}
+  .spirit-tile span:not(.cf-badge) {display:none}
+  .spirit-tile:disabled:not([aria-pressed]) strong {display:none}
+  .spirit-tile:disabled:not([aria-pressed]) span {display:flex;font-size:1.06em}
+  .pet-bubble {margin-bottom:.16em}
+  .spirit-caption h3 {font-size:1.66em}
+  .spirit-footer [data-play=invite] svg {display:none}
+  .spirit-footer [data-play=invite] {padding:.12em .36em}
+  .pet-actions :is(svg,img.icon) {width:1.11em;height:1.11em}
+}

@@ -142,7 +142,7 @@ async function play(browser) {
   await act('journal');await snap('summary');
   assert.equal(await page.locator('.story-line').count(),5);
   await act('lookFriends');await wait('.atlas');await act('close');await wait('.journal-sheet');await act('close');
-  await act('detour');await wait('.vault');await act('close');
+  await act('journal');await act('detour');await wait('.vault');await act('close');
   await act('home');await act('more');await act('machines');
   assert.equal(await page.locator('.earned-stamp').count(),1);
   assert.deepEqual(errors,[]);

@@ -58,6 +58,8 @@ async function check(browser) {
   await home();
   let d = await state();
   assert.deepEqual(d.post.ready,['2x3']);
+  assert.equal(d.post.picked['2x3'],'2026-12-15');
+  assert.deepEqual(d.post.typed,{});
   assert.ok(d.post.math);
   assert.deepEqual(d.post.stamps,[]);
   let forms=0,previews=0;
@@ -81,6 +83,7 @@ async function check(browser) {
         assert.equal(await p.locator('.pad-value').innerText(),before.warmup.digits);
         await tap('digit:ok');
         assert.deepEqual((await state()).post.shiny,['2x3']);
+        assert.equal((await state()).post.typed['2x3'],'2026-12-16');
         assert.equal((await state()).stars,before.stars+3);
         await p.reload();
         await tap('warmup');
@@ -88,6 +91,14 @@ async function check(browser) {
         await home();
         assert.equal((await state()).stars,before.stars+3);
         assert.equal((await state()).trialDay,'2026-12-16');
+        await tap('report');
+        await tap('recall');
+        const example = await p.locator('.post-example').innerText();
+        assert.match(example,/2 × 3/);
+        assert.match(example,/独立选对\s*2026-12-15/);
+        assert.match(example,/隔天自己输对\s*2026-12-16/);
+        await tap('close');
+        await tap('close');
         await tap('mail');
         await tap('handMail');
         await p.keyboard.press(String((await q()).answer));
