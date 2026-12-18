@@ -300,6 +300,14 @@ https://github.com/user-attachments/assets/e5ec16ef-297f-4dd7-9fe1-a6c425f335df
 
 [打开本地视频（MP4，720p）](sprout/preview/远程武器实战.mp4)
 
+### BOSS 实战演示
+
+**第 9-3 关，三场首领战集锦，约 20 秒，含游戏原声。** 先跳过金羽狮鹫的冲撞和震波。第 7 秒看蝶翼星剑弹回熔岩龙王的三颗飞弹，紧接着换雷面神锤击碎震波。最后躲开寒冰翼龙的俯冲，等「反击」亮起，用飞龙吐息收尾。
+
+https://github.com/user-attachments/assets/9a733c98-36e9-4368-af74-bfad710a168b
+
+[打开本地视频（MP4，720p）](sprout/preview/首领战实录.mp4)
+
 ### 远程武器怎么选
 
 | 想试试什么 | 在工坊里选哪一把 |
