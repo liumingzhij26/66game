@@ -60,13 +60,14 @@
 .orbit-status .icon { width: 1.62em; height:1.18em }
 .orbit-track { width:100%; height:100%; position: relative }
 .orbit-track > svg { position: absolute; width: 100%; height:100%; overflow:visible }
-.orbit-track path { fill:none; stroke: #0b235d8f; stroke-width:2; stroke-linejoin:round; stroke-linecap:round }
-.orbit-track path + path { stroke:#fff7bf; stroke-width:.72 }
+.orbit-track > svg path { fill:none; stroke: #0b235d8f; stroke-width:2; stroke-linejoin:round; stroke-linecap:round }
+.orbit-track > svg path + path { stroke:#fff7bf; stroke-width:.72 }
 .orbit-stop {
   margin-left: -9%;
   margin-top: -4.45em;
   width: 18%;
   height: 8.9em;
+  max-height: 44%;
   position: absolute;
   isolation:isolate;
   display:flex;
@@ -125,6 +126,7 @@
 .orbit-stop[aria-pressed=true]::before {
   content:"";
   position:absolute;
+  pointer-events:none;
   width:110%;
   aspect-ratio:1;
   z-index:-1;
@@ -315,4 +317,54 @@
     top: max(calc(var(--safe-t) + var(--control) + 3em), 24vh);
     font-size: clamp(11px, min(1.45vw, 3.4vh), 20px);
   }
+}
+
+/* 九九篇里也能浏览星狮王国。锁标记的是关卡，岛屿和入口仍能点按。 */
+.map-links .kingdom-peek.btn, .kingdom-seal {
+  display:inline-flex; align-items:center; justify-content:center; gap:.36em;
+  background:linear-gradient(#586bc8,#343e94);
+  color:white; border:.16em solid #fff; border-radius:2em;
+  box-shadow:inset 0 -.15em #27347c,0 .18em #192c70,0 .28em .46em #16377365;
+  padding:.42em .68em .53em; white-space:nowrap;
+}
+.kingdom-peek svg:first-child, .kingdom-seal svg {color:#ffdf66;width:1.16em;height:1.16em}
+.kingdom-peek svg:last-child {width:.94em;height:.94em}
+.kingdom-peek span {color:#fff19b;font-size:.9em}
+.kingdom-seal {
+  font-size:clamp(12px,min(1.67vw,3.6vh),24px); padding:.36em .88em;
+  background:#142a65d6; border:.09em solid #98caff; box-shadow:none;
+}
+.map-links .starcounter {position:absolute;left:calc(var(--control) + .73em)}
+.stage-select .advanced-lock {color:#304584;background:#e1ebff;box-shadow:inset 0 -.14em #c6d7f2;white-space:nowrap}
+.orbit-preview .orbit-stop.sealed:not([aria-pressed=true]) .orbit-isle {
+  filter:saturate(.86) brightness(.91) drop-shadow(0 .24em .12em #14265783);
+}
+.orbit-preview .orbit-stop.sealed i {background:#243474;color:#ffe695}
+.orbit-preview .orbit-stop[aria-pressed=true] i {background:#56318b;border-color:#ffe079}
+.orbit-unlock {
+  width:83%; display:grid; gap:.31em; padding:.58em .88em; line-height:1.24;
+  background:#fff1c7; color:#744316; border:.1em solid #ffcf70; border-radius:1em;
+}
+.orbit-unlock span {display:flex;justify-content:space-between;font-size:.9em}
+.orbit-unlock strong {color:#ad4910;font-size:1.05em}
+.orbit-unlock progress {
+  display:block; width:100%; height:.7em; border:0; border-radius:1em; overflow:hidden;
+  appearance:none; -webkit-appearance:none; background:#e1c595;
+}
+.orbit-unlock progress::-webkit-progress-bar {background:#e1c595}
+.orbit-unlock progress::-webkit-progress-value {background:linear-gradient(#54e8cb,#0aad9b);border-radius:1em}
+.orbit-unlock progress::-moz-progress-bar {background:linear-gradient(#54e8cb,#0aad9b);border-radius:1em}
+@media(max-width:660px) {
+  .map-links .kingdom-peek.btn {gap:.26em;min-height:38px}
+  .map .sub h1 {font-size:clamp(16px,4.3vw,24px);width:auto;left:22%}
+}
+@media(max-width:480px) {
+  .map-links .kingdom-peek.btn {display:grid;grid-template-columns:auto auto auto;gap:0 .28em;line-height:1.08;padding:.33em .64em .46em}
+  .kingdom-peek svg {grid-row:1/3}
+  .kingdom-peek svg:last-child {grid-column:3}
+  .kingdom-peek span {grid-column:2}
+  .map .sub h1 {left:19%;font-size:5.1vw}
+}
+@media(max-aspect-ratio:6/5) {
+  .orbit-unlock {width:90%;padding:.54em .65em}
 }

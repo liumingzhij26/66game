@@ -39,6 +39,26 @@ async function play(browser) {
     el.click();
   },sel);
   const hit = id => click('[data-do="'+id+'"]');
+  const resize = async (width,height) => {
+    await page.setViewportSize({width,height});
+    await page.waitForFunction(([w,h]) => innerWidth===w && innerHeight===h &&
+      document.getElementById('app').clientHeight===h, [width,height], {polling:20});
+  };
+  const checkMapButtons = async selector => {
+    for (const [width,height] of [[320,568],[492,233],[1280,720],[874,358]]) {
+      await resize(width,height);
+      // 窄屏按原有布局隐藏星星统计，只检查正在显示的按钮。
+      const blocked = await page.locator(selector + ':visible').evaluateAll(buttons => {
+        const rects = buttons.map(b => b.getBoundingClientRect());
+        return buttons.filter((button,i) => {
+          const r = rects[i];
+          return !button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)) ||
+            rects.some((o,j) => i!==j && r.left<o.right && o.left<r.right && r.top<o.bottom && o.top<r.bottom);
+        }).map(b => b.dataset.do);
+      });
+      assert.deepEqual(blocked, [], '地图按钮应能独立点按 '+width+'×'+height);
+    }
+  };
   const lab = id => click('[data-lab="'+id+'"]');
   const wait = s => page.waitForFunction(s => !!document.querySelector(s),s,{polling:15});
   const ready = () => wait('[data-do="auto"][aria-pressed=true],.starlab');
@@ -57,8 +77,36 @@ async function play(browser) {
   await hit('skipIntro');
   await hit('map');
   assert.equal(await page.locator('[data-do=kingdom]').count(),0);
+  // 九九篇还差最后一关。地图和选岛面板都能预览，但不能进入进阶玩法。
+  const beforePreview = await read();
+  const preview = '.kingdom .orbit-preview';
+  const gatedActions = '[data-do^="voyage:"],[data-do^="switchStar:"],[data-do=screening],[data-do=lionPet]';
+  await checkMapButtons('.map button');
+  await click('.map [data-do=previewKingdom]');
+  assert.equal(await page.locator(preview + ' .orbit-stop.sealed').count(),10);
+  await checkMapButtons('.kingdom button');
+  assert.match(await page.locator('.kingdom').innerText(),/9\s*×\s*19/);
+  assert.equal(await page.locator('.kingdom-seal').innerText(),'未解锁');
+  assert.equal(await page.locator('.orbit-unlock progress').getAttribute('value'),'26');
+  assert.match(await page.locator('.orbit-unlock').innerText(),/再过 1 关/);
+  assert.equal(await page.locator(gatedActions).count(),0);
+  for (let b=10; b<=19; b++) {
+    await hit('selectStar:' + b);
+    assert.equal(await page.locator(preview + ' .orbit-stop[aria-pressed=true]').getAttribute('data-do'),'selectStar:' + b);
+    assert.equal(await page.locator(gatedActions).count(),0,'预览 ×' + b + ' 不能提前开放进阶玩法');
+  }
+  assert.equal(await page.locator('.orbit-trip h2').innerText(),'日耀王座');
+  assert.match(await page.locator('.orbit-detail').innerText(),/星狮父子接力[\s\S]*9 × 19/);
+  await snap('kingdom-preview');
+  await hit('map');
   await hit('island:9');
   assert.match(await page.locator('.advanced-lock').innerText(), /9 × 19.*27/);
+  await click('.stage-select [data-do=previewKingdom]');
+  assert.equal(await page.locator(preview + ' .orbit-stop.sealed').count(),10);
+  assert.equal(await page.locator(gatedActions).count(),0);
+  await hit('map');
+  assert.deepEqual(await read(),beforePreview,'预览和返回不改变存档');
+  await hit('island:9');
   await hit('level:27');
   await ready();
   for (let i=0;i<5;i++){
@@ -84,9 +132,7 @@ async function play(browser) {
   const old = await read();
   assert.equal(Object.keys(old.levels).length,27);
   for(const [width,height] of [[320,568],[568,320],[874,358]]) {
-    await page.setViewportSize({width,height});
-    await page.waitForFunction(([w,h]) => innerWidth===w && innerHeight===h &&
-      document.getElementById('app').clientHeight===h, [width,height], {polling:20});
+    await resize(width,height);
     const inside = await page.evaluate(() => {
       const result=document.querySelector('.journal-result');
       const button=result.querySelector('[data-do=kingdom]');
@@ -99,10 +145,12 @@ async function play(browser) {
     assert.ok(inside,'旧版通关页需要完整显示进阶入口 '+width);
   }
   await hit('kingdom');
+  assert.equal(await page.locator(preview + ',[data-do=previewKingdom]').count(),0);
   assert.equal(await page.locator('.orbit-stop.sealed').count(),9);
+  assert.equal(await page.locator('[data-do="voyage:10"]:enabled').count(),1);
   await hit('selectStar:19');
   assert.equal(await page.locator('[data-do="voyage:19"]').count(),0);
-  console.log('通过 26 关、最后一战前的门锁与最后一战后解锁');
+  console.log('通过 26 关预览十座岛、存档保护及最后一战后解锁');
   await hit('screening');
   await hit('reel:19');
   await hit('watch:199');

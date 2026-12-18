@@ -111,7 +111,14 @@ button {
     filter 0.18s,
     transform 0.2s cubic-bezier(0.3, 0.8, 0.3, 2),
     box-shadow 0.15s;
-  touch-action: manipulation;
+  touch-action: none;
+}
+/* 固定界面不交给浏览器拖动。长列表仍允许从按钮上起手纵向滚动。 */
+:where(.sheet, .handbook, .weak-list, .result) button {
+  touch-action: pan-y;
+}
+.sheet:is(.forge,.machine-panel,.practice-yard,.dojo,.quest-panel,.vault,.quick-prize) button {
+  touch-action: none;
 }
 button:focus-visible {
   outline: 4px solid #ff9515;
@@ -125,10 +132,13 @@ button:disabled {
     filter: brightness(1.06);
     transform: translateY(-3px) scale(1.04);
   }
+  button:enabled:active {
+    transform: translateY(3px) scale(0.975);
+  }
 }
-button:enabled:active {
-  transform: translateY(3px) scale(0.975);
-  filter: brightness(0.97);
+/* 手机按下只改变亮度，避免按钮边缘在手指下面挪走。 */
+button:enabled:active, button.touched {
+  filter: brightness(0.92);
 }
 h1,
 h2,
@@ -348,6 +358,23 @@ svg {
 }
 .round svg {
   margin-bottom: 0.06em;
+}
+/* 扩大实际触点，不挤压标题和图标。并排按钮只用两侧各自的一半留白。 */
+@media (any-pointer: coarse) {
+  .tools > .round::after, .sheet > .round[data-do="close"]::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, 50% - 22px);
+  }
+  .tools > .round::after {
+    inset-inline: clamp(-.34em, 50% - 22px, 0px);
+  }
+  .sheet > .round[data-do="close"]::after {
+    /* 沿弹窗右边界向内扩展，不能把滚动区域撑宽。 */
+    right: clamp(-.5em, 50% - 22px, 0px);
+    left: auto;
+    width: max(100%, 44px);
+  }
 }
 .round[aria-pressed='true'] {
   background: linear-gradient(#fff9c2, #ffc552);
@@ -1259,7 +1286,7 @@ svg {
 }
 @media (max-aspect-ratio: 115/100) {
   .route {
-    width: 85vw;
+    width: 91vw;
     height: min(72vh, 124vw);
     font-size: min(2.35vw, 2.1vh);
   }
@@ -1267,9 +1294,9 @@ svg {
     font-size: 1.3em;
   }
   .island {
-    width: 12em;
+    width: 11em;
     height: 11.5em;
-    margin-left: -6em;
+    margin-left: -5.5em;
     margin-top: -5.75em;
   }
 }
@@ -1301,6 +1328,10 @@ svg {
   .stage-select .island-large {
     height: 6em;
   }
+}
+/* 横屏浏览器的工具栏占去较多高度时，避开足迹和进阶地图入口。 */
+@media (max-height: 308px) and (orientation: landscape) {
+  .route { top: 57.5%; height: 72vh; }
 }
 /* Multiplication book */
 .book-wrap {
@@ -7037,13 +7068,14 @@ html:fullscreen #app { height:100% }
 .orbit-status .icon { width: 1.62em; height:1.18em }
 .orbit-track { width:100%; height:100%; position: relative }
 .orbit-track > svg { position: absolute; width: 100%; height:100%; overflow:visible }
-.orbit-track path { fill:none; stroke: #0b235d8f; stroke-width:2; stroke-linejoin:round; stroke-linecap:round }
-.orbit-track path + path { stroke:#fff7bf; stroke-width:.72 }
+.orbit-track > svg path { fill:none; stroke: #0b235d8f; stroke-width:2; stroke-linejoin:round; stroke-linecap:round }
+.orbit-track > svg path + path { stroke:#fff7bf; stroke-width:.72 }
 .orbit-stop {
   margin-left: -9%;
   margin-top: -4.45em;
   width: 18%;
   height: 8.9em;
+  max-height: 44%;
   position: absolute;
   isolation:isolate;
   display:flex;
@@ -7102,6 +7134,7 @@ html:fullscreen #app { height:100% }
 .orbit-stop[aria-pressed=true]::before {
   content:"";
   position:absolute;
+  pointer-events:none;
   width:110%;
   aspect-ratio:1;
   z-index:-1;
@@ -7292,6 +7325,56 @@ html:fullscreen #app { height:100% }
     top: max(calc(var(--safe-t) + var(--control) + 3em), 24vh);
     font-size: clamp(11px, min(1.45vw, 3.4vh), 20px);
   }
+}
+
+/* 九九篇里也能浏览星狮王国。锁标记的是关卡，岛屿和入口仍能点按。 */
+.map-links .kingdom-peek.btn, .kingdom-seal {
+  display:inline-flex; align-items:center; justify-content:center; gap:.36em;
+  background:linear-gradient(#586bc8,#343e94);
+  color:white; border:.16em solid #fff; border-radius:2em;
+  box-shadow:inset 0 -.15em #27347c,0 .18em #192c70,0 .28em .46em #16377365;
+  padding:.42em .68em .53em; white-space:nowrap;
+}
+.kingdom-peek svg:first-child, .kingdom-seal svg {color:#ffdf66;width:1.16em;height:1.16em}
+.kingdom-peek svg:last-child {width:.94em;height:.94em}
+.kingdom-peek span {color:#fff19b;font-size:.9em}
+.kingdom-seal {
+  font-size:clamp(12px,min(1.67vw,3.6vh),24px); padding:.36em .88em;
+  background:#142a65d6; border:.09em solid #98caff; box-shadow:none;
+}
+.map-links .starcounter {position:absolute;left:calc(var(--control) + .73em)}
+.stage-select .advanced-lock {color:#304584;background:#e1ebff;box-shadow:inset 0 -.14em #c6d7f2;white-space:nowrap}
+.orbit-preview .orbit-stop.sealed:not([aria-pressed=true]) .orbit-isle {
+  filter:saturate(.86) brightness(.91) drop-shadow(0 .24em .12em #14265783);
+}
+.orbit-preview .orbit-stop.sealed i {background:#243474;color:#ffe695}
+.orbit-preview .orbit-stop[aria-pressed=true] i {background:#56318b;border-color:#ffe079}
+.orbit-unlock {
+  width:83%; display:grid; gap:.31em; padding:.58em .88em; line-height:1.24;
+  background:#fff1c7; color:#744316; border:.1em solid #ffcf70; border-radius:1em;
+}
+.orbit-unlock span {display:flex;justify-content:space-between;font-size:.9em}
+.orbit-unlock strong {color:#ad4910;font-size:1.05em}
+.orbit-unlock progress {
+  display:block; width:100%; height:.7em; border:0; border-radius:1em; overflow:hidden;
+  appearance:none; -webkit-appearance:none; background:#e1c595;
+}
+.orbit-unlock progress::-webkit-progress-bar {background:#e1c595}
+.orbit-unlock progress::-webkit-progress-value {background:linear-gradient(#54e8cb,#0aad9b);border-radius:1em}
+.orbit-unlock progress::-moz-progress-bar {background:linear-gradient(#54e8cb,#0aad9b);border-radius:1em}
+@media(max-width:660px) {
+  .map-links .kingdom-peek.btn {gap:.26em;min-height:38px}
+  .map .sub h1 {font-size:clamp(16px,4.3vw,24px);width:auto;left:22%}
+}
+@media(max-width:480px) {
+  .map-links .kingdom-peek.btn {display:grid;grid-template-columns:auto auto auto;gap:0 .28em;line-height:1.08;padding:.33em .64em .46em}
+  .kingdom-peek svg {grid-row:1/3}
+  .kingdom-peek svg:last-child {grid-column:3}
+  .kingdom-peek span {grid-column:2}
+  .map .sub h1 {left:19%;font-size:5.1vw}
+}
+@media(max-aspect-ratio:6/5) {
+  .orbit-unlock {width:90%;padding:.54em .65em}
 }
 </style>
 <style>/* 进阶演示按游戏容器排版，横竖屏切换时沿用当前这一步。 */
@@ -8214,13 +8297,26 @@ html:fullscreen #app { height:100% }
   .paw-target {right:0;top:41%;width:3.8em}
 }
 @media (orientation:landscape) and (max-height:460px) {
+  .sheet.spirits {max-height:96dvh;padding-bottom:.72em}
+  .sheet.spirits > h2 {min-height:24px}
   .sheet.spirits > .round {top:.33em}
-  .pet-volume {top:.55em;font-size:1.12em}
+  /* 短横屏上把休息和出战放在关闭键左边，避免上下两个按钮共用一块触区。 */
+  .spirit-heading button {
+    position:absolute;right:calc(44px + .77em);top:.42em;
+    font-size:max(11px,.95em);min-height:max(28px,2.3em);white-space:nowrap;
+  }
+  .spirit-heading button::before, .pet-volume::before {content:'';position:absolute;inset:-3px}
+  .pet-volume {top:.34em;font-size:max(11px,1.12em);min-height:max(28px,2.15em)}
+  .spirit-stage {grid-template-rows:max(21px,1.94em) minmax(0,1fr) max(28px,3.38em) max(27px,2.85em)}
+  .pet-bond {position:relative;min-height:22px}
   .pet-bubble {font-size:1.15em;padding:.24em .54em}
   .pet-actions button,.pet-replies button {font-size:1.12em}
   .spirit-caption h3 {font-size:1.43em}
   .spirit-tile:disabled:not([aria-pressed]) span {font-size:1em}
   .spirits .spirit-note {font-size:1.1em}
+  /* 随行灵宠优先于方向键外围的透明补边，实际按键和工具仍优先于灵宠。 */
+  .field .pet-target, .field .control-bar :is(.hold,.guide),
+  .field :is(.buffs,.magic-dock,.secret-door) {z-index:1}
 }
 .field .pet-target {
   position:absolute;left:0;top:0;border-radius:50%;transition:none;
@@ -8370,7 +8466,7 @@ html:fullscreen #app { height:100% }
 }
 
 /* 横屏把灵宠放到题卡左侧，和整张卡一起居中。背景层保留对超高题目的滚动支持。 */
-@media (min-width:520px) and (min-aspect-ratio:7/5), (min-width:780px) and (orientation:landscape) {
+@media (min-width:460px) and (min-aspect-ratio:7/5), (min-width:780px) and (orientation:landscape) {
   .shade:has(.quiz:not(.correct) .pet-call) {
     padding-inline:max(1em,env(safe-area-inset-left)) max(1em,env(safe-area-inset-right));
   }
@@ -8401,7 +8497,7 @@ html:fullscreen #app { height:100% }
 }
 
 /* 竖屏或窄窗口下，灵宠与题目标题共用独立一行，题干、选项仍占整行。 */
-@media (max-width:519px), (max-width:779px) and (max-aspect-ratio:7/5), (orientation:portrait) {
+@media (max-width:459px), (max-width:779px) and (max-aspect-ratio:7/5), (orientation:portrait) {
   .quiz:not(.correct):has(.pet-call) {
     --pet-text:clamp(12px,3.65vw,17px);
     display:grid; grid-template-columns:auto minmax(0,1fr) 2.45em;
@@ -8426,7 +8522,7 @@ html:fullscreen #app { height:100% }
   }
   .quiz:not(.correct):has(.pet-call) .problem { grid-area:3 / 1 / 4 / -1; margin-top:.75em }
 }
-@media (orientation:landscape) and (max-width:519px),
+@media (orientation:landscape) and (max-width:459px),
   (orientation:landscape) and (max-width:779px) and (max-aspect-ratio:7/5) {
   .quiz:not(.correct) .q-progress .pet-call img.icon { height:3.4em; width:3.4em }
   .quiz:not(.correct):has(.pet-call) { --pet-text:clamp(12px,4.2dvh,17px); padding-top:.35em }
@@ -8982,7 +9078,7 @@ html:fullscreen #app { height:100% }
 <style>/* 场地的天空和操作区保留，安全路段替换为一座会随题目变化的星桥。 */
 .in-rescue :is(#world,.buffs,.magic-dock,.secret-door,.guide,.encounter,.rg-result,.play-rotate,.lab-lesson),
 #view:has(.in-rescue) ~ #notice { visibility:hidden }
-.in-rescue .control-bar [data-do=attack] { visibility:hidden }
+.in-rescue .control-bar :is(.move,[data-do=attack]) { visibility:hidden }
 .in-rescue .control-bar [data-do=jump] {
   opacity:1; outline:.095em solid #fffba4; filter:drop-shadow(0 0 .32em #fff38f);
 }
@@ -9166,9 +9262,6 @@ html:fullscreen #app { height:100% }
 }
 @media (orientation:landscape) {
   .in-rescue :is(.adventure-stats,.tools .starcounter) { visibility:hidden }
-}
-@media (orientation:landscape) and (max-width:700px) {
-  .in-rescue .control-bar .move { visibility:hidden }
 }
 @media (orientation:portrait) {
   .in-rescue .life-board { visibility:hidden }
@@ -9525,6 +9618,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <script>
 // 内置浏览器可能忽略 viewport 的缩放限制。保留游戏自己的多点按键和长面板滚动。
 (() => {
+  'use strict';
   const app = document.getElementById('app');
   const prevent = event => { if (event.cancelable) event.preventDefault(); };
   const options = { passive: false };
@@ -9534,13 +9628,78 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   app.addEventListener('wheel', event => {
     if (event.ctrlKey) prevent(event);
   }, options);
-  app.addEventListener('touchmove', event => {
-    if (event.touches.length === 1) {
-      const panel = event.target.closest('.sheet, .handbook, .weak-list, .result');
-      if (panel && panel.scrollHeight > panel.clientHeight && getComputedStyle(panel).overflowY === 'auto') return;
+
+  function scrollPanel(target) {
+    // 矮横屏有些题卡由外层遮罩负责滚动，优先使用实际可滚动的最近一层。
+    const panels = '.sheet, .handbook, .weak-list, .result, .shade';
+    for (let el = target.closest(panels); el; el = el.parentElement?.closest(panels)) {
+      if (el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY === 'auto') return el;
     }
+    return null;
+  }
+
+  // 手机轻点时手指可能滑动几毫米，或另一只手还按着方向键。此时浏览器常常不发 click。
+  // 只跟踪一个普通按钮。按住连发、拖动灵宠、选门等已有独立的指针处理。
+  const pad = '.control-bar .move, .control-bar .actions';
+  const dedicated = '.hold, .dojo-jump, .spirit-star, [data-lane]';
+  const drift = 20;
+  let press;
+  function reset() {
+    press?.button.classList.remove('touched');
+    press = null;
+  }
+  function within(touch) {
+    return Math.hypot(touch.clientX - press.x, touch.clientY - press.y) <= drift;
+  }
+  app.addEventListener('touchstart', event => {
+    const fingers = Array.from(event.touches).filter(t => !t.target.closest(pad));
+    if (fingers.length !== 1) return reset();
+    const t = fingers[0];
+    // 第二根手指落在操作区时，不能让之前已拖出取消的按钮重新生效。
+    if (!Array.from(event.changedTouches).some(change => change.identifier === t.identifier)) {
+      if (press?.id === t.identifier) press.multi = true;
+      return;
+    }
+    reset();
+    // 整座星桥都是同一个修桥操作，滑过相邻的星柱也算点在桥上。
+    const button = t.target.closest('.star-rescue:not([data-result]) .sr-span') || t.target.closest('button:enabled');
+    if (!button || button.matches(dedicated) || event.defaultPrevented) return;
+    const panel = scrollPanel(button);
+    press = { button, id:t.identifier, x:t.clientX, y:t.clientY, panel,
+      top:panel?.scrollTop, multi:event.touches.length > 1, moved:false };
+    button.classList.add('touched');
+  }, { passive:true });
+
+  app.addEventListener('touchmove', event => {
+    if (press) {
+      const t = Array.from(event.changedTouches).find(t => t.identifier === press.id);
+      if (t) {
+        if (!within(t)) reset();
+        else press.moved = true;
+      }
+    }
+    if (event.touches.length === 1 && scrollPanel(event.target)) return;
     prevent(event);
   }, options);
+
+  app.addEventListener('touchend', event => {
+    if (!press) return;
+    const t = Array.from(event.changedTouches).find(t => t.identifier === press.id);
+    if (!t) return;
+    const {button, panel, top, moved, multi} = press;
+    const hit = within(t) && button.isConnected && !button.disabled && panel?.scrollTop === top &&
+      button.contains(document.elementFromPoint(t.clientX, t.clientY));
+    reset();
+    // 原地轻点保留浏览器原生点击（含文件选择和全屏）。只在需要补偿时接管松手，
+    // 同步取消兼容点击，避免一次点按打开两层弹窗或重复购买。
+    if (!event.cancelable || event.defaultPrevented || (!moved && !multi)) return;
+    event.preventDefault();
+    if (hit) button.click();
+  }, options);
+  app.addEventListener('touchcancel', reset);
+  window.addEventListener('blur', reset);
+  window.addEventListener('resize', reset);
+  document.addEventListener('visibilitychange', reset);
 })();
 
 </script>
@@ -24448,7 +24607,9 @@ window.SproutKingdom = (() => {
   ].map(([n, a, title], i) => ({ n, a, title, b: 10 + i, island: Math.ceil(n / 3) }));
   const valid = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
   const route = b => valid(b, 10, 19) ? routes[b - 10] : null;
-  const unlocked = levels => Array.from({ length: 27 }, (_, i) => i + 1).every(n => valid(levels?.[n], 1, 3));
+  const mainLevels = Array.from({ length: 27 }, (_, i) => i + 1);
+  const completed = levels => mainLevels.filter(n => valid(levels?.[n], 1, 3)).length;
+  const unlocked = levels => completed(levels) === mainLevels.length;
   const blank = () => ({ cleared: 0, seen: [], companion: false, princePaid: 0 });
   const code = (a, b) => b * 10 + a;
   const validCode = key => valid(key, 101, 199) && key % 10 !== 0;
@@ -24489,26 +24650,31 @@ window.SproutKingdom = (() => {
   }
 
   // 星路只放十个可点的岛，徽章、连线和锁的位置均跟随同一组坐标。
-  const points = [[10,32],[30,21],[50,31],[70,20],[90,30],[90,72],[70,81],[50,70],[30,80],[10,70]];
+  // 上下两排至少隔开 46%，给岛名和手指留出空隙。
+  const points = [[10,29],[30,21],[50,29],[70,20],[90,29],[90,75],[70,81],[50,75],[30,80],[10,75]];
   function chart(data, selected, ui) {
     const { art, btn, svg, header, dust } = ui;
     const k = data.kingdom, cp = data.voyage;
+    const preview = !unlocked(data.levels);
     const line = points.map(([x, y], i) => (i ? 'L' : 'M') + x + ' ' + y).join(' ');
     const stops = routes.map(({ b, title, island }, i) => {
-      const [x, y] = points[i], lock = b > next(k), done = cleared(k, b);
+      const [x, y] = points[i], lock = preview || b > next(k), done = cleared(k, b);
       const state = lock ? '未解锁' : cp?.chapter === b ? '继续' : done ? '已通关' : '出发';
       const badge = lock ? svg('lock') : cp?.chapter === b ? svg('play') : done ? svg('check') : art('star');
       return btn('selectStar:' + b, art(i === 9 ? 'crown' : 'isle' + island, 'orbit-isle') +
         (window.StarTrail?.stamp(data.trail,b,true) || '') + '<span>× ' + b + '</span><i>' + badge + '</i>', 'orbit-stop' + (lock ? ' sealed' : done ? ' lit' : ''),
-        title + ' × ' + b + '，' + state, 'style="left:' + x + '%;top:' + y + '%" aria-pressed="' +
-        (selected === b) + '" aria-disabled="' + lock + '"');
+        (preview ? '预览' : '') + title + ' × ' + b + '，' + state, 'style="left:' + x + '%;top:' + y + '%" aria-pressed="' +
+        (selected === b) + '" aria-disabled="' + (lock && !preview) + '"');
     }).join('');
-    const cinema = btn('screening', art('book') + '乘法放映室', 'btn cinema-link');
-    const goal = k.cleared === 10 ? btn('lionPet', icon('cub') + (k.companion ? '让王子休息' : '带上王子'),
+    const cinema = preview ? '<span class="kingdom-seal">' + svg('lock') + '未解锁</span>' :
+      btn('screening', art('book') + '乘法放映室', 'btn cinema-link');
+    const goal = preview ? '<span>点点小岛，看看谁在守关！</span>' :
+      k.cleared === 10 ? btn('lionPet', icon('cub') + (k.companion ? '让王子休息' : '带上王子'),
       'btn pet-link', '', 'aria-pressed="' + k.companion + '"') : '<span>全部通关，和小星王子做伙伴！</span>';
     return art('night', 'sky') + dust(50) + header('星狮王国', 'map', cinema) +
-      '<div class="orbit-layout"><section class="orbit-board"><div class="orbit-status"><b>9 × 19　进阶篇</b>' +
-      '<span>' + art('crown') + k.cleared + ' / 10</span></div><div class="orbit-track">' +
+      '<div class="orbit-layout' + (preview ? ' orbit-preview' : '') + '"><section class="orbit-board">' +
+      '<div class="orbit-status"><b>9 × 19　进阶篇</b><span>' + art('crown') +
+      (preview ? '地图预览' : k.cleared + ' / 10') + '</span></div><div class="orbit-track">' +
       '<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="' + line +
       '"/><path d="' + line + '" pathLength="100" stroke-dasharray=".65 1.5"/></svg>' +
       stops + '</div><div class="orbit-goal">' + goal + '</div></section>' +
@@ -24516,16 +24682,24 @@ window.SproutKingdom = (() => {
   }
   function detail(data, b, { art, btn, svg }) {
     const track = route(b), k = data.kingdom;
-    const current = data.voyage?.chapter === b;
     const pair = waves(b) === 2;
     const role = royal({ chapter: b });
+    const portrait = '<div class="orbit-portrait' + (pair ? ' duo' : '') + '">' + icon(pair ? 'king' : role, 'sun-lion') +
+      (pair ? icon('cub', 'little-lion') : '') + '<b>' + (pair ? '星狮父子接力' : name(role)) +
+      '</b></div><div class="orbit-trip"><h2>' + track.title + '</h2>';
+    const count = completed(data.levels), total = mainLevels.length;
+    if (count < total) {
+      return portrait + '<p>' + art('star') + '乘法星阵　' + track.a + ' × ' + b + '</p>' +
+        '<div class="orbit-unlock"><span>九九冒险 <b>' + count + ' / ' + total + ' 关</b></span>' +
+        '<progress aria-label="九九冒险通关进度" max="' + total + '" value="' + count + '"></progress>' +
+        '<strong>再过 ' + (total - count) + ' 关就能解锁！</strong></div></div>';
+    }
+    const current = data.voyage?.chapter === b;
     const go = current ? '继续冒险' : cleared(k, b) ? '再闯一次' : '出发';
     const a = current ? data.voyage.factor : factor(k, b);
     const hint = current && data.voyage.boss ? '继续第 ' + (data.voyage.wave + 1) + ' 战' :
       current && data.voyage.watched ? '星阵已经点亮' : '每关看一次，不用答题';
-    return '<div class="orbit-portrait' + (pair ? ' duo' : '') + '">' + icon(pair ? 'king' : role, 'sun-lion') +
-      (pair ? icon('cub', 'little-lion') : '') + '<b>' + (pair ? '星狮父子接力' : name(role)) +
-      '</b></div><div class="orbit-trip"><h2>' + track.title + '</h2><p>' + art('star') + '看动画　' + a +
+    return portrait + '<p>' + art('star') + '看动画　' + a +
       ' × ' + b + '</p><small>' + hint + '</small>' +
       btn('voyage:' + b, svg('play') + go, 'btn gold orbit-go') + '</div>';
   }
@@ -24934,40 +25108,6 @@ window.SproutKingdom = (() => {
   const { items, rank } = window.Charms;
   const melee = window.createBattle.melee;
   const range = id => melee(id) ? '近战' : '远程';
-  // 手机上的轻微滑动有时只产生 touchend，没有 click。只接管这两个标签的单指点按，
-  // 抬手时仍走原来的按钮逻辑，鼠标、键盘和辅助设备继续使用原生 click。
-  function bindTabs(tabs) {
-    let press;
-    function clear() {
-      press?.button.classList.remove('touched');
-      press = null;
-    }
-    function matches(touch) {
-      return press && touch?.identifier === press.id &&
-        Math.hypot(touch.clientX - press.x, touch.clientY - press.y) <= 20;
-    }
-    tabs.addEventListener('touchstart', e => {
-      clear();
-      const button = e.target.closest('button');
-      if (!button || e.touches.length !== 1 || !e.cancelable) return;
-      e.preventDefault(); // 禁止浏览器在面板更新后再补发一次点击。
-      const t = e.touches[0];
-      press = { button, id:t.identifier, x:t.clientX, y:t.clientY };
-      button.classList.add('touched');
-    }, {passive:false});
-    tabs.addEventListener('touchmove', e => {
-      if (e.touches.length !== 1 || !matches(e.touches[0])) clear();
-    }, {passive:true});
-    tabs.addEventListener('touchcancel', clear);
-    tabs.addEventListener('touchend', e => {
-      const t = e.changedTouches[0];
-      const button = press?.button;
-      const hit = !e.touches.length && matches(t) &&
-        document.elementFromPoint(t.clientX,t.clientY)?.closest('button') === button;
-      clear();
-      if (hit) button.click();
-    });
-  }
   function create({ modal, art, svg, btn, picture, sound, day, trialAnswer, trialWin }) {
     let data, tier, battle, back, selected, classic, frame;
     const current = () => battle?.gear ?? data.gear;
@@ -25121,7 +25261,6 @@ window.SproutKingdom = (() => {
           </div>
         </div>`;
       modal(battle ? '武器库' : '武器商店', html, () => { cancelAnimationFrame(frame); back(); }, 'forge', 'armory');
-      bindTabs(document.querySelector('.forge-tabs'));
     }
     // 试招结束时不要替换整张面板，否则刚按下的标签会在抬手之前消失。
     function stopDemo(canvas) {
@@ -28422,7 +28561,7 @@ window.sproutArt={"actcast":"data:image/webp;base64,UklGRkazAABXRUJQVlA4WAoAAAAQ
  <p>${art('heart')} 第一关开箱前有云朵接住你。之后掉进深谷或爱心用光，可以从旗子复活。答对宝箱题能恢复一颗心。</p>
  <p>${art('rex')} 走完 5 段路后挑战首领。看到「跳！」就起跳，看到「反击！」就攻击。连招要躲两次，打赢能拿金币买武器！</p>
  <p>${art('chest')} 第 3 段路开箱后自己选路。想吸星星就去花园，想滑翔得更远就走云路。</p>
- <p>${art('crown')} 九九表 27 关通关后，地图里会出现星狮王国。进阶宝箱自动打开，第 3 段会放一次乘法动画。看完就能继续。想挑战自己可以点「我来试试」。</p>
+ <p>${art('crown')} 在冒险地图点「9 × 19」，可以先看看星狮王国的十座岛。闯过九九冒险全部 27 关，就能出发！进阶宝箱自动打开，第 3 段会放一次乘法动画。想挑战自己可以点「我来试试」。</p>
  <p>${petIcon()} 去灵宠乐园摸摸头、击个掌、选故事。点亮四颗心，伙伴身边会有星光。路上点伙伴或按 H 就能打招呼。</p>
  <p>${art('gear5')} 在武器商店选下一种进化，进试炼连对三题就能免费升级。完成隔天挑战可半价进化一次，全靠自己答对就免费。勋章当天有效。</p>
  <p>${art('gear22')} 回风弯刀出招时看一看，交换两个数，乘积不变。主线连对三题，下一段星光爆裂和时光爆裂共多一次充能。</p>
@@ -28660,16 +28799,15 @@ window.sproutArt={"actcast":"data:image/webp;base64,UklGRkazAABXRUJQVlA4WAoAAAAQ
   };
 
   const kingdomUI = { art, btn, svg, header, dust };
-  const lockedTip = () => toast('先闯过九九冒险的 27 关，再去星狮王国吧！');
   let selectedStar = 10;
   function kingdom(b = data.voyage?.chapter || K.next(data.kingdom)) {
-    if (!kingdomOpen()) return lockedTip();
     selectedStar = K.available(data, b) ? b : K.next(data.kingdom);
     goto('kingdom', K.chart(data, selectedStar, kingdomUI));
   }
   function selectStar(b) {
     if (page !== 'kingdom' || !K.route(b)) return;
-    if (!K.available(data, b)) return toast('闯过「' + K.route(b - 1).title + '」就能解锁啦！');
+    // 王国开放前可以逐岛看守关角色，开放后沿用原有的闯关顺序。
+    if (kingdomOpen() && !K.available(data, b)) return toast('闯过「' + K.route(b - 1).title + '」就能解锁啦！');
     selectedStar = b;
     for (const el of view.querySelectorAll('.orbit-stop'))
       el.setAttribute('aria-pressed', String(el.dataset.do === 'selectStar:' + b));
@@ -28857,7 +28995,9 @@ window.sproutArt={"actcast":"data:image/webp;base64,UklGRkazAABXRUJQVlA4WAoAAAAQ
       art('field', 'sky') +
         dust() +
         header('冒险地图', 'home', '<div class="map-links">' + btn('footprints', art('dragon') + '足迹', 'btn small') +
-          (kingdomOpen() ? btn('kingdom', art('crown') + '9 × 19', 'btn gold kingdom-entry', '进入星狮王国 9 × 19 进阶篇') : counter()) + '</div>') +
+          (kingdomOpen() ? btn('kingdom', art('crown') + '9 × 19', 'btn gold kingdom-entry', '进入星狮王国 9 × 19 进阶篇') :
+            counter() + btn('previewKingdom', svg('lock') + '<b>9 × 19</b><span>未解锁</span>' + svg('right'),
+              'btn kingdom-entry kingdom-peek', '预览 9 × 19 星狮王国地图，未解锁')) + '</div>') +
         `<div class="route">
  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" fill="none" stroke="#397d9b80" stroke-width="1.4" stroke-linecap="round"/><path d="${path}" fill="none" stroke="white" stroke-width=".85" stroke-dasharray=".75 1.65" stroke-linecap="round"/></svg>
  ${points
@@ -28895,7 +29035,7 @@ window.sproutArt={"actcast":"data:image/webp;base64,UklGRkazAABXRUJQVlA4WAoAAAAQ
           );
         },
       )}</div>${kingdomOpen() ? btn('kingdom', art('crown') + '9 × 19　星狮王国', 'btn gold small') :
-        '<p class="advanced-lock">' + svg('lock') + '9 × 19　通关 27 关后解锁</p>'}`,
+        btn('previewKingdom', svg('lock') + '9 × 19　通关 27 关后解锁' + svg('right'), 'advanced-lock', '预览星狮王国地图，通关九九冒险 27 关后解锁')}`,
       clearModal,
       'stage-select',
     );
@@ -31351,6 +31491,7 @@ window.sproutArt={"actcast":"data:image/webp;base64,UklGRkazAABXRUJQVlA4WAoAAAAQ
       case 'home':
         home();
         break;
+      case 'previewKingdom':
       case 'kingdom':
         kingdom();
         break;
@@ -31362,7 +31503,7 @@ window.sproutArt={"actcast":"data:image/webp;base64,UklGRkazAABXRUJQVlA4WAoAAAAQ
         startVoyage(i, name === 'switchStar');
         break;
       case 'lionPet':
-        if (page === 'kingdom' && data.kingdom.cleared === 10) {
+        if (page === 'kingdom' && kingdomOpen() && data.kingdom.cleared === 10) {
           data.kingdom.companion = !data.kingdom.companion;
           data.spirit = '';
           save();

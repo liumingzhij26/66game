@@ -8,7 +8,9 @@ window.SproutKingdom = (() => {
   ].map(([n, a, title], i) => ({ n, a, title, b: 10 + i, island: Math.ceil(n / 3) }));
   const valid = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
   const route = b => valid(b, 10, 19) ? routes[b - 10] : null;
-  const unlocked = levels => Array.from({ length: 27 }, (_, i) => i + 1).every(n => valid(levels?.[n], 1, 3));
+  const mainLevels = Array.from({ length: 27 }, (_, i) => i + 1);
+  const completed = levels => mainLevels.filter(n => valid(levels?.[n], 1, 3)).length;
+  const unlocked = levels => completed(levels) === mainLevels.length;
   const blank = () => ({ cleared: 0, seen: [], companion: false, princePaid: 0 });
   const code = (a, b) => b * 10 + a;
   const validCode = key => valid(key, 101, 199) && key % 10 !== 0;
@@ -49,26 +51,31 @@ window.SproutKingdom = (() => {
   }
 
   // 星路只放十个可点的岛，徽章、连线和锁的位置均跟随同一组坐标。
-  const points = [[10,32],[30,21],[50,31],[70,20],[90,30],[90,72],[70,81],[50,70],[30,80],[10,70]];
+  // 上下两排至少隔开 46%，给岛名和手指留出空隙。
+  const points = [[10,29],[30,21],[50,29],[70,20],[90,29],[90,75],[70,81],[50,75],[30,80],[10,75]];
   function chart(data, selected, ui) {
     const { art, btn, svg, header, dust } = ui;
     const k = data.kingdom, cp = data.voyage;
+    const preview = !unlocked(data.levels);
     const line = points.map(([x, y], i) => (i ? 'L' : 'M') + x + ' ' + y).join(' ');
     const stops = routes.map(({ b, title, island }, i) => {
-      const [x, y] = points[i], lock = b > next(k), done = cleared(k, b);
+      const [x, y] = points[i], lock = preview || b > next(k), done = cleared(k, b);
       const state = lock ? '未解锁' : cp?.chapter === b ? '继续' : done ? '已通关' : '出发';
       const badge = lock ? svg('lock') : cp?.chapter === b ? svg('play') : done ? svg('check') : art('star');
       return btn('selectStar:' + b, art(i === 9 ? 'crown' : 'isle' + island, 'orbit-isle') +
         (window.StarTrail?.stamp(data.trail,b,true) || '') + '<span>× ' + b + '</span><i>' + badge + '</i>', 'orbit-stop' + (lock ? ' sealed' : done ? ' lit' : ''),
-        title + ' × ' + b + '，' + state, 'style="left:' + x + '%;top:' + y + '%" aria-pressed="' +
-        (selected === b) + '" aria-disabled="' + lock + '"');
+        (preview ? '预览' : '') + title + ' × ' + b + '，' + state, 'style="left:' + x + '%;top:' + y + '%" aria-pressed="' +
+        (selected === b) + '" aria-disabled="' + (lock && !preview) + '"');
     }).join('');
-    const cinema = btn('screening', art('book') + '乘法放映室', 'btn cinema-link');
-    const goal = k.cleared === 10 ? btn('lionPet', icon('cub') + (k.companion ? '让王子休息' : '带上王子'),
+    const cinema = preview ? '<span class="kingdom-seal">' + svg('lock') + '未解锁</span>' :
+      btn('screening', art('book') + '乘法放映室', 'btn cinema-link');
+    const goal = preview ? '<span>点点小岛，看看谁在守关！</span>' :
+      k.cleared === 10 ? btn('lionPet', icon('cub') + (k.companion ? '让王子休息' : '带上王子'),
       'btn pet-link', '', 'aria-pressed="' + k.companion + '"') : '<span>全部通关，和小星王子做伙伴！</span>';
     return art('night', 'sky') + dust(50) + header('星狮王国', 'map', cinema) +
-      '<div class="orbit-layout"><section class="orbit-board"><div class="orbit-status"><b>9 × 19　进阶篇</b>' +
-      '<span>' + art('crown') + k.cleared + ' / 10</span></div><div class="orbit-track">' +
+      '<div class="orbit-layout' + (preview ? ' orbit-preview' : '') + '"><section class="orbit-board">' +
+      '<div class="orbit-status"><b>9 × 19　进阶篇</b><span>' + art('crown') +
+      (preview ? '地图预览' : k.cleared + ' / 10') + '</span></div><div class="orbit-track">' +
       '<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="' + line +
       '"/><path d="' + line + '" pathLength="100" stroke-dasharray=".65 1.5"/></svg>' +
       stops + '</div><div class="orbit-goal">' + goal + '</div></section>' +
@@ -76,16 +83,24 @@ window.SproutKingdom = (() => {
   }
   function detail(data, b, { art, btn, svg }) {
     const track = route(b), k = data.kingdom;
-    const current = data.voyage?.chapter === b;
     const pair = waves(b) === 2;
     const role = royal({ chapter: b });
+    const portrait = '<div class="orbit-portrait' + (pair ? ' duo' : '') + '">' + icon(pair ? 'king' : role, 'sun-lion') +
+      (pair ? icon('cub', 'little-lion') : '') + '<b>' + (pair ? '星狮父子接力' : name(role)) +
+      '</b></div><div class="orbit-trip"><h2>' + track.title + '</h2>';
+    const count = completed(data.levels), total = mainLevels.length;
+    if (count < total) {
+      return portrait + '<p>' + art('star') + '乘法星阵　' + track.a + ' × ' + b + '</p>' +
+        '<div class="orbit-unlock"><span>九九冒险 <b>' + count + ' / ' + total + ' 关</b></span>' +
+        '<progress aria-label="九九冒险通关进度" max="' + total + '" value="' + count + '"></progress>' +
+        '<strong>再过 ' + (total - count) + ' 关就能解锁！</strong></div></div>';
+    }
+    const current = data.voyage?.chapter === b;
     const go = current ? '继续冒险' : cleared(k, b) ? '再闯一次' : '出发';
     const a = current ? data.voyage.factor : factor(k, b);
     const hint = current && data.voyage.boss ? '继续第 ' + (data.voyage.wave + 1) + ' 战' :
       current && data.voyage.watched ? '星阵已经点亮' : '每关看一次，不用答题';
-    return '<div class="orbit-portrait' + (pair ? ' duo' : '') + '">' + icon(pair ? 'king' : role, 'sun-lion') +
-      (pair ? icon('cub', 'little-lion') : '') + '<b>' + (pair ? '星狮父子接力' : name(role)) +
-      '</b></div><div class="orbit-trip"><h2>' + track.title + '</h2><p>' + art('star') + '看动画　' + a +
+    return portrait + '<p>' + art('star') + '看动画　' + a +
       ' × ' + b + '</p><small>' + hint + '</small>' +
       btn('voyage:' + b, svg('play') + go, 'btn gold orbit-go') + '</div>';
   }

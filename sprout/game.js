@@ -687,7 +687,7 @@
  <p>${art('heart')} 第一关开箱前有云朵接住你。之后掉进深谷或爱心用光，可以从旗子复活。答对宝箱题能恢复一颗心。</p>
  <p>${art('rex')} 走完 5 段路后挑战首领。看到「跳！」就起跳，看到「反击！」就攻击。连招要躲两次，打赢能拿金币买武器！</p>
  <p>${art('chest')} 第 3 段路开箱后自己选路。想吸星星就去花园，想滑翔得更远就走云路。</p>
- <p>${art('crown')} 九九表 27 关通关后，地图里会出现星狮王国。进阶宝箱自动打开，第 3 段会放一次乘法动画。看完就能继续。想挑战自己可以点「我来试试」。</p>
+ <p>${art('crown')} 在冒险地图点「9 × 19」，可以先看看星狮王国的十座岛。闯过九九冒险全部 27 关，就能出发！进阶宝箱自动打开，第 3 段会放一次乘法动画。想挑战自己可以点「我来试试」。</p>
  <p>${petIcon()} 去灵宠乐园摸摸头、击个掌、选故事。点亮四颗心，伙伴身边会有星光。路上点伙伴或按 H 就能打招呼。</p>
  <p>${art('gear5')} 在武器商店选下一种进化，进试炼连对三题就能免费升级。完成隔天挑战可半价进化一次，全靠自己答对就免费。勋章当天有效。</p>
  <p>${art('gear22')} 回风弯刀出招时看一看，交换两个数，乘积不变。主线连对三题，下一段星光爆裂和时光爆裂共多一次充能。</p>
@@ -925,16 +925,15 @@
   };
 
   const kingdomUI = { art, btn, svg, header, dust };
-  const lockedTip = () => toast('先闯过九九冒险的 27 关，再去星狮王国吧！');
   let selectedStar = 10;
   function kingdom(b = data.voyage?.chapter || K.next(data.kingdom)) {
-    if (!kingdomOpen()) return lockedTip();
     selectedStar = K.available(data, b) ? b : K.next(data.kingdom);
     goto('kingdom', K.chart(data, selectedStar, kingdomUI));
   }
   function selectStar(b) {
     if (page !== 'kingdom' || !K.route(b)) return;
-    if (!K.available(data, b)) return toast('闯过「' + K.route(b - 1).title + '」就能解锁啦！');
+    // 王国开放前可以逐岛看守关角色，开放后沿用原有的闯关顺序。
+    if (kingdomOpen() && !K.available(data, b)) return toast('闯过「' + K.route(b - 1).title + '」就能解锁啦！');
     selectedStar = b;
     for (const el of view.querySelectorAll('.orbit-stop'))
       el.setAttribute('aria-pressed', String(el.dataset.do === 'selectStar:' + b));
@@ -1122,7 +1121,9 @@
       art('field', 'sky') +
         dust() +
         header('冒险地图', 'home', '<div class="map-links">' + btn('footprints', art('dragon') + '足迹', 'btn small') +
-          (kingdomOpen() ? btn('kingdom', art('crown') + '9 × 19', 'btn gold kingdom-entry', '进入星狮王国 9 × 19 进阶篇') : counter()) + '</div>') +
+          (kingdomOpen() ? btn('kingdom', art('crown') + '9 × 19', 'btn gold kingdom-entry', '进入星狮王国 9 × 19 进阶篇') :
+            counter() + btn('previewKingdom', svg('lock') + '<b>9 × 19</b><span>未解锁</span>' + svg('right'),
+              'btn kingdom-entry kingdom-peek', '预览 9 × 19 星狮王国地图，未解锁')) + '</div>') +
         `<div class="route">
  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" fill="none" stroke="#397d9b80" stroke-width="1.4" stroke-linecap="round"/><path d="${path}" fill="none" stroke="white" stroke-width=".85" stroke-dasharray=".75 1.65" stroke-linecap="round"/></svg>
  ${points
@@ -1160,7 +1161,7 @@
           );
         },
       )}</div>${kingdomOpen() ? btn('kingdom', art('crown') + '9 × 19　星狮王国', 'btn gold small') :
-        '<p class="advanced-lock">' + svg('lock') + '9 × 19　通关 27 关后解锁</p>'}`,
+        btn('previewKingdom', svg('lock') + '9 × 19　通关 27 关后解锁' + svg('right'), 'advanced-lock', '预览星狮王国地图，通关九九冒险 27 关后解锁')}`,
       clearModal,
       'stage-select',
     );
@@ -3616,6 +3617,7 @@
       case 'home':
         home();
         break;
+      case 'previewKingdom':
       case 'kingdom':
         kingdom();
         break;
@@ -3627,7 +3629,7 @@
         startVoyage(i, name === 'switchStar');
         break;
       case 'lionPet':
-        if (page === 'kingdom' && data.kingdom.cleared === 10) {
+        if (page === 'kingdom' && kingdomOpen() && data.kingdom.cleared === 10) {
           data.kingdom.companion = !data.kingdom.companion;
           data.spirit = '';
           save();
