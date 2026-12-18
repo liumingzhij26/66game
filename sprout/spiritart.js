@@ -30,6 +30,8 @@
   function portrait(pose) {
     let art = '';
     const wink = pose === 'wink', happy = pose === 'happy', think = pose === 'think';
+    // 陪伴动作复用原画。嘴和眼睑交给舞台按声音幅度和眨眼进度绘制。
+    const wave = pose === 'wave', acting = wave || pose === 'talk' || pose === 'lids';
     const paint = (fill) => !fill ? 'none' : fill.startsWith('#') ? fill : 'url(#' + fill + ')';
     function shape(element, fill, edge, width = 4.2) {
       art += element + ' fill="' + paint(fill) + '"' +
@@ -83,7 +85,7 @@
     }
 
     function backPaw() {
-      group(happy || wink ? 'rotate(9 235 229)' : 'rotate(36 235 229)', () => {
+      group(happy || wink || wave ? 'rotate(9 235 229)' : 'rotate(36 235 229)', () => {
         p('M213 213Q239 218 254 190Q251 173 263 176Q269 162 279 172Q296 172 286 198Q273 237 230 250Z', 'paw', ink);
         line('M263 176L264 183M279 172L277 180', sienna, 2.4);
         oval(268, 198, 12, 10, 'ruby', sienna, 2.1);
@@ -129,7 +131,7 @@
     }
 
     function nearPaw() {
-      if (wink) {
+      if (wink || wave) {
         p('M144 240Q118 259 93 230Q75 209 79 183Q80 175 88 176Q93 163 103 171Q118 168 119 190Q128 184 132 193L129 208Q146 208 147 225', 'paw', ink);
         line('M88 176L91 185M103 171L105 180', sienna, 2.7);
         oval(105, 207, 13, 11, 'ruby', sienna, 2);
@@ -211,8 +213,10 @@
       p('M192 92Q201 81 206 73Q209 84 206 89Z', white);
       line(think ? 'M128 83Q145 66 160 77' : 'M132 85Q145 75 155 82', sienna, 5.2);
       line(think ? 'M233 81Q247 72 258 86' : 'M235 77Q246 70 256 80', sienna, 4.7);
-      eye(151, 119, false);
-      eye(247, 111, true);
+      if (pose !== 'lids') {
+        eye(151, 119, false);
+        eye(247, 111, true);
+      }
       oval(114, 145, 15, 9, '#ff6660');
       oval(110, 142, 6, 3, '#ffa57e');
       dot(124, 138, 3, '#ffdda1');
@@ -222,7 +226,7 @@
       p('M203 144Q205 135 215 146Q206 150 203 144M255 141Q261 130 266 138Q265 144 255 141Z', '#8f3624');
       if (think) {
         line('M200 167Q216 161 225 166Q229 168 235 163', ink, 4);
-      } else {
+      } else if (!acting) {
         p('M175 157Q213 166 260 150Q239 181 213 181Q187 181 175 157Z', '#70162a', ink, 3.7);
         p('M193 172Q215 159 237 172Q214 186 193 172Z', 'tongue');
         p('M183 159L191 170Q195 171 197 161ZM236 157L244 165 250 154Z', 'horn', ink, 2.3);
@@ -243,7 +247,7 @@
   }
 
   function prince(pose) {
-    if (!['happy', 'wink', 'think'].includes(pose)) pose = 'idle';
+    if (!['happy', 'wink', 'think', 'talk', 'wave', 'lids'].includes(pose)) pose = 'idle';
     if (!poses.has(pose)) poses.set(pose, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(portrait(pose)));
     return poses.get(pose);
   }

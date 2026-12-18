@@ -5,7 +5,41 @@
   const { items, rank } = window.Charms;
   const melee = window.createBattle.melee;
   const range = id => melee(id) ? '近战' : '远程';
-  function create({ modal, art, svg, btn, picture, sound }) {
+  // 手机上的轻微滑动有时只产生 touchend，没有 click。只接管这两个标签的单指点按，
+  // 抬手时仍走原来的按钮逻辑，鼠标、键盘和辅助设备继续使用原生 click。
+  function bindTabs(tabs) {
+    let press;
+    function clear() {
+      press?.button.classList.remove('touched');
+      press = null;
+    }
+    function matches(touch) {
+      return press && touch?.identifier === press.id &&
+        Math.hypot(touch.clientX - press.x, touch.clientY - press.y) <= 20;
+    }
+    tabs.addEventListener('touchstart', e => {
+      clear();
+      const button = e.target.closest('button');
+      if (!button || e.touches.length !== 1 || !e.cancelable) return;
+      e.preventDefault(); // 禁止浏览器在面板更新后再补发一次点击。
+      const t = e.touches[0];
+      press = { button, id:t.identifier, x:t.clientX, y:t.clientY };
+      button.classList.add('touched');
+    }, {passive:false});
+    tabs.addEventListener('touchmove', e => {
+      if (e.touches.length !== 1 || !matches(e.touches[0])) clear();
+    }, {passive:true});
+    tabs.addEventListener('touchcancel', clear);
+    tabs.addEventListener('touchend', e => {
+      const t = e.changedTouches[0];
+      const button = press?.button;
+      const hit = !e.touches.length && matches(t) &&
+        document.elementFromPoint(t.clientX,t.clientY)?.closest('button') === button;
+      clear();
+      if (hit) button.click();
+    });
+  }
+  function create({ modal, art, svg, btn, picture, sound, day, trialAnswer, trialWin }) {
     let data, tier, battle, back, selected, classic, frame;
     const current = () => battle?.gear ?? data.gear;
     const owned = id => data.owned.includes(id);
@@ -27,12 +61,28 @@
       draw(acquired);
     }
     function select(arg) {
+      if (arg === 'trial') {
+        if (battle) return;
+        const session = F.beginTrial(data, selected, day);
+        if (!session) return;
+        cancelAnimationFrame(frame);
+        window.SproutTrials.open({
+          session, id:selected, reduced:data.reduced, modal, art, svg, sound, trialAnswer, trialWin,
+          back() {
+            draw(session.won);
+            document.querySelector('.forge-trial, .forge-step[aria-pressed=true]')?.focus({preventScroll:true});
+          },
+        });
+        return;
+      }
       if (arg === 'try') {
-        if (document.querySelector('.forge-stage canvas')) return draw();
+        const canvas = document.querySelector('.forge-stage canvas');
+        if (canvas) return stopDemo(canvas);
         demo();
         return;
       }
       if (arg === 'classic' || arg === 'new') {
+        if (classic === (arg === 'classic')) return;
         classic = arg === 'classic';
         selected = classic ? (current() < 5 ? current() : 0) : current() >= 5 ? current() : 5;
       } else {
@@ -103,10 +153,14 @@
       const id = selected, item = items[id], line = classic ? null : F.routes[item.route];
       const got = data.owned.filter(i => i >= 5).length;
       const price = F.price(data.owned, id);
+      const trial = !battle && F.canTrain(data, id);
+      const offer = trial && F.trialOffer(data, id, day());
       const caption = acquired ? (item.stage ? '进化成功' : '获得新武器') : current() === id ? '已装备'
         : owned(id) ? '已获得' : usable(id) ? '本关拾取' : !price && price !== null ? '首件免费'
           : classic ? '经典武器' : item.stage ? '第 ' + (item.stage + 1) + ' 形态' : '基础形态';
       const helper = battle ? '本关拾取的武器，通关前都能用' : classic ? '点击武器看招式，点金币购买'
+        : offer ? (offer.cost ? '试炼可用半价勋章，连对 3 题免费' : '试炼里可以用今日勋章免费进化')
+        : trial ? '试炼连对 3 题，免费进化！'
         : !got ? '第一件基础武器免费，任选一件！' : price > data.gold ? '还差 ' + (price - data.gold) + ' 金币，打败首领就能赚'
         : '点小图看进化，试招不花金币';
       const html = `
@@ -132,11 +186,23 @@
             </div>
             <div class="forge-desc"><span class="forge-range${melee(id) ? ' close-range' : ''}">${range(id)}</span><strong>${item.name}</strong><p>${item.tip}</p></div>
             <div class="forge-path">${line ? path(line) : '<span>第 ' + (tier + 1) + ' 级 · 出招间隔缩短 ' + tier + '%</span>'}</div>
-            <div class="forge-choices">${btn('forge:try', svg('play') + '试招', 'forge-test', '免费试招')}
+            <div class="forge-choices${trial ? ' with-trial' : ''}">${btn('forge:try', svg('play') + '试招', 'forge-test', '免费试招')}
+              ${trial ? btn('forge:trial',F.trialTitle(id),'forge-trial',F.trialTitle(id) + '，连对三题免费进化') : ''}
               ${option(id, line)}</div>
           </div>
         </div>`;
       modal(battle ? '武器库' : '武器商店', html, () => { cancelAnimationFrame(frame); back(); }, 'forge', 'armory');
+      bindTabs(document.querySelector('.forge-tabs'));
+    }
+    // 试招结束时不要替换整张面板，否则刚按下的标签会在抬手之前消失。
+    function stopDemo(canvas) {
+      if (!canvas.isConnected) return;
+      cancelAnimationFrame(frame);
+      canvas.parentElement.classList.remove('demonstrating');
+      canvas.remove();
+      const button = document.querySelector('.forge-test');
+      button.innerHTML = svg('play') + '试招';
+      button.setAttribute('aria-label', '免费试招');
     }
     async function demo() {
       const stage = document.querySelector('.forge-stage');
@@ -157,7 +223,7 @@
       try {
         await Promise.all(keys.map(async k => { artSet[k === 'kididle' ? 'idle' : k] = await picture(k); }));
       } catch {
-        if (canvas.isConnected) draw();
+        stopDemo(canvas);
         return;
       }
       if (!canvas.isConnected) return;
@@ -221,7 +287,7 @@
           attack:state.cast / .24, cast:state.cast, kick:state.kick, melee:state.melee });
         paint.front(state, time, hero, false);
         if (time < 4.2) frame = requestAnimationFrame(animate);
-        else draw();
+        else stopDemo(canvas);
       }
       frame = requestAnimationFrame(animate);
     }

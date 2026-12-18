@@ -44,6 +44,7 @@
   };
   function createPainter(c, art, reduced) {
     const events = [];
+    let left = -Infinity, right = Infinity;
     function stamp(name, x, y, w, h = w) {
       const a = art[name],
         scale = min(w / a.width, h / a.height);
@@ -601,6 +602,7 @@
         defeat: e.boss && !reduced ? .77 : .56,
         blast: e.gear >= classics.length ? 0.42 : 0.33,
         burst: 0.71,
+        blade: 1.72,
         sleep: 1.05,
         hurt: 0.44,
         freeze: 0.37,
@@ -613,7 +615,7 @@
       }[type];
       if (
         life &&
-        (!reduced || ['pickup', 'hurt', 'defeat', 'freeze', 'block', 'parry', 'chain', 'shell', 'split', 'sleep', 'burst', 'contact', 'rangedHit'].includes(type))
+        (!reduced || ['pickup', 'hurt', 'defeat', 'freeze', 'block', 'parry', 'chain', 'shell', 'split', 'sleep', 'burst', 'blade', 'contact', 'rangedHit'].includes(type))
       ) {
         const effect = { ...e, age: 0, type, life };
         if (reduced) delete effect.actor;
@@ -665,6 +667,8 @@
       c.restore();
     }
     function world(state, time, camera, tw) {
+      left = camera;
+      right = camera + tw;
       c.save();
       // 大范围冲击波在角色和落点预告后面，留出躲闪提示。
       if (fx) for (const a of events) if (a.radius) fx.wave(a);
@@ -738,6 +742,17 @@
       diamond(0, 0, r * (1 - f), color, PI / 4);
       diamond(0, 0, r * (1 - f), '#fffef0');
     }
+    // 两拍都留在画面里，让孩子能看到同一对因数换了位置。转身时不翻转文字。
+    function blade(a, hero) {
+      const back = a.returning;
+      const side = hero.x - left < 260 ? 1 : right - hero.x < 260 ? -1 : a.dir;
+      const enter = reduced ? 1 : 1 - (1 - min(1, a.age / .23)) ** 3;
+      const tx = hero.x + side * (154 + (back ? 22 : -22) * (1 - enter));
+      const x = max(left + 110, min(right - 110, tx));
+      const y = max(172, min(258, a.y - 263)) + (back ? 45 : 0) + (1 - enter) * 15;
+      c.globalAlpha = min(1, (a.life - a.age) / .35);
+      text(a.formula, x, y, back ? 35 : 32, back ? '#fff3a1' : '#eaffff', back ? '#91420c' : '#035171');
+    }
     function front(s, t, hero, lost) {
       if (lost) return;
       c.save();
@@ -774,6 +789,7 @@
       } else if (range && !close) range.hand(s, hero);
       for (const a of events) {
         if (fx && a.radius) continue;
+        if (a.type === 'blade' && (s.gear !== a.gear || leader?.cue === 'jump')) continue;
         const delay = a.boss && a.type === 'defeat' && !reduced ? .24 : 0;
         if (a.age < delay) continue;
         const u = (a.age - delay) / (a.life - delay),
@@ -782,7 +798,9 @@
           col = type === 'hurt' ? '#ff6643' : items[gear].color;
         c.save();
         c.globalAlpha = min(1, 2 * (1 - u));
-        if (type === 'pickup' || type === 'switch') {
+        if (type === 'blade') {
+          blade(a, hero);
+        } else if (type === 'pickup' || type === 'switch') {
           const py = y - 96 - f * 33;
           if (type === 'pickup') text(items[gear].name, x, py, 26, '#fffad0', '#734213');
           ellipse(x, y, 40 + f * 54, 40 + f * 54, null, '#fff8c6', 4 * (1 - u));

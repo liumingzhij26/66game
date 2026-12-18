@@ -251,6 +251,8 @@
   function duck(speaking) {
     ducked = !!speaking;
     if (theme && !releaseTimer) themeVolume();
+    if (track) track.gain.setTargetAtTime(scenes[track.scene][2] * (ducked ? .36 : 1),
+      ctx.currentTime, ducked ? .018 : .055);
   }
 
   function stopTheme() {
@@ -316,7 +318,7 @@
     if (!track && synth) {
       track = bus(0);
       track.scene = scene;
-      track.gain.setTargetAtTime(scenes[scene][2], ctx.currentTime, 0.074);
+      track.gain.setTargetAtTime(scenes[scene][2] * (ducked ? .36 : 1), ctx.currentTime, 0.074);
       nextTime = ctx.currentTime + 0.035;
       schedule();
       timer = setInterval(schedule, 90);

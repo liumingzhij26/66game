@@ -23,7 +23,7 @@
   display:flex;align-items:center
 }
 .forge-head,.forge-main{width:100%;justify-content:space-between}
-.forge-head{padding-right:3.1em; height:2.59em}
+.forge-head{padding-right:3.1em; height:2.59em;min-height:calc(44px - 1em)}
 .forge-tabs{gap:.7em;height:100%}
 .forge-tabs button,.forge-wallet {
   height:100%; border-radius:3em; background:#fffefa; color:#256790;
@@ -31,6 +31,11 @@
   padding:0 1.25em 0 .6em;
   gap:.4em;
 }
+/* 把圆角和上下留白算进触区。两边不越过标签间隙，按压时只改变亮度。 */
+.forge-tabs button {position:relative;touch-action:none;white-space:nowrap}
+.forge-tabs button::before {content:"";position:absolute;inset:-.5em -.18em}
+.forge-tabs button:enabled:is(:hover,:active) {transform:none}
+.forge-tabs button.touched {filter:brightness(.9);transition-duration:45ms}
 .forge-tabs button img{width:2.14em;height:2.14em}
 .forge-tabs button[aria-pressed=true] {
   background:linear-gradient(#21b3ec,#1770cc); color:white;
@@ -164,3 +169,188 @@
   .forge-count{margin-top:.48em}
   .forge-look small{font-size:.75em}
 }
+
+/* 选中下一形态时，保留原价购买和试招，第三个入口进入这条路线的试炼。 */
+.forge-choices.with-trial {width:96%;gap:.42em}
+.with-trial .forge-test {flex:.78;gap:.18em}
+.forge-choices.with-trial>* {font-size:1em;padding-inline:.28em;height:2.82em}
+.with-trial .forge-buy {flex:1.2}
+.forge-trial {
+  color:#fff;white-space:nowrap;background:linear-gradient(#9377ff,#6941dc 77%,#5523c5 78%);
+  box-shadow:0 .14em #422295,0 .23em .4em #6b55a42b;text-shadow:0 .09em #482488;
+}
+.shade:has(.trial) {
+  padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  background:linear-gradient(#092551c4,#192b639c);
+}
+.sheet.trial {
+  --room:min(5.1vw,3.02dvh,24px);
+  font-size:var(--room); width:min(100%,32em); max-height:none; gap:.67em;
+  padding:.75em .85em 1.18em; border:.23em solid #fff;
+  background:radial-gradient(#f6dea747 .075em,transparent .08em) 0 0/.95em .95em,linear-gradient(#fffefa 40%,#fff5da);
+}
+.sheet.trial>.round {right:.74em;top:.48em;width:2.48em;height:2.48em;z-index:2}
+.sheet.trial>.round::before {content:"";position:absolute;inset:-.28em}
+.trial h2 {color:#24416e;text-shadow:0 .07em #ffe6ae}
+.trial-room {display:grid;width:100%;gap:.74em}
+.trial-stage {
+  position:relative;isolation:isolate;overflow:hidden;height:11em;
+  border-radius:1.32em;background:#142b6b;
+  box-shadow:0 0 0 .16em white,0 .23em #668dc1;
+}
+.trial-sky {position:absolute;width:100%;height:100%;inset:0;object-fit:cover;opacity:.76;z-index:-2}
+.trial-stage::before {
+  content:'';position:absolute;inset:0;z-index:-1;
+  background:radial-gradient(closest-side at 50% 39%,#cdfffe91,#9ff7fd1c 35%,transparent 78%),
+    linear-gradient(#25167636,#0f185324 50%,#151e62f0);
+}
+.trial-old,.trial-new {
+  position:absolute;top:8%;left:3%;height:84%;width:30%;
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+}
+.trial-new {left:auto;right:3%}
+.trial-old .icon,.trial-new .icon {height:78%;width:100%;filter:drop-shadow(0 .19em .1em #170c5299)}
+.trial-new .icon {filter:drop-shadow(0 0 .44em var(--tint))}
+.trial-old strong,.trial-new strong {
+  font-size:1em;line-height:1.3;white-space:nowrap;background:#131b5faa;color:white;
+  padding:.09em .6em .15em;border-radius:.62em;border:1px solid #b6e8ff60;
+}
+.trial-new strong {color:#ffea84}
+.trial-core {
+  position:absolute;top:9%;height:60%;left:35%;width:30%;display:grid;place-items:center;
+}
+.trial-core::before {
+  position:absolute;content:'';height:85%;aspect-ratio:1;transform:rotate(45deg);border-radius:20%;
+  border:.12em solid #c4faff;box-shadow:0 0 .8em #2bd8ff,inset 0 0 .75em var(--tint);
+}
+.trial-core img {position:absolute;width:78%;height:78%;filter:drop-shadow(0 .16em .07em #251c6ca6)}
+.trial-meter {
+  position:absolute;display:flex;justify-content:center;align-items:center;
+  bottom:6.5%;height:19%;left:33%;width:34%;gap:.3em;
+}
+.trial-meter .icon {height:98%;width:28%;filter:grayscale(1) brightness(1.28);opacity:.5}
+.trial-meter .lit {opacity:1;filter:drop-shadow(0 0 .18em #ffa827);animation:flash-icon .36s ease-out}
+.trial-task {
+  display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;
+  min-height:14.5em;gap:.34em;
+}
+.trial-tip,.trial-actions,.trial-base,.trial-medal,.trial-equation {
+  display:flex;align-items:center;justify-content:center;gap:.45em;
+}
+.trial-tip {color:#1b5578;font-size:1.12em;white-space:nowrap}
+.trial-tip b {color:#6732b8;background:#f0e8ff;border-radius:1.4em;padding:.11em .72em;white-space:nowrap}
+.trial-tip .icon,.trial-medal .icon {width:1.65em;height:1.65em}
+.trial-equation {color:#123f63;font-size:2.94em;line-height:1.25;gap:.18em;letter-spacing:.02em;white-space:pre}
+.trial-equation mark {min-width:1.19em;border-radius:.33em;color:#db5607;background:#fff0b6;padding:0 .12em}
+.trial-options {
+  display:grid;width:min(100%,24em);grid-template-columns:repeat(3, minmax(0,1fr));gap:.84em;
+  margin-block:.22em .68em;
+}
+.trial-options button {
+  position:relative;border-radius:.52em;font-size:2.08em;line-height:1;
+  height:2.26em; min-height:44px;color:#125882;
+  border:.09em solid white;
+  box-shadow:0 0 0 .07em #2089bb,inset 0 -.15em #a7def2,0 .22em #137aad,0 .27em .31em #15429c4d;
+  background:linear-gradient(#fff,#dff7ff);
+}
+.trial-options small {
+  position:absolute;top:.27em;left:.34em;border-radius:50%;
+  width:1.35em;line-height:1.35;font-size:.36em;background:#cfedf7;color:#3a7389;
+}
+.trial-options button.lit {
+  background:#b2ffdd;color:#00644c;
+  box-shadow:0 0 0 .07em #00b68e,inset 0 -.15em #59e1ae,0 .21em #00816b;
+}
+.trial-options button:disabled:not(.lit) {opacity:.54}
+.trial-message {font-size:1.69em;line-height:1.4;color:#9c480c}
+.trial-base {font-size:.91em;color:#557591;min-height:2.3em}
+.trial-medal {border-radius:2em;background:#fff1aa;color:#854506;padding:.24em .87em;box-shadow:inset 0 -.13em #f1bb64}
+.trial-medal svg {width:.86em;height:.86em}
+.trial-actions {gap:1em;margin-bottom:.48em}
+.trial-actions .btn {min-height:42px}
+.sheet.trial p {font-size:1.04em;color:#365f7e;text-wrap:balance}
+.trial[data-phase=won] .trial-new {inset:auto;width:100%;height:100%;justify-content:center}
+.trial[data-phase=won] .trial-new img {height:88%;animation:forge-win .6s ease-out}
+.trial[data-phase=won] .trial-stage:before {background:repeating-conic-gradient(#fff2 0 9deg,#fff0 10deg 20deg),radial-gradient(closest-side,var(--tint),transparent 98%)}
+.trial[data-phase=won] :is(.trial-new strong,.trial-old,.trial-core,.trial-meter) {display:none}
+/* 与实战音效共用出手和命中两拍。剑锤在水晶处落下，飞弹从武器发出。 */
+.trial-arc,.trial-spark {position:absolute;pointer-events:none;opacity:0}
+.trial-arc {
+  left:21%;top:37%;width:30%;height:.64em;border-radius:1em;
+  background:linear-gradient(90deg, transparent, var(--source) 68%, white);
+  box-shadow:0 0 .72em var(--source);
+}
+.trial-spark {top:39%;left:50%;z-index:1}
+.trial-spark i {
+  position:absolute;display:block;width:.34em;height:1.45em;background:#fff;
+  border-radius:60%;box-shadow:0 0 .34em #ffcf40;
+  transform:rotate(calc(var(--i) * 30deg)) translateY(-3.6em);
+}
+.trial-spark i:nth-child(odd) {height:.67em;background:#ffea65}
+.trial[data-phase=hit] .trial-core {animation:trial-impact .45s .2s both}
+.trial[data-phase=hit] .trial-spark {animation:trial-shower .43s .2s both}
+.trial[data-phase=hit] .trial-old {z-index:1}
+.trial[data-phase=hit] .trial-old img {animation:trial-cut .61s ease-in-out}
+.trial[data-phase=hit] [data-strike=hammer] .trial-old img {animation-name:trial-crush}
+.trial[data-phase=hit] :is([data-strike=crescent],[data-strike=vortex],[data-strike=spike]) .trial-old img {animation-name:trial-spin}
+.trial[data-phase=hit] [data-strike=shot] .trial-old img {animation-name:trial-throw}
+.trial[data-phase=hit] [data-strike=shot] .trial-arc {animation:trial-shot .19s .07s both}
+@keyframes trial-cut {
+  14% {transform:translate(-5%,-5%) rotate(-27deg)}
+  35%,42% {transform:translate(88%,10%) rotate(54deg)}
+}
+@keyframes trial-crush {
+  16% {transform:translate(23%,-30%) rotate(-40deg)}
+  36%,43% {transform:translate(85%,14%) rotate(51deg)}
+}
+@keyframes trial-spin {
+  37% {transform:translateX(97%) rotate(310deg)}
+  100% {transform:rotate(720deg)}
+}
+@keyframes trial-throw {
+  12% {transform:translateX(-8%) rotate(-10deg)}
+  29% {transform:translateX(8%) rotate(5deg)}
+}
+@keyframes trial-shot {
+  0% {opacity:.2;transform:translateX(-47%) scaleX(.1)}
+  80% {opacity:1;transform:translateX(11%) scaleX(.9)}
+  100% {opacity:0;transform:translateX(48%) scaleX(.06)}
+}
+@keyframes trial-impact {
+  15% {transform:scale(.76) rotate(-9deg);filter:brightness(1.4)}
+  48% {transform:scale(1.15) rotate(5deg)}
+}
+@keyframes trial-shower {
+  0% {transform:scale(.26);opacity:0}
+  22% {opacity:1}
+  100% {transform:scale(1.74);opacity:0}
+}
+@media (orientation:landscape) and (max-height:560px) {
+  .sheet.trial {--room:min(4.85dvh,2.36vw,20px);width:min(100%,44em);gap:.56em;padding:.56em .75em .89em}
+  .trial-room {grid-template-columns:46% minmax(0,1fr);gap:1em}
+  .trial-stage {height:100%}
+  .trial-old,.trial-new {height:61%;top:18%;width:32%}
+  .trial-old strong,.trial-new strong {font-size:.92em}
+  .trial-meter {width:50%;left:25%;bottom:2%}
+  .trial-core {height:46%;top:24%}
+  .trial-core:before {height:auto;width:84%}
+  .trial-spark {top:47%}
+  .trial-arc {top:46%}
+  .trial-task {min-height:13.53em}
+  .trial-message {font-size:1.44em}
+  .trial-options {gap:.6em}
+  .trial-options button {font-size:1.85em}
+  .trial-base {min-height:2.19em}
+}
+@media (orientation:portrait) {
+  .sheet.trial {--room:min(4.14vw,2.94dvh,24px)}
+  .trial-old strong,.trial-new strong {font-size:.95em}
+  .trial-options {gap:.62em}
+}
+@media (prefers-reduced-motion:reduce) {
+  .sheet.trial * {animation:none!important;transition:none!important}
+}
+.trial-price {display:flex;align-items:center;justify-content:center;gap:.38em;font-size:.97em;color:#795220}
+.trial-price .icon {width:1.39em;height:1.39em}
+.trial-price b {color:#804104;padding:.1em .43em;background:#ffea9e;border-radius:1em;white-space:nowrap}
+.trial-actions .btn:disabled {opacity:.65}

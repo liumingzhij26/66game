@@ -333,7 +333,7 @@
       glint(c, px, py, 5 + u * 6);
     }
     glow(c, x, y, 73, '#ffed63');
-    image(c, pet, x, y, 80, pet !== s.art.prince && pet !== s.art.princeWink);
+    image(c, pet, x, y, 80, pet !== s.art.prince);
   }
 
   // 弹射炮、护盾怪或首领出现在两道门合流处。窄屏时收至门框右侧。

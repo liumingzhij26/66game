@@ -19,7 +19,7 @@
     data.petLessons.push(id);
     return true;
   }
-  function ask({ root, q, data, active, src, art, btn, svg, quiet, sound, speak, changed, begin, finish }) {
+  function ask({ root, q, data, active, src, art, btn, svg, quiet, sound, speak, hello, changed, begin, finish }) {
     const roster = window.SproutSpirits.list(data, src).filter(p => p.open);
     let selected = roster.find(p => p.id === active) || roster[0];
     const advanced = q.kind === 'advanced' && !q.attempt, free = knows(data, q);
@@ -37,6 +37,7 @@
     }
     function intro() {
       const canPlay = free || data.stars >= price;
+      if (canPlay) hello?.(selected.id);
       const verdict = free ? '这道题学过了，可以免费重看。' :
         canPlay ? '本题花 3 颗星，之后重看免费。' : '还差 ' + (price - data.stars) + ' 颗星，先去收集吧！';
       const detail = q.replay ? '我们一起再看一遍，星星和成绩都不变。' : q.attempt ? '我来作答，再和你一起看看怎么算。' : advanced ? '我会换个方法，带你一步步看懂。' : '我会边讲边答，这题记为借助提示。';
@@ -72,6 +73,7 @@
       if (b.dataset.do === 'no') return close();
       if (b.dataset.do !== 'yes' || !unlock(data, q)) return;
       playing = true;
+      quiet();
       // 先保存费用和求助标记。即便中途刷新，也可以继续看并用同一套题目结算。
       changed();
       begin();

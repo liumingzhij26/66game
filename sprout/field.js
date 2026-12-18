@@ -323,6 +323,7 @@
         tier: cfg.tier,
         owned: cfg.owned,
         trialGear: cfg.trials?.[index],
+        bladePair: cfg.bladePair?.(),
         form: cfg.form || '',
         aid: cfg.aid || 0,
         ward: cfg.ward || 0,
@@ -1340,18 +1341,28 @@
         const gap = cfg.buddy ? 160 : cfg.kid && !cfg.custom ? 142 : 119;
         const { x, y, side, tilt } = petTrail(time, p, camera, tw, -lift, th - lift, gap, 58, fork || departure);
         const prince = cfg.companion === 'prince';
+        const size = prince ? 78 : ['rex','drake','griffin','king','cub'].includes(cfg.companion) ? 69 : 53;
+        const friend = cfg.friend?.pose(cfg.companion,(x-camera)/tw,(y+lift)/th,size/tw);
+        const hop = !reduced && friend?.age < .42 ? sin(friend.age/.42*PI) : 0;
         ctx.save();
         glow(x, y, 40, '#fef6aa99');
-        ctx.translate(x, y);
-        ctx.rotate(tilt);
-        ctx.scale(prince ? -side : side, 1);
-        const pet = prince && !reduced && art.princeWink && (time % 4 < .23 || hero.bounce > .35)
-          ? art.princeWink : art[cfg.companion];
-        const size = prince ? 78 : ['rex','drake','griffin','king','cub'].includes(cfg.companion) ? 69 : 53;
-        icon(pet, 0, 0, size, (size * pet.height) / pet.width);
-        icon(art.heart || art.star, -3, -size * .55, 18, 18);
+        ctx.translate(x,y - 15*hop);
+        ctx.rotate(tilt + hop*.08);
+        ctx.scale(prince ? -side : side,1);
+        const image = art[cfg.companion];
+        if (friend && window.SproutPetFace) {
+          window.SproutPetFace.draw(ctx,image,cfg.companion,size,
+            {mouth:friend.mouth,time,mood:friend.mood,reduced});
+          if (friend.bonded) {
+            for (let i=0; i<3; i++) {
+              const angle = time*1.55 + i*TAU/3;
+              glint(cos(angle)*size*.64, sin(angle)*size*.48, 5 + sin(angle*2), '#ffffbc');
+            }
+          }
+        } else icon(image,0,0,size,size*image.height/image.width);
+        icon(art.heart || art.star,-3,-size*.55 - 8*hop,18+10*hop,18+10*hop);
         ctx.restore();
-      }
+      } else cfg.friend?.hide();
     }
 
     function paintEffects() {

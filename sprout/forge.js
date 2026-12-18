@@ -99,6 +99,88 @@
     for (const { id, stage } of items) if (stage && !list.has(id - 1)) list.delete(id);
     return [...list].filter(valid);
   }
+  // 每条路线从一座岛的口诀开始，每次进化向后两岛，不超出孩子已经能去的地方。
+  const schools = [
+    ['剑术', 2], ['重锤', 3], ['射击', 4], ['烈火', 5], ['寒冰', 6], ['弯刀', 7],
+    ['炸弹', 8], ['旋风', 9], ['钻击', 3], ['针刺', 4], ['爆裂', 6], ['美梦', 7],
+  ];
+  function canTrain(data, id) {
+    if (!valid(id) || !get(id)?.stage || !Array.isArray(data.owned) || data.owned.includes(id)) return false;
+    // 暂时捡到的武器和半截进化链都不能用来免费进化。
+    return inventory(data.owned).includes(id - 1);
+  }
+  const trialTitle = id => schools[get(id).route][0] + '试炼';
+  function trialOffer(data, id, today) {
+    if (!today || data.trialUsed === today || !canTrain(data,id)) return null;
+    const free = data.trialDay === today;
+    if (!free && data.trialHalf !== today) return null;
+    const original = price(data.owned,id);
+    const cost = free ? 0 : original / 2;
+    return { original, cost, today, gold:data.gold, enough:Number.isSafeInteger(data.gold) && data.gold >= cost };
+  }
+  function beginTrial(data, id, day) {
+    if (!canTrain(data, id)) return null;
+    const { stage, route } = get(id);
+    let island = 1;
+    while (island < 9 && data.levels?.[island * 3] > 0) island++;
+    island = Math.min(island, schools[route][1] + (stage - 1) * 2);
+    const difficulty = Math.min(2, Math.floor((island - 1) / 3) + stage - 1);
+    let questions, streak = 0, won = false;
+    function deal(exclude = []) {
+      // 留一个位置给还没巩固的错题，其余优先练没见过或练得少的口诀。
+      // 答错重来时绕过已展示的答案和本轮刚答过的题，避免短期记忆代替计算。
+      const factors = [1,2,3,4,5,6,7,8,9]
+        .filter(b => !exclude.includes(b))
+        .map(b => {
+          const key = window.Lessons.key(island,b);
+          const f = data.facts?.[key];
+          const weak = f && f.miss > (data.trail?.helpOnly?.[key] || 0) && f.streak < 2;
+          return {b, weak, total:f?.total || 0, order:Math.random()};
+        }).sort((x,y)=>x.total-y.total || x.order-y.order);
+      const review = factors.find(f=>f.weak);
+      const group = factors.filter(f=>f!==review).slice(0,review ? 2 : 3);
+      if (review) group.splice(1,0,review);
+      return group.map(({b}, i) => {
+        const kind = i === 2 && stage > 1 ? 'missing' : 'calc';
+        const q = window.Lessons.make(island, b, kind, 0, difficulty);
+        Object.freeze(q.options);
+        return Object.freeze(q);
+      });
+    }
+    questions = deal();
+    function award() {
+      won = true;
+      data.owned.push(id);
+    }
+    return {
+      island,
+      get won() { return won; },
+      get streak() { return streak; },
+      get question() { return won ? null : questions[streak]; },
+      get offer() { return trialOffer(data, id, day()); },
+      redeem(shown) {
+        // 确认时重新报价，防止跨过午夜或价格发生变化后误扣。
+        const offer = trialOffer(data, id, day());
+        if (won || !offer?.enough || offer.today !== shown?.today || offer.cost !== shown.cost) return false;
+        data.gold -= offer.cost;
+        data.trialUsed = offer.today;
+        award();
+        return true;
+      },
+      answer(q, index) {
+        // 旧题的第二次点击不能算到下一题。答错立即作废本组，换三道新题。
+        if (won || q !== questions[streak] || !Number.isInteger(index) || index < 0 || index > 2 ||
+            !canTrain(data, id)) return null;
+        if (q.options[index] !== q.answer) {
+          questions = deal(questions.slice(0,streak+1).map(seen=>seen.b));
+          streak = 0;
+          return false;
+        }
+        if (++streak === 3) award();
+        return true;
+      },
+    };
+  }
   // 第一个路段沿用新手教学。此后按关卡轮换，前 12 关可遇到全部 36 个形态。
   const wheel = [0, 1, 2, 3].flatMap(stage => routes.map(r => r.ids[stage]).filter(valid));
   function trials(n, chapter) {
@@ -108,5 +190,6 @@
   function rearm(battle) {
     for (const key of ['shieldSpent', 'sleepSpent', 'burstSpent', 'dreamShield']) delete battle[key];
   }
-  window.SproutForge = { items, routes, get, valid, price, buy, inventory, trials, rearm };
+  window.SproutForge = { items, routes, get, valid, price, buy, inventory, trials, rearm,
+    canTrain, trialTitle, trialOffer, beginTrial };
 })();

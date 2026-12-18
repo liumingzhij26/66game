@@ -20,53 +20,269 @@
     ];
   }
 
-  function open(data, src, currentId, { modal, art, svg, back, choose }) {
+  const paw = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="currentColor"><ellipse cx="10" cy="20" rx="5" ry="7" transform="rotate(-25 10 20)"/><ellipse cx="19" cy="11" rx="5" ry="7"/><ellipse cx="31" cy="11" rx="5" ry="7" transform="rotate(12 31 11)"/><ellipse cx="39" cy="21" rx="5" ry="7" transform="rotate(20 39 21)"/><path d="M12 31Q24 10 36 31C44 44 30 44 25 41C20 43 4 46 12 31Z"/></svg>';
+  const chat = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M24 4C-1 4-2 29 10 34L7 44L20 38C50 41 53 4 24 4Z"/><path stroke="white" stroke-width="5.2" stroke-linecap="round" d="M14 21h.1m9 0h.1m9 0h.1"/></svg>';
+  const friends = window.SproutCompanions, bank = window.SproutPetLines, voice = window.SproutPetSound;
+  function open(data, src, currentId, { modal, art, svg, back, choose, save, audio, sound, joining }) {
     const pets = list(data, src);
     const active = pets.find(p => p.id === currentId && p.open);
-    const featured = active || pets[0];
-    const restTip = data.expedition?.pet ? '休息后换回原来的伙伴' : '随时可以再带上它';
+    const featured = active || pets[0], id = featured.id;
     const portrait = (p, cls) => '<img src="' + p.src + '" alt="" class="' + cls + '" draggable="false">';
     const tiles = pets.map(p => {
       const here = p === active;
       const label = here ? '陪伴中' : p.open ? '带上我' : p.how;
       const badge = here ? svg('check') : p.open ? '' : svg('lock');
       return '<button type="button" class="spirit-tile" data-spirit="' + p.id + '" ' +
-        (p.open ? 'aria-pressed="' + here + '"' : 'disabled') + (here ? ' disabled' : '') + '>' +
+        (p.open ? 'aria-pressed="' + here + '"' : 'disabled') + '>' +
         portrait(p, 'spirit-face') + '<strong>' + p.name + '</strong>' +
         '<span>' + badge + label + '</span></button>';
     }).join('');
-    const call = active
-      ? '<button type="button" class="btn small" data-spirit="">让它休息</button>'
-      : '<button type="button" class="btn small gold" data-join>带上它</button>';
+    const call = active ? '<button type="button" data-spirit="">让它休息</button>'
+      : '<button type="button" data-join>带上它</button>';
     const html = `
+      <button type="button" class="pet-volume" data-play="voice"></button>
       <div class="spirit-body">
-        <section class="spirit-stage" aria-live="polite">
-          ${art('night', 'spirit-sky')}
+        <section class="spirit-stage">
+          ${art('night','spirit-sky')}
           <div class="spirit-scene">
             <div class="spirit-glow"></div>
             <i></i><i></i><i></i><i></i>
             ${art('cloud', 'spirit-cloud')}
-            ${portrait(featured, 'spirit-star')}
+            <button type="button" class="spirit-star" data-play="pet" aria-label="摸摸${featured.name}的头">
+              <canvas width="480" height="420"></canvas>
+              <span class="paw-target" hidden>${paw}</span>
+            </button>
+            <div class="pet-sparks" aria-hidden="true"></div>
           </div>
           <div class="spirit-caption">
-            <b>${active ? '正在陪你冒险' : '初始免费'}</b>
             <h3>${featured.name}</h3>
-            ${call}
-            ${active ? '<small>' + restTip + '</small>' : ''}
+            <button type="button" class="pet-bond" data-play="record"></button>
+            <button type="button" class="pet-bubble" data-play="repeat" aria-label="再听一遍">
+              <span role="status"></span>${svg('sound')}
+            </button>
           </div>
+          <div class="pet-actions">
+            <button type="button" data-play="pat">${art('heart')}摸摸头</button>
+            <button type="button" data-play="high">${paw}击个掌</button>
+            <button type="button" data-play="chat">${chat}聊一聊</button>
+          </div>
+          <div class="pet-replies" hidden></div>
+          <div class="pet-record" hidden></div>
         </section>
         <section class="spirit-pack">
-          <div class="spirit-heading">选一只陪你冒险 <span>已解锁 ${pets.filter(p => p.open).length} / ${pets.length}</span></div>
+          <div class="spirit-heading">冒险伙伴 <span>已解锁 ${pets.filter(p => p.open).length} / ${pets.length}</span>${call}</div>
           <div class="spirit-tiles">${tiles}</div>
         </section>
       </div>
-      <p class="spirit-note">花 <b>${art('star')} 3 颗星</b> 请灵宠讲解并答题。<span>同一题可以免费重播。</span></p>`;
-    modal('灵宠乐园', html, back, 'spirits', 'spirits');
-    document.querySelector('.sheet.spirits').addEventListener('click', event => {
-      const button = event.target.closest('button[data-spirit],button[data-join]');
-      if (!button || button.disabled) return;
-      choose(button.dataset.spirit ?? featured.id);
+      <p class="spirit-note">摸头、击掌、聊天都免费。<span>请灵宠讲题花 <b>${art('star')} 3 颗星</b>，重看免费。</span></p>`;
+    modal('灵宠乐园',html,back,'spirits','spirits');
+    const root = document.querySelector('.sheet.spirits');
+    const find = sel => root.querySelector(sel);
+    const stage = find('.spirit-stage'), replies = find('.pet-replies'), actions = find('.pet-actions');
+    const sprite = find('.spirit-star'), record = find('.pet-record'), bond = find('.pet-bond');
+    const m = () => data.petBonds[id] || {};
+    let key, mood, since = 0, waiting = false, patCount = 0, lastPat = -1e4;
+    const enabled = () => data.petVoice && !data.muted;
+    function volume() {
+      const v = find('.pet-volume');
+      v.innerHTML = svg(enabled() ? 'sound' : 'mute') + (data.muted ? '已静音' : '伙伴声音');
+      v.setAttribute('aria-pressed',String(enabled()));
+      v.setAttribute('aria-label',data.muted ? '游戏已静音，回首页打开声音' : '伙伴声音');
+      find('.pet-bubble').classList.toggle('silent',!enabled());
+    }
+    function updateBond() {
+      const n = friends.count(m());
+      stage.classList.toggle('best-friends',n === 4);
+      bond.innerHTML = [1,2,3,4].map(i=>art('heart',i<=n?'lit':'dim')).join('') + '<b>' + (n===4?'好搭档':'默契') + '</b>';
+      bond.setAttribute('aria-label','查看默契记录，已点亮 '+n+' 颗心，共 4 颗');
+    }
+    function mark(task,reply) {
+      const n = friends.count(m());
+      friends.remember(data,id,task,reply);
+      updateBond();
+      if (n < friends.count(m())) {
+        sound(n === 3 ? 'unlock' : 'starlight');
+        if (!data.reduced) bond.querySelectorAll('img')[n].animate?.(
+          [{transform:'scale(.45)'},{transform:'scale(1.55)'},{transform:'none'}],{duration:470});
+      }
+      save();
+    }
+    function speak(action,pose) {
+      key = action;
+      mood = pose;
+      since = performance.now();
+      find('.pet-bubble span').textContent = friends.text(id,key);
+      friends.play(data,id,key);
+    }
+    function sparks(kind) {
+      if (data.reduced) return;
+      const holder = find('.pet-sparks');
+      holder.replaceChildren();
+      for (let i=0;i<9;i++) {
+        const img = document.createElement('img');
+        img.src = src(i%3 ? kind : 'star');
+        img.style.cssText = '--angle:'+ (i*40+5)+'deg;--delay:'+i%3*.055+'s';
+        holder.append(img);
+      }
+    }
+    function controls(high = false) {
+      waiting = high;
+      find('.paw-target').hidden = !high;
+      sprite.setAttribute('aria-label',high?'和'+featured.name+'击掌':'摸摸'+featured.name+'的头');
+      stage.classList.toggle('high-five',high);
+      actions.hidden = false;
+      replies.hidden = true;
+      record.hidden = true;
+      for (const el of [actions,sprite,bond,find('.pet-bubble')]) el.inert = false;
+      find('[data-play=high]').lastChild.textContent = high?'拍一下':'击个掌';
+    }
+    function pat() {
+      if (performance.now()-lastPat<320) return;
+      lastPat = performance.now();
+      controls();
+      mark('pat');
+      speak(++patCount%2 ? 'pat' : 'pat2','pat');
+      sparks('heart');
+    }
+    function high() {
+      controls();
+      mark('high');
+      speak('high','cheer');
+      sparks('star');
+      sound('spark');
+    }
+    function ask(second) {
+      controls();
+      actions.hidden = true;
+      replies.hidden = false;
+      const suffix = second?'2':'';
+      const options = bank[id]['choices'+suffix];
+      const old = m()['story'+suffix];
+      replies.innerHTML = options.map((v,i) => '<button type="button" data-reply="'+(i?'b':'a')+'" ' +
+        (old === (i?'b':'a') ? 'aria-label="'+v+'，上次选了这个"' : '')+'>'+v+'</button>').join('')+
+        '<button type="button" data-play="done" aria-label="先不聊了">'+svg('close')+'</button>';
+      replies.dataset.story = suffix;
+      speak('ask'+suffix,'talk');
+      replies.firstElementChild.focus({preventScroll:true});
+    }
+    function diary() {
+      controls();
+      voice.stop();
+      for (const el of [actions,sprite,bond,find('.pet-bubble')]) el.inert = true;
+      const task = (flag,title,button) => '<button type="button" data-play="'+button+'"><span>' +
+        art('heart',flag?'lit':'dim') + title + '</span>' + svg('right') + '</button>';
+      const story = (key,group) => m()[key] ? bank[id][group][m()[key]==='a'?0:1] : '还没选';
+      record.innerHTML = '<b>和'+featured.name+'的默契</b><button type="button" data-play="done" aria-label="收起记录">'+svg('close')+'</button>'+
+        '<div>'+task(m().pat,'摸摸头','pat')+task(m().high,'击个掌','high')+
+        task(m().story,'故事一 · '+story('story','choices'),'story')+task(m().story2,'故事二 · '+story('story2','choices2'),'story2')+
+        '</div><small>'+(friends.count(m())===4?'星光已点亮！冒险时会围着我转。':'集齐四颗心，冒险时会有星光围着我转！')+'</small>';
+      record.hidden = false;
+      record.querySelector('button').focus({preventScroll:true});
+    }
+    function click(e) {
+      const el=e.target.closest('button');
+      if (!el || el.disabled || !root.isConnected) return;
+      if (el.hasAttribute('data-spirit') || el.hasAttribute('data-join')) {
+        if (el.dataset.spirit === active?.id && active) return pat();
+        return choose(el.dataset.spirit ?? featured.id);
+      }
+      if (el.dataset.reply && !replies.hidden) {
+        const suffix = replies.dataset.story;
+        mark('story'+suffix,el.dataset.reply);
+        controls();
+        speak(el.dataset.reply+suffix,'cheer');
+        sparks('star');
+        find('[data-play=chat]').focus({preventScroll:true});
+        return;
+      }
+      const action = el.dataset.play;
+      const fromDiary = record.contains(el);
+      if (fromDiary) controls();
+      switch(action) {
+        case 'pet': if (waiting) high(); else if (!replies.hidden) friends.play(data,id,key); else pat(); break;
+        case 'pat': pat(); break;
+        case 'high':
+          if (waiting) return high();
+          controls(true);
+          speak('ready','high');
+          sprite.focus({preventScroll:true});
+          break;
+        case 'chat': ask(m().next === 2); break;
+        case 'story': case 'story2': ask(action==='story2'); break;
+        case 'record': diary(); break;
+        case 'done':
+          controls(); speak('greet','greet');
+          (fromDiary ? bond : find('[data-play=chat]')).focus({preventScroll:true});
+          break;
+        case 'repeat': friends.play(data,id,key); break;
+        case 'voice':
+          audio(); volume();
+          if (enabled() && record.hidden) friends.play(data,id,key);
+          break;
+      }
+      if (fromDiary && action==='pat') find('[data-play=pat]').focus({preventScroll:true});
+    }
+    root.addEventListener('click',click);
+    root.addEventListener('keydown',event=>{
+      if(event.key !== 'Escape' || (!waiting && replies.hidden && record.hidden)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const focus = !record.hidden ? bond : find(waiting?'[data-play=high]':'[data-play=chat]');
+      voice.stop();
+      controls();
+      speak('greet','greet');
+      focus.focus({preventScroll:true});
     });
+    // 一次拖动只认作一次摸头。不会把移动手势变成一串声音。
+    let finger, lean = 0;
+    sprite.addEventListener('pointerdown',e=>{
+      if (e.button || waiting || !replies.hidden || finger) return;
+      finger = {id:e.pointerId,x:e.clientX};
+      sprite.setPointerCapture(e.pointerId);
+    });
+    sprite.addEventListener('pointermove',e=>{
+      if (finger?.id!==e.pointerId) return;
+      const diff = e.clientX-finger.x;
+      lean = Math.max(-1,Math.min(1,diff/36));
+      if (!finger.played && Math.abs(diff)>10) {finger.played = true; pat();}
+    });
+    for (const event of ['pointerup','pointercancel','lostpointercapture']) sprite.addEventListener(event,e=>{
+      if (finger?.id!==e.pointerId) return;
+      if (finger.played) lastPat=performance.now();
+      finger=null;
+      lean=0;
+    });
+    volume();
+    updateBond();
+    if (active) speak(joining?'join':'greet','greet');
+    else {
+      key = 'greet';
+      find('.pet-bubble span').textContent = friends.text(id,key);
+    }
+    const canvas = sprite.querySelector('canvas');
+    const ctx = canvas.getContext('2d');
+    const img = new Image();
+    img.onload = () => {
+      let last = -1e4;
+      function frame(now) {
+        if (!canvas.isConnected) return;
+        requestAnimationFrame(frame);
+        if (now-last < (data.reduced ? 140 : 1000/40) || document.hidden) return;
+        last = now;
+        const time = now/1000, age = (now-since)/1000;
+        const pose = waiting?'high':age < 1.1 ? mood : voice.playing() ? 'talk' : 'idle';
+        const jump = data.reduced || age> .65 ? 0 : Math.max(0,Math.sin(age/.65*Math.PI));
+        const bounce = mood==='cheer' ? -24 : mood==='pat' ? 11 : -9;
+        ctx.setTransform(1,0,0,1,0,0);
+        ctx.clearRect(0,0,480,420);
+        ctx.translate(240,218 + (data.reduced ? 0 : Math.sin(time*3)*5.5) + bounce*jump);
+        if (!data.reduced) ctx.rotate(lean*.09 + jump * (mood==='pat'?.09:-.05));
+        window.SproutPetFace.draw(ctx,img,id,Math.min(423,351*img.width/img.height),
+          {mouth:voice.mouth(),time,mood:pose,reduced:data.reduced});
+      }
+      frame(performance.now());
+    };
+    img.src = featured.src;
   }
   window.SproutSpirits = { list, open };
 })();

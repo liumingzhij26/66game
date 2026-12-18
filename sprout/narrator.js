@@ -10,7 +10,7 @@ window.SproutNarrator = (() => {
   const preview = '六六你好，跟小芽一起读，三四十二！';
   const { clips, src } = window.SproutMandarin;
   const isChild = v => /童声|儿童|孩子|小孩|child|kid|junior|boy|girl/i.test(v.name);
-  let serial = 0, reading, buffer, player, timer;
+  let serial = 0, reading, buffer, player, timer, pending = false;
   function localVoice(style) {
     try {
       const voices = window.speechSynthesis?.getVoices().filter(v =>
@@ -23,6 +23,7 @@ window.SproutNarrator = (() => {
   }
   function stop() {
     ++serial;
+    pending = false;
     clearTimeout(timer);
     window.SproutSound.duck(false);
     if (reading) {
@@ -65,6 +66,7 @@ window.SproutNarrator = (() => {
     try {
       const ctx = window.SproutSound.context();
       if (!ctx || !clip) return failed();
+      pending = true;
       if (!buffer) buffer = load(ctx).catch(err => {buffer = null; throw err;});
       const sound = await buffer;
       if (token !== serial || document.hidden) return;
@@ -75,14 +77,17 @@ window.SproutNarrator = (() => {
       node.onended = () => {
         if (player === node) { player = null; window.SproutSound.duck(false); }
       };
-      player = node;
       node.start(0,clip[0],clip[1]);
+      player = node;
       window.SproutSound.duck(true);
     } catch {
       if (token === serial) failed();
+    } finally {
+      if (token === serial) pending = false;
     }
   }
   function say(words, id, failed) {
+    window.SproutPetSound?.stop();
     stop();
     const token = serial;
     const style = profile(id), voice = localVoice(style), clip = clipFor(words);
@@ -121,5 +126,5 @@ window.SproutNarrator = (() => {
       speechSynthesis.speak(u);
     } catch { backup(); }
   }
-  return { profiles, profile, say, stop, preview };
+  return { profiles, profile, say, stop, preview, busy: () => !!(reading || player || pending) };
 })();

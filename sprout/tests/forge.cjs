@@ -126,8 +126,11 @@ async function play(browser) {
       assert.equal(sleep.shield, id === 40);
     }
     if (id === 5) {
+      const tabs = await page.locator('.forge-tabs').elementHandle();
       await advance(63);
       assert.equal(await page.locator('.forge-stage canvas').count(), 0);
+      assert.ok(await tabs.evaluate(el => el.isConnected), '自动收起试招时保留按住的标签');
+      assert.equal(await text('.forge-test'), '试招');
     } else if (id === 40 || id < 5) {
       await tap('forge:try');
       assert.equal(await page.locator('.forge-stage canvas').count(), 0);

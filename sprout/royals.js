@@ -177,6 +177,25 @@
     gleam(84, 151, 3);
   }
 
+  // 和六六击掌时，前爪翻向镜头，露出爪心和护腕。
+  function wave({ path, linear, radial, oval, gleam, star }, cub) {
+    path('M87 146 Q102 144 115 125 L144 141 Q130 169 107 172 Q87 173 87 146',
+      radial(111, 144, 28, fur), ink, 2.8);
+    path('M103 134 Q120 129 125 110 C127 101 135 99 140 103 C143 92 157 91 160 102 C170 97 177 108 172 117 C185 117 179 132 167 139 Q149 151 130 151Z',
+      radial(145, 116, 36, fur), ink, 2.6);
+    const pads = linear(102, 135, ['#ffb993', '#f0564e', '#d52f4b']);
+    oval(148, 128, 13, 10, pads, umber, 1.5, .5);
+    for (const [x, y, a] of [[134, 111, .17], [151, 105, .4], [165, 113, .65], [170, 125, .92]]) {
+      oval(x, y, 4.1, 6, pads, umber, 1.2, a);
+      oval(x - 1, y - 2, 1.3, 1.9, '#ffd0ac', null, 0, a);
+    }
+    path('M104 128 Q124 132 138 152 L131 162 Q115 142 96 141Z', linear(125, 162, gold), umber, 1.8);
+    path('M103 132 Q122 137 134 153 L132 157 Q118 140 100 138Z',
+      linear(132, 155, cub ? ['#29439e', '#08a8fa'] : ['#013768', '#0dcccd']));
+    star(117, 142, 7, linear(134, 149, gold), umber, 1);
+    gleam(114, 138, 3);
+  }
+
   function mane({ path, linear, radial, gleam, oval }) {
     path(
       'M8 76 Q2 62 10 43 Q10 51 15 53 Q17 31 47 19 L46 26 Q65 10 93 20 Q117 25 135 12 Q136 27 128 31 Q147 32 155 45 L148 47 Q167 57 169 81 Q158 74 153 75 Q155 95 176 106 Q169 113 155 112 Q155 122 167 130 Q153 138 132 130 Q129 141 141 149 Q120 153 107 144 Q98 159 74 166 L77 156 Q55 163 41 146 L42 151 Q16 141 17 122 Q9 126 3 121 Q12 114 10 103 Q4 97 3 90 L10 91 Q7 87 8 76Z',
@@ -429,13 +448,25 @@
     }
   }
 
-  function muzzle({ c, path, oval, linear, radial }, cub, roar) {
+  function muzzle({ c, path, oval, linear, radial }, cub, roar, opening) {
     c.save();
     if (cub) {
       c.translate(5, 7);
       c.scale(0.91, 0.91);
     }
-    if (roar || cub) {
+    if (opening !== undefined) {
+      // 上唇和鼻子保持原位。下颌张开时牙齿留在上方，舌尖随下颌移动。
+      if (opening > 0) {
+        const y = 109 + (cub ? 17 : 23) * opening;
+        const jaw = new Path2D(`M37 106 Q43 ${y} 57 ${y} Q72 ${y} 78 104 Z`);
+        path(jaw, linear(108, y, ['#2d1026', '#a8323e']), ink, 1.9);
+        c.save();
+        c.clip(jaw);
+        oval(56, y + 3, 14, 10, linear(y - 7, y, ['#ffb69c', '#ff5c75']));
+        path('M40 106 Q44 126 48 109 M64 109 Q68 126 74 106', white, ink, 1.1);
+        c.restore();
+      }
+    } else if (roar || cub) {
       const jaw = roar
         ? cub
           ? 'M37 106 Q38 126 57 126 Q76 126 78 104Z'
@@ -512,7 +543,7 @@
     // 震地先抬爪，爪子触地与地面震波同时发生。轻快的王子步幅更大。
     c.translate(-13 * strike - 3 * step, -12 * (strike - slam) - (cub ? 8 : 4) * max(0, step) - 12 * raise);
     pivot(103, 137, 0.28 * (strike - slam) + 0.45 * raise);
-    place('paw', paw, 56, 124, 70, 71);
+    if (!pose?.wave) place('paw', paw, 56, 124, 70, 71);
     c.restore();
     c.translate(3 * wind - 4 * strike, 1.4 * breath + 4 * wind - strike - 6 * inhale);
     pivot(74, 121, -0.023 * breath - 0.056 * wind + 0.052 * strike + 0.11 * inhale - 0.1 * slam);
@@ -532,7 +563,8 @@
       c.translate(-9, -7);
       c.scale(1.22, 1.15);
     }
-    const blink = phase === 'attack' || phase === 'warn' ? 1 : min(1, Math.abs((t % 3.6) - 2.8) * 10);
+    const blink = pose?.blink !== undefined ? 1 - pose.blink
+      : phase === 'attack' || phase === 'warn' ? 1 : min(1, Math.abs((t % 3.6) - 2.8) * 10);
     c.save();
     c.translate(0, 79);
     c.scale(1, 1 - 0.16 * wind - 0.07 * strike);
@@ -565,8 +597,18 @@
     place(focused ? 'focus' : 'brows', (b, k) => brows(b, k, focused), 20, 50, 82, 26);
     c.restore();
     const roar = strike > 0.2 || inhale > 0.35;
-    place(roar ? 'roar' : 'smile', (b, k) => muzzle(b, k, roar), 24, 84, 64, 53);
+    if (pose?.mouth !== undefined) {
+      // 只缓存九张鼻口局部图，避免交谈时每帧重画整个头像。
+      const frame = Math.round(8 * min(1, max(0, pose.mouth)));
+      place('talk' + frame, (b, k) => muzzle(b, k, false, frame / 8), 24, 84, 64, 53);
+    } else place(roar ? 'roar' : 'smile', (b, k) => muzzle(b, k, roar), 24, 84, 64, 53);
     c.restore();
+    if (pose?.wave) {
+      c.save();
+      pivot(97, 153, .11 * sin(t * 13));
+      place('wave', wave, 84, 90, 100, 87);
+      c.restore();
+    }
     if (wind || strike) {
       const { gleam } = brush(c);
       const intensity = (wind + strike) * (0.7 + 0.3 * sin(t * 16));

@@ -141,6 +141,11 @@
     const { island, stage, index = 0, road, platforms, hero, emit = () => {}, boss = false, wave = 0 } = options;
     const level = (island - 1) * 3 + stage - 1;
     const rehearsal = boss && options.rehearsal;
+    // 只读已经完成的口诀。练习场、工坊和首领招式演示不使用冒险彩蛋。
+    const live = !rehearsal && !options.training;
+    const pair = options.bladePair;
+    const bladePair = live && Array.isArray(pair) && pair.length === 2 &&
+      pair.every(n => Number.isInteger(n) && n >= 1 && n <= 19) && min(...pair) <= 9 ? [...pair] : null;
     const difficulty = Math.floor(level / 9);
     const advanced = options.advanced && !boss && !options.tutorial && !options.training;
     const visible = (x) => !options.visible || options.visible(x);
@@ -191,9 +196,11 @@
     let time = 0,
       rainStrike = boss && !rehearsal && options.rainStrike === true,
       learningUntil = 0,
+      nextBlade = 0,
       nextWarning = 0,
       shieldSpent = !!options.shieldSpent,
       burstSpent = options.burstSpent === true,
+      burstBonus = live && options.burstBonus === true,
       sleepSpent = options.sleepSpent === true,
       cooldown = 0,
       volley = 0,
@@ -298,6 +305,7 @@
         picked: [...picked],
         ...(shieldSpent ? { shieldSpent: true } : {}),
         ...(burstSpent ? { burstSpent: true } : {}),
+        ...(burstBonus ? { burstBonus: true } : {}),
         ...(sleepSpent ? { sleepSpent: true } : {}),
         ...(s.dreamShield ? { dreamShield: true } : {}),
         ...(s.rainShield ? { rainShield: true } : {}),
@@ -934,6 +942,13 @@
       s.windup = null;
       cooldown += auto ? spell.duration : spell.delay * (boss ? 1 : 1 - tier * .01);
       event('cast', {x:hero.x + facing * 42, y:hero.y - 72}, null, gear, { count:spell.beats.length });
+      // 回扫交给真实的第二拍。中途换装收刀时，不凭空补出结果。
+      if (bladePair && gear >= 22 && gear <= 24 && !s.melee.guarded && time >= nextBlade) {
+        const [a, b] = bladePair;
+        nextBlade = time + 5;
+        s.melee.reply = { y: hero.y, dir: facing, formula: b + '×' + a + '=' + a * b };
+        event('blade', hero, null, gear, { formula: a + '×' + b, dir: facing, returning: false });
+      }
     }
     function cast(mark) {
       s.swap = null;
@@ -951,7 +966,7 @@
       rhythm = max(.48, spell.delay + .22);
       const third = volley % 3 === 0;
       const star = spell.style === 'star' && third;
-      const charged = star || (spell.burst && !burstSpent) ||
+      const charged = star || (spell.burst && (!burstSpent || burstBonus)) ||
         !!(spell.sleep && !sleepSpent && (s.hp < 3 || spell.shield));
       // 星豆枪每三发歇一小拍，三发总时长与原连发一致。
       const delay = auto ? .23 : spell.delay * (boss ? 1 : 1 - tier * .01);
@@ -1106,13 +1121,15 @@
       }
       return next;
     }
-    // 同一路线共用一次机会。只在有效命中时扣除，先发出事件以便致命一击也能存档。
+    // 爆裂两种形态共用次数，先用基础的一次。只在有效命中时扣除，先发出事件以便致命一击也能存档。
     function special(m, ball, spell) {
       if (m.armored && !auto) return false;
-      if (spell.burst && !burstSpent) {
+      if (spell.burst && (!burstSpent || burstBonus)) {
+        const bonus = burstSpent;
+        if (bonus) burstBonus = false;
         burstSpent = true;
         s.slow = boss ? 0 : spell.slow || 0;
-        event('burst', m, m, ball.gear, { radius: 620, slow: s.slow });
+        event('burst', m, m, ball.gear, { radius: 620, slow: s.slow, bonus });
         return true;
       }
       if (spell.sleep && !sleepSpent && (s.hp < 3 || spell.shield)) {
@@ -1229,6 +1246,9 @@
       if (a.age >= a.beats[a.beat+1]) {
         if (auto && !boss && a.focus?.hp) s.dir = a.dir = Math.sign(a.focus.x - hero.x) || a.dir;
         a.beat++;
+        if (a.beat === 1 && a.reply) {
+          event('blade', hero, null, a.gear, { ...a.reply, returning: true });
+        }
         a.hits.clear();
         a.splash = null;
       }
