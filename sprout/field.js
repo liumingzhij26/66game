@@ -366,6 +366,16 @@
             return;
           }
           painter.event(type, event);
+          if (type === 'rangedHit') {
+            cfg.sound('rangedHit' + event.gear, event);
+            // 远射不暂停跑跳。只有画面里真正落下的重弹让镜头轻震。
+            if (event.heavy && !reduced && shake === 0 && event.x >= camera && event.x <= camera + tw) {
+              impulseX = -cos(event.angle) * 2.6;
+              impulseY = 2.2 + 1.6 * abs(sin(event.angle));
+              shake = .125;
+            }
+            return;
+          }
           if (type === 'contact') {
             cfg.sound('contact' + event.gear);
             if (!reduced) {
@@ -397,7 +407,7 @@
             pickup: 'equip',
             switch: 'swap',
             cast: 'cast' + event.gear,
-            hit: window.createBattle.melee?.(event.gear) ? '' : 'hit',
+            hit: event.ranged || window.createBattle.melee?.(event.gear) ? '' : 'hit',
             hurt: 'hurt',
             defeat: 'poof',
             warn: 'danger',
@@ -408,7 +418,7 @@
             sleep: 'heal',
             burst: 'burst',
           }[type];
-          if (cue) cfg.sound(cue);
+          if (cue) cfg.sound(cue, event);
           if (['pickup', 'switch', 'defeat', 'hurt', 'block', 'sleep', 'burst'].includes(type)) {
             cfg.combatChange?.(type, battle.save(), event);
           }
@@ -627,7 +637,7 @@
         const s = battle.state();
         s.shots.length = s.monsters.length = 0;
         s.chill = s.cast = s.hurt = s.invincible = 0;
-        s.melee = null;
+        s.melee = s.kick = null;
         hitStop = shake = 0;
         painter.reset();
       }

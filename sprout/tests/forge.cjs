@@ -85,7 +85,7 @@ async function play(browser) {
       if (!options.training) return createBattle(options);
       const events = window.demoEvents = [];
       return createBattle({ ...options, emit(type, event) {
-        events.push({ type, gear: event.gear, count: event.count, slow: event.slow, heal: event.heal, shield: event.shield });
+        events.push({ type, gear: event.gear, count: event.count, slow: event.slow, heal: event.heal, shield: event.shield, link:event.link });
         options.emit(type, event);
       } });
     };
@@ -106,6 +106,10 @@ async function play(browser) {
     const events = await page.evaluate(() => window.demoEvents);
     const has = type => events.some(e => e.type === type && e.gear === id);
     assert.ok(has('cast') && (has('hit') || has('defeat')), title + ' 应实际出手并命中 ' + JSON.stringify(events));
+    if ([0, 2, 3, 4, 13, 14, 15, 16, 17, 18, 19, 20, 21, 25, 26, 27, 37, 38, 39, 40].includes(id))
+      assert.ok(has('rangedHit'), title + ' 应演示远程命中反馈');
+    if (id >= 25 && id <= 27)
+      assert.equal(events.some(e => e.type === 'rangedHit' && e.link), id !== 25, title + ' 接力爆炸');
     if (id >= 19 && id <= 21) assert.ok(has('freeze'), title);
     if ([8, 18, 36].includes(id)) assert.equal(events.find(e => e.type === 'cast').count, 3);
     if ([11, 12, 16, 17, 18, 20, 21, 25, 26, 27, 32].includes(id)) assert.ok(has('blast'), title);

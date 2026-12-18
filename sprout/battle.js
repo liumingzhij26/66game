@@ -46,12 +46,14 @@
   const close = (kind, reach, duration, beats, delay, power, extras) =>
     ({ kind, reach, duration, beats, delay, power, ...extras });
   const melee = gear => spells[gear]?.kind || '';
+  // 弹道名决定实际飞行路径，force 只给持武器的手做后坐，不推走角色。
+  const shot = (style, force, params) => ({ style, force, ...params });
   const spells = [
-    [{ speed: 865, r: 17, delay: 0.25, life: 0.74, power: 1 }],
+    [shot('star', 0.55, { speed: 865, r: 17, delay: 0.25, life: 0.74, power: 1 })],
     [close('crescent', 146, .26, [.08], .37, 2)],
-    [{ speed: 830, r: 25, delay: 0.46, life: 1.95, power: 1, turn: 0.67 }],
-    [{ speed: 685, r: 27, delay: 0.55, life: 0.99, power: 2, blast: 327 }],
-    [{ speed: 765, r: 24, delay: 0.4, life: 0.9, power: 1, freeze: 1.65 }],
+    [shot('orbit', 0.72, { speed: 830, r: 25, delay: 0.46, life: 1.95, power: 1, turn: 0.67 })],
+    [shot('meteor', 1.1, { speed: 685, r: 27, delay: 0.55, life: 0.99, power: 2, blast: 327, heavy: true })],
+    [shot('snowball', 0.74, { speed: 765, r: 24, delay: 0.4, life: 0.9, power: 1, freeze: 1.65 })],
     [ // 5–8 利剑，快速上挑、大剑横扫、二连与三连
       close('sword', 124, .23, [.065], .32, 2),
       close('sword', 154, .29, [.11], .41, 3),
@@ -65,19 +67,19 @@
       close('hammer', 132, .42, [.18], .58, 7, { blast: 118, chain: true }),
     ],
     [ // 13–15 探险枪
-      { speed: 1110, r: 14, delay: 0.15, power: 1 },
-      { speed: 1200, r: 14, delay: 0.22, power: 1, count: 2 },
-      { speed: 1830, r: 19, delay: 0.13, power: 1, pierce: true },
+      shot('pea', 0.34, { speed: 1110, r: 14, delay: 0.15, power: 1 }),
+      shot('twin', 0.64, { speed: 1200, r: 14, delay: 0.22, power: 1, count: 2 }),
+      shot('beam', 1.05, { speed: 1830, r: 19, delay: 0.13, power: 1, pierce: true }),
     ],
     [ // 16–18 烈火
-      { speed: 845, r: 21, delay: 0.41, power: 2, blast: 180 },
-      { speed: 780, r: 29, delay: 0.47, power: 3, blast: 300 },
-      { speed: 925, r: 24, delay: 0.41, power: 1, blast: 340, count: 3 },
+      shot('ember', 0.52, { speed: 845, r: 21, delay: 0.41, power: 2, blast: 180 }),
+      shot('volcano', 1.38, { speed: 780, r: 29, delay: 0.47, power: 3, blast: 300, heavy: true }),
+      shot('breath', 1.02, { speed: 925, r: 24, delay: 0.41, power: 1, blast: 340, count: 3 }),
     ],
     [ // 19–21 冰冻
-      { speed: 875, r: 21, delay: 0.29, power: 1, freeze: 1 },
-      { speed: 835, r: 25, delay: 0.41, power: 2, freeze: 1.6, blast: 155 },
-      { speed: 920, r: 33, delay: 0.36, power: 2, freeze: 2, blast: 300 },
+      shot('shard', 0.48, { speed: 875, r: 21, delay: 0.29, power: 1, freeze: 1, pierce: true }),
+      shot('bloom', 0.68, { speed: 835, r: 25, delay: 0.41, power: 2, freeze: 1.6, blast: 155 }),
+      shot('blizzard', 0.9, { speed: 920, r: 33, delay: 0.36, power: 2, freeze: 2, blast: 300, pierce: true }),
     ],
     [ // 22–24 弯刀，贴身回旋
       close('crescent', 124, .32, [.07, .22], .45, 2),
@@ -85,9 +87,9 @@
       close('crescent', 150, .36, [.05, .16, .27], .50, 2),
     ],
     [ // 25–27 炸弹，连爆可以跨过第一圈爆风
-      { speed: 690, r: 25, delay: 0.49, power: 3, blast: 250 },
-      { speed: 745, r: 26, delay: 0.48, power: 3, blast: 285, relay: true },
-      { speed: 805, r: 27, delay: 0.46, power: 3, blast: 325, relay: true, seek: 580 },
+      shot('bounce', 1.01, { speed: 690, r: 25, delay: 0.49, power: 3, blast: 250, heavy: true }),
+      shot('relay', 1.13, { speed: 745, r: 26, delay: 0.48, power: 3, blast: 285, relay: true, heavy: true }),
+      shot('seeker', 0.85, { speed: 805, r: 27, delay: 0.46, power: 3, blast: 325, relay: true, seek: 580, heavy: true }),
     ],
     [ // 28–30 龙卷风，跟着角色扫过两侧
       close('vortex', 111, .33, [.05, .20], .46, 2),
@@ -105,12 +107,12 @@
       close('spike', 135, .36, [.05, .16, .27], .5, 2),
     ],
     [ // 37–38 爆裂
-      { speed: 875, r: 22, delay: 0.24, power: 1, burst: true },
-      { speed: 930, r: 23, delay: 0.22, power: 1, burst: true, slow: 3 },
+      shot('nova', 0.84, { speed: 875, r: 22, delay: 0.24, power: 1, burst: true }),
+      shot('clock', 0.7, { speed: 930, r: 23, delay: 0.22, power: 1, burst: true, slow: 3 }),
     ],
     [ // 39–40 睡觉
-      { speed: 820, r: 22, delay: 0.25, power: 1, sleep: true },
-      { speed: 860, r: 26, delay: 0.23, power: 1, sleep: true, shield: true },
+      shot('cloud', 0.32, { speed: 820, r: 22, delay: 0.25, power: 1, sleep: true }),
+      shot('moon', 0.47, { speed: 860, r: 26, delay: 0.23, power: 1, sleep: true, shield: true }),
     ],
   ].flatMap((line, route) => line.map((spell) => ({ life: 1, ...spell, route })));
 
@@ -156,6 +158,7 @@
       monsters,
       shots,
       melee: null,
+      kick: null,
       pickup: null,
       invincible: boss ? options.ward || 0 : hero.x > road.start + 125 ? 1.6 : 0,
       cast: 0,
@@ -176,6 +179,8 @@
       burstSpent = options.burstSpent === true,
       sleepSpent = options.sleepSpent === true,
       cooldown = 0,
+      volley = 0,
+      rhythm = 0,
       counterInput = 0,
       auto = false,
       won = false;
@@ -311,8 +316,8 @@
     function select(gear) {
       if (won || !s.hp || s.gear === gear || !available.includes(gear)) return false;
       // 收起手里的近战武器，已离手的远程弹体保持原有轨迹。
-      if (s.melee) s.cast = 0;
-      s.melee = null;
+      s.cast = rhythm = 0;
+      s.melee = s.kick = null;
       counterInput = 0;
       s.gear = gear;
       event('switch');
@@ -342,8 +347,8 @@
         available.sort((a, b) => a - b);
         // 保留已经在商店挑好的永久武器，按 K 可切到刚刚拾取的武器。
         if (!s.gear || !owned.includes(s.gear)) {
-          s.melee = null;
-          counterInput = s.cast = 0;
+          s.melee = s.kick = null;
+          counterInput = s.cast = rhythm = 0;
           s.gear = p.gear;
           cooldown = 0;
         }
@@ -907,53 +912,60 @@
       if (!boss && !auto) {
         mark = shots.find((b) => b.enemy && visible(b.x) && (hero.x - b.x) * b.vx >= 0) || mark;
       }
-      const gear = s.gear,
-        spell = spells[gear],
-        count = spell.count || 1;
+      const gear = s.gear, spell = action, count = spell.count || 1;
       const rank = 1 + max(0, Math.floor((tier - (gear < 5 ? gear : 0)) / 5));
       s.cast = 0.24;
       s.dir = mark && hero.x !== mark.x ? Math.sign(mark.x - hero.x) : hero.dir;
+      volley = rhythm ? volley + 1 : 1;
+      rhythm = max(.48, spell.delay + .22);
+      const third = volley % 3 === 0;
+      const star = spell.style === 'star' && third;
+      const charged = star || (spell.burst && !burstSpent) ||
+        !!(spell.sleep && !sleepSpent && (s.hp < 3 || spell.shield));
+      // 星豆枪每三发歇一小拍，三发总时长与原连发一致。
+      const delay = spell.style === 'pea' ? (third ? .25 : .1) : spell.delay;
       // 累积不足一帧的差值，确保按住攻击时每级的 1% 提升不会被取整吞掉。
-      cooldown += auto ? 0.23 : spell.delay * (boss ? 1 : 1 - tier * 0.01);
-      const x = hero.x + s.dir * 33, y = hero.y - 68;
+      cooldown += auto ? 0.23 : delay * (boss ? 1 : 1 - tier * 0.01);
+      // 探险枪的枪口比掌心高。横向仍从身体前缘开始判定，贴身的小怪也能打中。
+      const x = hero.x + s.dir * 33, y = hero.y - (gear >= 13 && gear <= 15 ? 88 : 68);
       const life = boss ? 2 : !auto && (advanced || level >= 3) && !mark ? 297 / spell.speed : spell.life;
+      const angle = mark ? Math.atan2(mark.y - y, mark.x - x) : s.dir > 0 ? 0 : PI;
+      const force = star ? .96 : spell.force;
+      s.kick = { gear, dir:s.dir, age:0, angle, force, duration:.20 };
       for (let i = 0; i < count; i++) {
-        // 各枚走平行轨迹，空中换装不改变已发出的招式与变身效果。
-        const offset = (i - (count - 1) / 2) * (count === 2 ? 40 : 32);
         const ball = {
           enemy: false,
-          age: 0,
-          gear,
-          form: s.form,
-          r: spell.r,
-          life,
-          x, y: y + offset, offset,
+          age: 0, gear, form:s.form, style:spell.style, angle, dir:s.dir,
+          heavy:!!spell.heavy, charged, volley, index:i, trail:[],
+          r: star ? 26 : spell.r,
+          life, x, y, originX:x, originY:y, distance:0, lift:0,
+          straight: !!mark?.enemy,
           vx: spell.speed * s.dir,
           vy: 0,
           mark,
           hits: new Set(),
           turn: boss ? 1.4 : spell.turn,
           returning: false,
-          power: spell.power * rank,
+          power: (spell.power + (star ? 1 : 0)) * rank,
         };
-        if (gear === 15) Object.assign(ball, { originX: x, originY: y });
-        if (mark) aim(ball, mark.x, mark.y + offset, spell.speed);
+        if (mark) aim(ball, mark.x, mark.y, spell.speed);
         shots.push(ball);
       }
-      event('cast', { x, y }, null, gear, { count });
+      event('cast', { x, y }, null, gear, { count, volley, charged, angle, dir:s.dir, style:spell.style });
     }
     function finishMonster(m, gear, blow) {
       m.hp = 0;
       if (boss) {
         won = true;
-        s.melee = null;
+        s.melee = s.kick = null;
         s.cast = 0;
       }
       // 两只小蘑菇共用原来的槽位，只有最后一只消失才登记一次。
       if (monsters.some((other) => other.id === m.id && other.hp > 0) || defeated.includes(m.id)) return;
       defeated.push(m.id);
-      event('defeat', m, m, gear, blow?.kind && !boss ? {
-        knock: Math.sign(m.x - hero.x) || blow.dir, heavy:blow.kind === 'hammer', size:m.r,
+      event('defeat', m, m, gear, (blow?.kind || blow?.style) && !boss ? {
+        knock: blow.style ? blow.dir : Math.sign(m.x - hero.x) || blow.dir,
+        heavy:blow.kind === 'hammer' || blow.heavy, size:m.r,
       } : null);
     }
     function split(m) {
@@ -1008,14 +1020,14 @@
           if (strike) event('burst', m, m, ball.gear, { radius: 245 });
         }
         signal(m, 'guard');
-        event('hit', m, m, ball.gear);
+        event('hit', m, m, ball.gear, { ranged: !!ball.style });
       }
       if (m.hp === 0) {
         if (m.kind === 'mushroom' && !m.small) split(m);
         else finishMonster(m, ball.gear, ball);
         return;
       }
-      if (!boss) event('hit', m, m, ball.gear);
+      if (!boss) event('hit', m, m, ball.gear, { ranged: !!ball.style });
       if (ball.kind && !boss) {
         // 打断起手，沿原平台回弹，不能把小怪打进悬崖或传送到另一侧。
         const heavy = ball.kind === 'hammer';
@@ -1071,11 +1083,24 @@
       // 连发、穿透、范围技和回旋都走同一个反击窗口，首枚命中即关窗。
       if (boss && m.cue !== 'open') return;
       const spell = spells[ball.gear];
+      if (ball.style && m.armored && !auto) return impact(m, ball, ball.power);
+      const wasSpent = sleepSpent;
       const burst = special(m, ball, spell);
+      if (ball.style) {
+        // 只有直接击中发出一次命中反馈。溅射共用这次爆风，避免人群里十几个声音叠起来。
+        const { dir, angle, style, volley, returning } = ball;
+        const charged = burst || wasSpent !== sleepSpent || (style === 'star' && ball.charged);
+        const spot = {
+          x:m.x - cos(angle) * m.r * .76,
+          y:m.y - sin(angle) * m.r * .76,
+        };
+        event('rangedHit', spot, m, ball.gear, { dir, angle, style, volley, returning, charged,
+          heavy: !ball.link && (ball.heavy || (burst && !spell.slow)), link:!!ball.link });
+      }
       const power = ball.power * (burst ? 4 : 1);
       const nativeRadius = burst ? 620 : spell.blast || 0;
       const radius = max(nativeRadius, !boss && enchanted(ball.form, 'fire') ? 327 : 0);
-      const chain = !boss && (spell.chain || enchanted(ball.form, 'thunder'));
+      const chain = !boss && !ball.link && (spell.chain || enchanted(ball.form, 'thunder'));
       const blast = (at) => event('blast', at, at, spell.blast ? ball.gear : 3, { radius });
       if (radius && !burst) blast(m);
       impact(m, ball, power);
@@ -1083,32 +1108,38 @@
       // 连爆、穿透和变身连锁共用命中记录，小蘑菇还没落地时不会被波及。
       const touched = ball.gear < 5 ? new Set() : ball.hits;
       touched.add(m);
+      let relayTarget = null;
       if (radius) {
-        let center = m;
-        for (let i = 0; i < (spell.relay ? 2 : 1); i++) {
-          if (i) {
-            center = nearest(m, touched, 620);
-            if (!center) break;
-            blast(center);
-          }
-          for (const near of monsters) {
-            if (!vulnerable(near) || touched.has(near)) continue;
-            const edge = hypot(near.x - center.x, near.y - center.y) - near.r;
-            if (edge >= radius) continue;
-            impact(near, ball, nativeRadius && edge < nativeRadius ? power : Math.ceil(power / 2));
-            touched.add(near);
+        for (const near of monsters) {
+          if (!vulnerable(near) || touched.has(near)) continue;
+          const edge = hypot(near.x - m.x, near.y - m.y) - near.r;
+          if (edge >= radius) continue;
+          impact(near, ball, nativeRadius && edge < nativeRadius ? power : Math.ceil(power / 2));
+          touched.add(near);
+        }
+        // 接力弹从第一圈爆风飞向下一只小怪，和原弹共用命中记录。接力只跳一次。
+        if (spell.relay && !ball.link) {
+          const to = nearest(m, touched, 620);
+          if (to) {
+            relayTarget = to;
+            shots.push({ ...ball, link:true, mark:to, x:m.x, y:m.y, originX:m.x, originY:m.y,
+              age:0, life:.4, r:16, trail:[], lift:0, distance:0, straight:false,
+              dir:Math.sign(to.x - m.x) || ball.dir, angle:Math.atan2(to.y - m.y, to.x - m.x) });
           }
         }
       }
       if (chain) {
         let from = m;
+        // 雷电变身也要给接力弹留出目标，不能在弹体到达前抢走它的伤害。
+        const skip = relayTarget ? new Set([...touched, relayTarget]) : touched;
         const beam = (a, b) => event('chain', a, b, ball.gear, { toX: b.x, toY: b.y });
         beam({ x: hero.x, y: hero.y - 70 }, from);
         for (let hop = 0; hop < 2; hop++) {
-          const next = nearest(from, touched, 690);
+          const next = nearest(from, skip, 690);
           if (!next) break;
           beam(from, next);
           impact(next, ball, Math.ceil(ball.power * 0.7));
+          skip.add(next);
           touched.add(next);
           from = next;
         }
@@ -1188,6 +1219,76 @@
         }
       }
     }
+    // 将弹道高度叠在瞄准线上，下一帧先还原。按剩余距离收拢弧线，
+    // 小怪移动、悬空或离得很近时都能落到真实目标，碰撞也用实际画出的坐标。
+    function liftOf(b, p, span) {
+      const arch = t => 4 * t * (1 - t);
+      const scale = min(1, span / 310);
+      switch (b.style) {
+        case 'orbit': return -36 * scale * sin(PI * p);
+        case 'meteor': return -63 * scale * arch(p);
+        case 'snowball': return 24 * scale * arch(p);
+        case 'twin': return (b.index ? 1 : -1) * 35 * scale * sin(2 * PI * p);
+        case 'ember': return -14 * scale * sin(3 * PI * p);
+        case 'volcano': return -139 * scale * arch(p);
+        case 'breath': return (b.index - 1) * 74 * scale * sin(PI * p);
+        case 'bloom': return 30 * scale * sin(3 * PI * p) * (1 - p);
+        case 'bounce': return scale * (p < .56 ? -60 * arch(p / .56) : -28 * arch((p - .56) / .44));
+        case 'relay': return -32 * scale * arch(p);
+        case 'seeker': return -115 * scale * arch(p) * (1 - p);
+        case 'cloud': return -47 * scale * sin(PI * p) ** 2;
+        case 'moon': return -38 * scale * sin(2 * PI * p);
+        default: return 0;
+      }
+    }
+    function fly(ball, dt, spell) {
+      const oldX = ball.x, oldY = ball.y;
+      ball.trail.push({x:oldX, y:oldY});
+      if (ball.trail.length > 10) ball.trail.shift();
+      const home = spell.turn && ball.age >= ball.turn;
+      if (home && !ball.returning) {
+        ball.returning = true;
+        if (!boss) ball.hits.clear();
+        // 从飞星所在的高度折返，不跳到去程的瞄准线。
+        ball.lift = 0;
+      }
+      ball.y -= ball.lift;
+      let remaining;
+      if (home) {
+        if (hypot(ball.x - hero.x, ball.y - hero.y + 68) < 26) return false;
+        aim(ball, hero.x, hero.y - 68, 995);
+      } else if (ball.link || !ball.hits.size || spell.seek) {
+        if (ball.link && (!ball.mark.hp || ball.hits.has(ball.mark))) return false;
+        const locked = ball.mark?.hp || (ball.mark?.enemy && shots.includes(ball.mark));
+        if (!locked || ball.hits.has(ball.mark)) {
+          ball.mark = spell.seek && !boss ? nearest(ball, ball.hits, spell.seek, true) : null;
+        }
+        if (ball.mark) {
+          const {x,y} = ball.mark;
+          aim(ball, x, y, ball.link ? 2750 : spell.speed);
+          remaining = hypot(x - ball.x, y - ball.y);
+        }
+      }
+      // 时光环先蓄力再加速。迎击敌弹不绕弯，不受弹道和慢启动影响。
+      const step = ball.style === 'clock' && !ball.straight
+        ? dt * (.62 + min(.78, 3.9 * ball.age)) : dt;
+      ball.x += step * ball.vx;
+      ball.y += step * ball.vy;
+      const span = remaining == null ? ball.span || min(520, ball.life * spell.speed) : ball.distance + remaining;
+      ball.span = span;
+      ball.distance += step * (ball.link ? 2750 : spell.speed);
+      const p = min(1, ball.distance / max(1, span));
+      if (ball.style === 'snowball') ball.r = 17 + 17 * p;
+      if (ball.style === 'blizzard') ball.r = 22 + 24 * p;
+      if (ball.style === 'nova') ball.r = 16 + 12 * sin(PI * p);
+      ball.lift = home || ball.straight ? 0 : liftOf(ball, p, span);
+      ball.y += ball.lift;
+      ball.angle = Math.atan2(ball.y - oldY, ball.x - oldX);
+      ball.dir = Math.sign(ball.vx) || ball.dir;
+      if (ball.age === dt && s.kick?.gear === ball.gear && ball.index === (spell.count === 3 ? 1 : 0)
+        && spell.count !== 2 && !ball.link) s.kick.angle = ball.angle;
+      return true;
+    }
     function projectile(ball, dt) {
       ball.age += dt;
       if (ball.age >= ball.life) return false;
@@ -1212,9 +1313,11 @@
         } else {
           if (!ball.source.hp || !visible(ball.x)) return false;
           // 先判定对弹，贴身时也能救下这一颗心。击落后自己的魔法继续飞向发射者。
-          const counter = shots.find((b) => !b.enemy && hypot(b.x - ball.x, b.y - ball.y) <= b.r + ball.r + 8);
+          const counter = shots.find((b) => !b.enemy && !b.link && hypot(b.x - ball.x, b.y - ball.y) <= b.r + ball.r + 8);
           if (counter) {
             counter.mark = ball.source;
+            counter.lift = 0;
+            counter.straight = true;
             event('parry', ball, ball.source, counter.gear);
             return false;
           }
@@ -1224,23 +1327,9 @@
         return false;
       }
       const spell = spells[ball.gear];
-      if (spell.turn && ball.age >= ball.turn) {
-        if (!ball.returning) {
-          ball.returning = true;
-          if (!boss) ball.hits.clear();
-        }
-        if (hypot(ball.x - hero.x, ball.y - hero.y + 68) < 26) return false;
-        aim(ball, hero.x, hero.y - 68, 995);
-      } else if (!ball.hits.size || spell.seek) {
-        const locked = ball.mark?.hp || (ball.mark?.enemy && shots.includes(ball.mark));
-        if (!locked || ball.hits.has(ball.mark)) {
-          ball.mark = spell.seek && !boss ? nearest(ball, ball.hits, spell.seek, true) : null;
-        }
-        if (ball.mark) aim(ball, ball.mark.x, ball.mark.y + ball.offset, spell.speed);
-      }
-      ball.x += dt * ball.vx;
-      ball.y += dt * ball.vy;
+      if (!fly(ball, dt, spell)) return false;
       for (const m of monsters) {
+        if (ball.link && ball.mark !== m) continue;
         if (!vulnerable(m) || ball.hits.has(m)) continue;
         const overlaps = (obj) => hypot(ball.x - obj.x, ball.y - obj.y) <= ball.r + obj.r;
         if (!overlaps(m) && !m.swarm?.some(overlaps)) continue;
@@ -1259,6 +1348,8 @@
       time += enemyStep;
       cooldown = cooldown > 0 ? cooldown - dt : 0;
       for (const key of ['invincible', 'hurt', 'cast', 'chill', 'slow']) s[key] = max(0, s[key] - dt);
+      rhythm = max(0, rhythm - dt);
+      if (s.kick && (s.kick.age += dt) >= s.kick.duration) s.kick = null;
       collect();
       // 辅助攻击只代按攻击键，沿用手动的伤害、冷却和碰撞。自动前进仍按原规则处理首领。
       const assist = !attack && !auto && !boss && options.controls?.autoAttack;

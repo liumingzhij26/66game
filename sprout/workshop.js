@@ -165,14 +165,17 @@
       const ctx = canvas.getContext('2d'), paint = window.Charms.createPainter(ctx, artSet, reduced);
       const tile = { x: 0, end: 760, y: 265 };
       const hero = { x: close ? 22 : 99, y: tile.y, dx: 0, dy: 0, stride: 0, bounce: 0, on: tile, dir: 1 };
+      // 炸弹试招留一只远处的靶子，能看出单次爆炸和飞去下一只的区别。
+      const posts = close ? [152, 230] : id >= 25 && id <= 27 ? [248, 386, 656] : [296, 446, 574];
       let previous = 0, time = 0, hitStop = 0;
       const game = window.createBattle({
         island: 1, stage: 1, hero, hp: 2, gear: id, owned: [id], picked: [id], training: true,
-        platforms: (close ? [152, 230] : [296, 446, 574]).map(x => ({ x, end: x + (close ? 90 : 120), y: tile.y })),
+        platforms: posts.map(x => ({ x, end: x + (close ? 90 : 120), y: tile.y })),
         road: { tile, start: 0, landing: { x: 800 }, gate: 945 },
         emit(type, e) {
           paint.event(type, e);
-          if (type === 'cast') sound.play('cast' + id);
+          if (type === 'cast') sound.play('cast' + id, e);
+          if (type === 'rangedHit') sound.play('rangedHit' + e.gear, e);
           if (type === 'contact') {
             sound.play('contact' + e.gear);
             if (!reduced) hitStop = e.hitStop;

@@ -4,11 +4,11 @@
   const { PI, min, max, cos, sin, abs } = Math,
     tau = PI * 2;
   const classics = [
-    ['星光魔杖', '快速连发小星星', '#ffd44a'],
+    ['星光魔杖', '连发星星，第三发是大星星', '#ffd44a'],
     ['翡翠风刃', '近战 · 贴身横扫前方小怪', '#35ecb7'],
-    ['回旋飞星', '飞出去再飞回来，能打两次', '#ed86ff'],
-    ['烈焰火球', '炸开一圈火花，击中附近的小怪', '#ff8b2d'],
-    ['冰晶球', '冻住小怪，趁机通过', '#56e2ff'],
+    ['回旋飞星', '绕弯飞回来，来回能打两次', '#ed86ff'],
+    ['烈焰火球', '抛出大火球，落下炸开一圈', '#ff8b2d'],
+    ['冰晶球', '雪球越滚越大，撞上就冻住', '#56e2ff'],
   ].map(([name, tip, color], id) => ({ name, tip, color, icon: 'gear' + id }));
   const items = classics.concat(window.SproutForge?.items || []);
   const assets = [
@@ -111,6 +111,7 @@
       c.fillText(value, x, y);
     }
     const fx = window.SproutWeaponFX?.({ c, art, items, reduced, stamp, ellipse, halo, ray, diamond, text });
+    const range = fx?.range;
     function drop(p, t) {
       const { x, y, gear } = p,
         col = items[gear].color;
@@ -385,6 +386,8 @@
       const wind = warn && !reduced && !cold ? p : 0;
       c.save();
       c.translate(x, y - hop + wind * 6);
+      // 弹头挤压身体，脚底的影子、血条和预告线仍按真实坐标画。
+      const struck = range && !reduced && m.flash > 0 && range.recoil(m, events);
       c.scale(-dir, 1);
       if (m.shy) c.globalAlpha = 0.48;
       if (!reduced) {
@@ -396,7 +399,7 @@
         else if (kind === 'crab') c.rotate(sin(t * 21) * 0.09);
         else c.rotate(sin(t * 5 + m.id) * 0.042);
       }
-      if (m.flash > 0 && !reduced) c.translate(sin(65 * m.flash) * 5, 0);
+      if (m.flash > 0 && !reduced && !struck) c.translate(sin(65 * m.flash) * 5, 0);
       if (!cold && !reduced && !m.bolt && act && !['snowman', 'dragon', 'squirrel'].includes(kind)) {
         for (let i = 0; i < 3; i++)
           ray(0.7 * r, (i - 1) * 18, r * (0.85 + 0.48 * sin(i + 12 * t)), 0, '#fffbe6ae', i === 1 ? 7 : 4);
@@ -434,7 +437,7 @@
             '#ffffff',
           );
       }
-      if (m.flash > 0) halo(x, y, r * 1.3, '#fffdef');
+      if (m.flash > 0 && !struck) halo(x, y, r * 1.3, '#fffdef');
       if (cold) {
         c.save();
         c.translate(x, y);
@@ -489,8 +492,7 @@
       const icy = lob && !b.source.royal && b.source.kind === 'drake';
       const col = b.reflected ? '#4dffe0' : icy ? '#80eaff' : b.enemy ? '#ff7350' : items[b.gear].color,
         r = b.r;
-      const forged = !lob && b.gear >= classics.length;
-      if (!reduced && !forged) {
+      if (!reduced && (lob || !range)) {
         c.save();
         c.rotate(Math.atan2(b.vy, b.vx));
         const len = min(96, b.age * 780);
@@ -520,7 +522,8 @@
         } else if (b.source.boss) acorn(r, t);
         else bolt(b.source.kind, r, t);
       } else {
-        const angle = Math.atan2(b.vy, b.vx);
+        if (range) range.projectile(b);
+        else stamp(b.gear ? 'gear' + b.gear : 'star', 0, 0, r * 2.28);
         const hues = glints[b.form];
         if (hues) {
           for (let j = 0; j < hues.length; j++) {
@@ -528,23 +531,19 @@
             diamond(1.3 * r * cos(a), 1.3 * r * sin(a), r * 0.5, hues[j], a);
           }
         }
-        if (forged && fx) fx.projectile(b, t);
-        else {
-          if (!forged) c.rotate([t * 9, angle + PI, t * 15, angle + 1.18, -t * 2][b.gear]);
-          stamp(b.gear ? 'gear' + b.gear : 'star', 0, 0, r * (b.gear === 1 ? 2.45 : 2.28));
-        }
       }
       c.restore();
     }
     function event(type, e) {
-      if (type === 'cast' && fx && (e.gear === 1 || e.gear >= classics.length)) return;
-      if (type === 'hit' && window.createBattle?.melee?.(e.gear)) return;
+      if (type === 'cast' && fx && (range || window.createBattle?.melee?.(e.gear))) return;
+      if (type === 'hit' && ((e.ranged && range) || window.createBattle?.melee?.(e.gear))) return;
       const life = {
         switch: 0.36,
         cast: 0.16,
         pickup: 0.87,
         hit: 0.21,
         contact: e.heavy ? 0.2 : 0.15,
+        rangedHit: range && (e.heavy || e.charged ? 0.28 : 0.19),
         defeat: 0.56,
         blast: e.gear >= classics.length ? 0.42 : 0.33,
         burst: 0.71,
@@ -560,7 +559,7 @@
       }[type];
       if (
         life &&
-        (!reduced || ['pickup', 'hurt', 'defeat', 'freeze', 'block', 'parry', 'chain', 'shell', 'split', 'sleep', 'burst', 'contact'].includes(type))
+        (!reduced || ['pickup', 'hurt', 'defeat', 'freeze', 'block', 'parry', 'chain', 'shell', 'split', 'sleep', 'burst', 'contact', 'rangedHit'].includes(type))
       )
         events.push({ ...e, age: 0, type, life });
     }
@@ -572,7 +571,7 @@
     function world(state, time, camera, tw) {
       c.save();
       // 大范围冲击波在角色和落点预告后面，留出躲闪提示。
-      if (fx) for (const a of events) if (a.radius && a.gear >= classics.length) fx.wave(a);
+      if (fx) for (const a of events) if (a.radius) fx.wave(a);
       // 最后一击先让小怪在原处吃力，随后翻身弹开化成星星。只留绘制数据，不再参与碰撞。
       if (!reduced) for (const a of events) if (a.knock && a.age < .27 && art[a.kind]) {
         const p = a.age / .27;
@@ -661,9 +660,8 @@
           diamond(x, y, 12, '#56c8ff');
         }
       }
-      const forged = fx && s.gear >= classics.length;
       const close = window.createBattle?.melee?.(s.gear);
-      if (!forged && !close && s.cast / 0.24 > (hero.on && abs(hero.dx) > 25 ? 0.54 : 0.18)) {
+      if (!range && !close && s.cast / 0.24 > (hero.on && abs(hero.dx) > 25 ? 0.54 : 0.18)) {
         let ax = hero.x + s.dir * 54,
           ay = hero.y - 79;
         const col = items[s.gear].color;
@@ -674,9 +672,9 @@
       for (const b of s.shots) shot(b, t);
       if (fx && s.melee) {
         if (s.hurt <= 0.28 * 0.28) fx.melee(s.melee, hero);
-      } else if (forged && !close) fx.hand(s, hero, t);
+      } else if (range && !close) range.hand(s, hero);
       for (const a of events) {
-        if (fx && a.radius && a.gear >= classics.length) continue;
+        if (fx && a.radius) continue;
         const u = a.age / a.life,
           f = 1 - (1 - u) ** 2;
         const { x, y, type, gear } = a,
@@ -693,6 +691,14 @@
           text('−1', x, y - 80 - f * 44, 36, '#fff8d8', '#bd3547');
         } else if (type === 'contact') {
           contact(a, f, col);
+        } else if (type === 'rangedHit') {
+          range.hit(a, f, col);
+        } else if (type === 'freeze') {
+          // 冻结本身已有冰壳，留出中心给飞来的弹头和接触点。
+          const radius = reduced ? 59 : 39 + 22 * f;
+          ellipse(x, y, radius, radius, null, '#d9fcff', 3);
+          diamond(x + radius, y, 12, '#efffff');
+          diamond(x - radius, y, 12, '#efffff');
         } else if (type === 'chain') {
           lightning(a);
         } else if (type === 'parry') {
@@ -724,7 +730,7 @@
         } else if (type === 'cast') {
           ellipse(x, y, 17 + 26 * f, 20 + 21 * f, null, '#fffad7', 4 * (1 - u));
         } else {
-          const radius = type === 'blast' ? 223 : type === 'defeat' ? 103 : type === 'freeze' ? 76 : 54;
+          const radius = type === 'blast' ? 223 : type === 'defeat' ? 103 : 54;
           if (type === 'blast') halo(x, y, 170 * f, '#ff8721');
           ellipse(x, y, radius * f * 0.87, radius * f * 0.87, null, col, (1 - u) * 10);
           for (let i = 0; i < 10; i++) {

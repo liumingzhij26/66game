@@ -1421,8 +1421,14 @@
     attack.style.setProperty('--aura', item.color);
     const style = meleeStyle(gear);
     const action = { sword:'挥剑', hammer:'重砸', crescent:'挥刃', vortex:'旋风', drill:'连钻', spike:'针刺' }[style];
-    attack.querySelector('span').textContent = action || '攻击';
-    attack.setAttribute('aria-label', item.name + (action ? '，近战，按住连续' + action : '，攻击，按住连发'));
+    const ranged = {
+      0:'星弹', 2:'回旋', 3:'火球', 4:'雪球',
+      13:'连射', 14:'双射', 15:'光束', 16:'点火', 17:'高抛', 18:'喷火',
+      19:'冰刺', 20:'霜花', 21:'暴雪', 25:'投弹', 26:'连爆', 27:'追踪',
+      37:'爆裂', 38:'时光', 39:'泡泡', 40:'月牙',
+    }[gear];
+    attack.querySelector('span').textContent = action || ranged || '攻击';
+    attack.setAttribute('aria-label', item.name + (action ? '，近战，按住连续' + action : '，远程攻击，按住连发'));
     $('.gear-cycle').title = (action ? '近战 · ' : '远程 · ') + item.tip + '（K 换武器）';
     $('.field').classList.toggle('low-life', hp === 1);
   }
@@ -1983,7 +1989,7 @@
         scroll: (f) => {
           sky.style.objectPosition = `${f * 100}% 50%`;
         },
-        sound: (name) => S.play(name),
+        sound: (name, event) => S.play(name, event),
         tip: toast,
         pickup(id) {
           study.touch();

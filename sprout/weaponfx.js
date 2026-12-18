@@ -1,7 +1,7 @@
 // 工坊武器沿用战斗场景的画笔和时钟。弹心、半径与飞行方向全部取自 battle.js。
 (() => {
   'use strict';
-  const { abs, min, max, sin, cos, PI, atan2, hypot } = Math;
+  const { abs, min, max, sin, cos, PI } = Math;
   const tau = PI * 2;
   const paints = ['#ff7996', '#ffdc3e', '#5af9ce', '#5fc0ff', '#c887ff'];
 
@@ -154,6 +154,14 @@
       }
     }
 
+    function glove() {
+      // 盖住施法时展开的手指，握紧武器的金边小手套放到柄前。
+      ellipse(1, -2, 13, 11, '#99571d', '#572b27', 2, -0.5);
+      ellipse(2, -4, 11, 9, '#ffcc58', '#ffe69f', 1.5, -0.5);
+      ellipse(-4, -5, 5, 7, '#ffe789', '#b56322', 1.3, 0.68);
+      ray(4, -8, 5, 0.9, '#b56322', 1.6);
+      ray(0, -5, 6, 0.9, '#b56322', 1.6);
+    }
     function melee(m, hero) {
       const pose = window.SproutMotion.meleePose(m, reduced);
       const color = items[m.gear].color;
@@ -181,112 +189,9 @@
         else if (m.kind === 'drill') drill(m, pose, color);
         else sweep(m, pose, color);
         c.restore();
-        // 盖住施法时展开的手指，握紧武器的金边小手套放到柄前。
-        ellipse(1, -2, 13, 11, '#99571d', '#572b27', 2, -0.5);
-        ellipse(2, -4, 11, 9, '#ffcc58', '#ffe69f', 1.5, -0.5);
-        ellipse(-4, -5, 5, 7, '#ffe789', '#b56322', 1.3, 0.68);
-        ray(4, -8, 5, 0.9, '#b56322', 1.6);
-        ray(0, -5, 6, 0.9, '#b56322', 1.6);
+        glove();
       }
       c.restore();
-    }
-
-    function hand(s, hero, t) {
-      const moving = hero.on && abs(hero.dx) > 25;
-      const phase = (1 - s.cast / 0.24) / (moving ? 0.46 : 0.82);
-      if (!(phase < 1) || s.hurt > 0.28 * 0.28) return;
-      const id = s.gear, color = items[id].color;
-      const release = reduced ? 0 : sin(phase * PI);
-      c.save();
-      c.translate(hero.x, hero.y);
-      c.scale(s.dir, 1);
-      c.translate(5 * release, moving ? -6 * release : 0);
-      if (!reduced && !hero.on) c.rotate(max(-0.11, min(0.11, (hero.dy || 0) * 0.00022)));
-      c.translate(51, -79);
-      if (!reduced) halo(5, 0, 32, color);
-      if (id >= 13 && id <= 15) {
-        c.rotate((id === 14 ? 0.23 : 0.46) - release * 0.1);
-        icon(id, 9, -15, id === 14 ? 74 : 67);
-        if (!reduced) diamond(34, id === 14 ? -15 : -29, 6 + release * 10, '#fffbc5');
-      } else {
-        c.translate(17, -5);
-        if (!reduced) arc(30, t * 5, PI * 0.72, '#fffacd', 3);
-        icon(id, 0, 0, 46 + release * 5);
-      }
-      c.restore();
-    }
-    // 朝向弹头的渐细尾迹。彩笔留下三色笔触，其余魔法用各自的光色。
-    function trail(b, color) {
-      const len = min(121, b.age * hypot(b.vx, b.vy)), w = min(22, b.r * 0.73);
-      if (len < 2) return;
-      if (b.gear === 32) {
-        for (let j = -1; j <= 1; j++) ray(-len, 9 * j, len, 0, paints[j + 1] + 'da', 10);
-      } else {
-        const fill = c.createLinearGradient(-len, 0, 0, 0);
-        fill.addColorStop(0, color + '00');
-        fill.addColorStop(0.68, color + 'b0');
-        fill.addColorStop(1, '#fffde6');
-        c.beginPath();
-        c.moveTo(0, -w);
-        c.quadraticCurveTo(-len * 0.56, -w * 0.24, -len, 0);
-        c.quadraticCurveTo(-len * 0.56, w * 0.24, 0, w);
-        c.fillStyle = fill;
-        c.fill();
-      }
-    }
-    function laser(b, color) {
-      // 光束从枪口射出。连发时每道光只留一小段，避免旧光束横跨整个屏幕。
-      const dx = b.originX + Math.sign(b.vx) * 62 - b.x, dy = b.originY - 25 - b.y;
-      const len = min(163, hypot(dx, dy));
-      if (b.age < 0.033) return;
-      c.rotate(atan2(dy, dx));
-      ray(0, 0, len, 0, '#4531aa8a', 19);
-      ray(0, 0, len, 0, color, 12);
-      ray(0, 0, len, 0, '#efffff', 5);
-      if (!reduced) for (let i = 65; i < len; i += 94)
-        diamond(i, sin(i) * 11, 8, '#fff59f', i);
-      diamond(0, 0, b.r * 1.3, '#ffffff');
-    }
-    function projectile(b, t) {
-      const { gear: id, r } = b, color = items[id].color;
-      const time = reduced ? 0 : t;
-      if (id === 15) return laser(b, color);
-      if (!reduced) halo(0, 0, min(73, r * 1.85), color);
-      c.rotate(atan2(b.vy, b.vx));
-      if (b.vx < 0) c.scale(1, -1);
-      if (!reduced) trail(b, color);
-      if (id <= 14) {
-        ellipse(0, 0, 1.52 * r, r * 0.8, color, '#30338e', 3);
-        ellipse(2, -1, r, r * 0.49, '#ffffeb');
-        diamond(r, 0, r * 0.92, '#fffac4');
-      } else if (id <= 18) {
-        // 三道火舌长度不同，龙焰的头部始终朝向飞行方向。
-        for (let i = -1; i <= 1; i++) {
-          const len = r * (i ? 1.39 : 1.96) + 4 * sin(time * 18 + i);
-          ellipse(-len * 0.5, i * r * 0.52, len * 0.72, r * 0.44, i ? '#ff782b' : '#ffda31', null, 0, -i * 0.18);
-        }
-        c.rotate(id === 16 ? -PI / 2 : 1.18);
-        if (id === 16) icon(id, 0, 0, r * 2.25);
-        else stamp('gear3', 0, 0, r * (id === 18 ? 1.78 : 2.16));
-      } else if (id <= 21) {
-        c.rotate(time * 3);
-        icon(id, 0, 0, r * 2.35);
-        if (id === 21) for (let j = 0; j < 5; j++) {
-          diamond(r * 1.09, 0, 7, '#edffff');
-          c.rotate(tau / 5);
-        }
-      } else if (id <= 27) {
-        c.rotate(0.15 * sin(time * 12));
-        icon(id, 0, 0, 2.23 * r);
-        if (id === 27) arc(1.2 * r, -0.8, 1.6, '#fffbc4', 4);
-      } else if (id <= 38) {
-        arc(r * 1.16, time * 6, 4.38, '#fffec5', 3);
-        icon(id, 0, 0, 2.27 * r);
-      } else {
-        ellipse(0, 0, r, r, '#ddd8ffad', '#fff', 3);
-        icon(id, 0, 0, r * 1.82);
-        ellipse(-r * 0.61, -r * 0.61, 6, 3, '#fff', null, 0, -0.7);
-      }
     }
 
     // 范围和时间均由事件决定。尽量让波纹保持透明，以免挡住脚下的路。
@@ -321,12 +226,22 @@
             else diamond(x, y, size, '#fff9df', angle);
           } else if (id === 32) {
             ellipse(x, y, size * 1.4, size * 0.85, paints[i % paints.length], '#fffbde', 2, angle);
-          } else if (id >= 25 && id <= 27) {
-            ellipse(x, y, size, size, '#ffce4a', '#fff9ca', 3);
+          } else if (id === 27) {
+            arc(r * .83, angle + u, .22, '#fff189', 5);
+          } else if (id === 25 || id === 26) {
+            const tint = id === 25 ? '#ffce4a' : paints[i % 3];
+            ellipse(x, y, size, size, tint, '#fff9ca', 3);
             diamond(x, y, size * 0.8, '#fff', angle);
-          } else if (id >= 19) {
+          } else if (id === 20) {
+            ellipse(x, y, size * 1.55, size * .61, '#c6edff', '#fff', 3, angle);
+          } else if (id === 21) {
             diamond(x, y, size * 1.5, '#fff', angle);
             diamond(x, y, size, '#78daff', angle);
+          } else if (id === 16) {
+            ellipse(x, y, size * .64, size * .82, '#ff6f28', '#ffed7c', 3, angle);
+          } else if (id === 18) {
+            arc(d, angle + u, .36, '#ff7b24', size * .72);
+            arc(d, angle + u, .27, '#fff697', size * .38);
           } else {
             const lift = id === 17 ? 64 * sin(PI * u) : 0;
             ray(x, y - lift, size * 1.8, angle, '#ff7b24', size);
@@ -369,6 +284,7 @@
       } else icon(a.gear, x, y, 46);
       if (!reduced) text('z', x - 23, y - 21, 20, '#fff', '#6653ad');
     }
-    return { hand, melee, projectile, wave, status, sleep };
+    const range = window.SproutRangeFX?.({ c, items, reduced, stamp, ellipse, halo, ray, diamond, text, arc, icon, glove });
+    return { range, melee, wave, status, sleep };
   };
 })();

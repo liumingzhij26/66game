@@ -369,12 +369,211 @@
     source.start(t);
   }
 
+  // 远程发射和着弹分开演奏。只有实际碰撞才有低音和碎裂声，音高跟随当次出手的节拍。
+  function rangedCue(gear, hit, event, now, pop, chime) {
+    const air = (from, to, level, offset = 0) => breeze(now + offset, from, to, level);
+    const thump = (key, to, span, level, offset = 0) =>
+      note(effects, 'bass', key, now + offset, span, level, to, .003);
+    switch (gear) {
+      case 0: // 星杖第三发多一层和音
+        if (hit) {
+          pop(62, 43, .11, .16);
+          chime(event?.charged ? [79, 83, 86] : [79], .031, .21, .088);
+        } else {
+          pop(62, 79, .16, .135);
+          pop(71, 83, .18, .078, .032);
+          if (event?.charged) chime([74, 81], .025, .21, .07);
+        }
+        break;
+      case 2: // 飞星回程时反向滑音
+        if (hit) {
+          air(2.1, .75, .4);
+          pop(event?.returning ? 52 : 74, event?.returning ? 74 : 52, .12, .17);
+          chime([86], 0, .13, .085);
+        } else {
+          pop(74, 54, .16, .13);
+          pop(62, 74, .16, .105, .094);
+        }
+        break;
+      case 3: // 陨石砸落
+        if (hit) {
+          thump(65, 30, .28, .31);
+          air(1.4, .21, .72);
+          pop(52, 34, .18, .13, .056);
+        } else {
+          thump(55, 34, .32, .18);
+          air(.84, .28, .68);
+          pop(48, 57, .18, .092, .045);
+        }
+        break;
+      case 4: // 雪球越滚越大，撞碎迸出冰晶
+        if (hit) {
+          thump(55, 39, .17, .19);
+          chime([91, 86, 83], .021, .21, .083);
+        } else {
+          air(.56, 1.3, .39);
+          chime([79, 76, 71], .05, .24, .085, 'round');
+        }
+        break;
+      case 13: // 三颗星豆快速升调，短促的木粒声
+        if (hit) {
+          pop(64, 42, .065, .16);
+          chime([72], 0, .066, .078, 'felt');
+        } else pop([74, 76, 79][((event?.volley || 1) - 1) % 3], 52, .083, .118);
+        break;
+      case 14: // 双枪音高交叉，一次命中响两下
+        if (hit) {
+          pop(57, 40, .093, .16);
+          pop(71, 54, .082, .113, .037);
+        } else {
+          pop(81, 56, .126, .108);
+          pop(59, 78, .106, .1, .029);
+        }
+        break;
+      case 15: // 光束拉长滑音，穿透时留下电弧
+        if (hit) {
+          air(2.4, .95, .34);
+          pop(77, 39, .096, .17);
+          pop(66, 84, .089, .075, .024);
+        } else {
+          note(effects, 'flute', 83, now, .168, .076, 44, .005);
+          pop(71, 32, .154, .094);
+        }
+        break;
+      case 16: // 小火苗噼啪跳动
+        if (hit) {
+          air(1.68, .57, .51);
+          pop(65, 43, .092, .16);
+          pop(74, 53, .062, .087, .046);
+        } else {
+          air(.77, 1.68, .38);
+          pop(57, 69, .122, .123);
+          pop(69, 60, .091, .077, .055);
+        }
+        break;
+      case 17: // 火山高抛，落地再次喷发
+        if (hit) {
+          thump(57, 31, .26, .29);
+          air(.55, 1.85, .72, .039);
+          pop(48, 67, .24, .155, .058);
+        } else {
+          thump(51, 39, .15, .163);
+          note(effects, 'flute', 48, now + .018, .25, .075, 74, .025);
+          air(.34, 1.37, .56);
+        }
+        break;
+      case 18: // 龙焰三股气流
+        if (hit) {
+          air(1.55, .34, .71);
+          thump(60, 39, .16, .22);
+          thump(53, 32, .14, .135, .046);
+        } else {
+          air(.39, 1.06, .71);
+          for (let i = 0; i < 3; i++) pop(60 + i * 4, 43, .16, .1, i * .039);
+        }
+        break;
+      case 19: // 锐冰星短而脆
+        if (hit) {
+          pop(73, 53, .084, .124);
+          chime([93, 86], .015, .137, .082);
+        } else {
+          air(1.4, 2.36, .35);
+          pop(76, 88, .124, .103);
+        }
+        break;
+      case 20: // 霜花逐瓣绽开
+        if (hit) {
+          pop(59, 45, .12, .14);
+          chime([74, 79, 83, 86], .036, .26, .085);
+        } else chime([86, 79, 83], .039, .23, .083);
+        break;
+      case 21: // 暴雪的风压和冰晶
+        if (hit) {
+          air(2.33, .52, .68);
+          thump(57, 38, .15, .167);
+          chime([88, 83, 86], .029, .157, .071);
+        } else {
+          air(.37, 2, .68);
+          note(effects, 'flute', 63, now, .231, .064, 81, .022);
+        }
+        break;
+      case 25: // 星弹先弹一下再爆开
+        if (hit) {
+          thump(64, 31, .225, .28);
+          air(1.07, .28, .64);
+          chime([79, 86], .033, .205, .092, 'mallet', .041);
+        } else {
+          pop(46, 69, .147, .162);
+          pop(53, 64, .101, .108, .116);
+        }
+        break;
+      case 26: // 引线滋响，爆声一重一轻
+        if (hit) {
+          thump(56, 35, .157, .247);
+          air(1.32, .41, .58);
+          thump(67, 39, .122, .148, .071);
+        } else {
+          thump(60, 43, .118, .148);
+          air(.77, 1.76, .43, .02);
+          air(1.24, 1.83, .34, .087);
+        }
+        break;
+      case 27: // 追踪弹两声定位，锁定后俯冲
+        if (hit) {
+          pop(85, 39, .114, .127);
+          thump(61, 32, .23, .25, .018);
+          air(1.56, .28, .65, .018);
+        } else {
+          pop(53, 76, .175, .124);
+          chime([79, 86], .072, .154, .087, 'round', .062);
+        }
+        break;
+      case 37: // 星光脉冲，给首发的爆裂和弦留空间
+        if (hit) {
+          pop(64, 38, .139, .165);
+          pop(69, 83, .175, .086, .035);
+        } else {
+          pop(57, 78, .172, .115);
+          pop(64, 85, .16, .068, .015);
+        }
+        break;
+      case 38: // 齿轮越转越快，着弹响钟
+        if (hit) {
+          thump(51, 38, .122, .148);
+          chime([71, 83], .011, .34, .095);
+        } else {
+          chime([69, 76], .074, .11, .106, 'felt');
+          chime([81], 0, .12, .087, 'felt', .116);
+        }
+        break;
+      case 39: // 云泡轻弹
+        if (hit) {
+          pop(67, 44, .095, .139);
+          pop(62, 81, .088, .098, .048);
+        } else {
+          pop(60, 75, .141, .118);
+          pop(67, 79, .155, .078, .072);
+        }
+        break;
+      case 40: // 月牙长尾音
+        if (hit) {
+          pop(57, 43, .15, .134);
+          chime([76, 71], .061, .29, .096, 'felt');
+        } else {
+          note(effects, 'flute', 74, now, .148, .071, 67, .013);
+          pop(67, 76, .19, .09, .078);
+        }
+        break;
+    }
+  }
+
   // Rapid input and multiple enemies can produce several events on one frame.
   // Share the casting interval across all weapons, even during a swap.
   const cooldown = {
     star: 0.045,
     cast: 0.17,
     contact: 0.065,
+    rangedHit: 0.075,
     hit: 0.1,
     poof: 0.14,
     danger: 0.56,
@@ -387,12 +586,16 @@
     levelup: 0.85,
     heal: 0.38,
   };
-  function play(name) {
+  function play(name, event) {
     if (!effects || away) return;
-    const group = /^(cast|contact)\d+$/.exec(name)?.[1] || name;
+    const weapon = /^(cast|contact|rangedHit)(\d+)$/.exec(name);
+    const group = weapon?.[1] || name, gear = Number(weapon?.[2]);
     const now = ctx.currentTime,
       gap = now - (last[group] ?? -100);
-    if (gap < (cooldown[group] ?? 0.075)) return;
+    // 星豆、光枪的连拍要听清。多路齐射及范围伤害在同一次碰撞只响一声。
+    const fast = (group === 'cast' || group === 'rangedHit') && (gear === 13 || gear === 15);
+    const interval = fast ? .055 : cooldown[group] ?? .075;
+    if (gap < interval) return;
     last[group] = now;
     const pop = (key, to, length, volume, offset = 0) =>
       note(effects, 'round', key, now + offset, length, volume, to, 0.006);
@@ -400,7 +603,7 @@
       keys.forEach((key, i) => note(effects, voice, key, now + offset + i * spacing, length, volume));
     // 起手只留风声。碰到目标才有材质声和短促低音，同一拍扫到多只只响一次。
     if (group === 'contact') {
-      const style = window.createBattle?.melee?.(Number(name.slice(7)));
+      const style = window.createBattle?.melee?.(gear);
       if (style === 'hammer') {
         breeze(now, .87, .24, .7);
         note(effects, 'bass', 58, now, .24, .32, 31, .003);
@@ -418,60 +621,13 @@
       }
       return;
     }
-    if (group === 'cast' && window.createBattle?.melee?.(Number(name.slice(4)))) {
-      const hammer = window.createBattle.melee(Number(name.slice(4))) === 'hammer';
+    if (group === 'cast' && window.createBattle?.melee?.(gear)) {
+      const hammer = window.createBattle.melee(gear) === 'hammer';
       breeze(now, hammer ? .43 : .83, hammer ? 1.2 : 2.1, hammer ? .52 : .39);
       return;
     }
-    // 进化后保留家族的音色，每阶把尾音向上抬一点。
-    const weapon = group === 'cast' && window.SproutForge?.get(Number(name.slice(4)));
-    if (weapon) {
-      const up = 2 * weapon.stage;
-      switch (weapon.route) {
-        case 0:
-          breeze(now, 0.76, 2.1, 0.45);
-          chime([76 + up], 0, 0.21, 0.095);
-          break;
-        case 1:
-          note(effects, 'bass', 57, now, 0.23, 0.2, 34, 0.005);
-          pop(55, 63 + up, 0.14, 0.105, 0.055);
-          break;
-        case 2:
-          pop(82 + up, 56, 0.13, 0.106);
-          break;
-        case 3:
-          breeze(now, 1.2, 0.38, 0.5);
-          pop(50, 65 + up, 0.22, 0.13);
-          break;
-        case 4:
-          chime([78, 85 + up], 0.048, 0.32, 0.076);
-          break;
-        case 5:
-          pop(75, 56, 0.13, 0.098);
-          pop(56, 75 + up, 0.13, 0.085, 0.086);
-          break;
-        case 6:
-          pop(52, 40, 0.22, 0.166);
-          breeze(now + 0.09, 1.3, 0.36, 0.58);
-          break;
-        case 7:
-          breeze(now, 0.42, 1.62, 0.56);
-          note(effects, 'flute', 60, now, 0.31, 0.067, 76 + up, 0.03);
-          break;
-        case 8:
-          for (let i = 0; i < 3; i++) pop(51 + 3 * i, 63 + up, 0.12, 0.078, i * 0.039);
-          break;
-        case 9:
-          chime([81 + up, 74, 78], 0.023, 0.14, 0.077);
-          break;
-        case 10:
-          pop(59, 78 + up, 0.19, 0.123);
-          break;
-        case 11:
-          chime([69, 74 + up], 0.079, 0.33, 0.087, 'felt');
-          break;
-      }
-      return;
+    if (group === 'cast' || group === 'rangedHit') {
+      return rangedCue(gear, group === 'rangedHit', event, now, pop, chime);
     }
     switch (name) {
       case 'click':
@@ -486,27 +642,6 @@
       case 'spring':
         pop(51, 74, 0.2, 0.2);
         pop(65, 81, 0.25, 0.15, 0.09);
-        break;
-      case 'cast0': // Two bright drops, lower in pitch than collectible stars.
-        pop(62, 79, 0.16, 0.135);
-        pop(71, 83, 0.18, 0.078, 0.032);
-        break;
-      case 'cast1':
-        breeze(now, 0.55, 1.52, 0.7);
-        note(effects, 'flute', 64, now, 0.17, 0.045, 76, 0.028);
-        break;
-      case 'cast2': // Out and back.
-        pop(74, 54, 0.16, 0.13);
-        pop(62, 74, 0.16, 0.105, 0.094);
-        break;
-      case 'cast3':
-        note(effects, 'bass', 55, now, 0.32, 0.18, 34, 0.009);
-        breeze(now, 0.84, 0.28, 0.68);
-        pop(48, 57, 0.18, 0.092, 0.045);
-        break;
-      case 'cast4':
-        chime([79, 86], 0.045, 0.34, 0.083);
-        pop(74, 67, 0.21, 0.083);
         break;
       case 'hit':
         pop(53, 32, 0.135, 0.17);

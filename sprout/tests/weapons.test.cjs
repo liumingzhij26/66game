@@ -195,7 +195,7 @@ test('工坊远程形态保持弹数、成长、连发与命中，银河光枪�
     assert.equal(w.s.shots.length,count,gear);
     assert.equal(w.seen('cast')[0].count,count);
     assert.ok(w.s.shots.every(b => b.gear === gear && Number.isFinite(b.vx + b.vy + b.r)));
-    if (gear===15) assert.deepEqual([first.originX,first.originY],[33,467]);
+    if (gear>=13 && gear<=15) assert.deepEqual([first.originX,first.originY],[33,447], '从枪口高度出手');
     const upgraded=range(gear,{tier:25});
     upgraded.step(1,true);
     assert.equal(upgraded.s.shots[0].power,first.power*6);

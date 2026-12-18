@@ -86,7 +86,7 @@ test('十一种远攻先示警，抛物线与预告一致，站着不动会受�
 
 test('松果和魔法弹可以迎击，近战只打掉来弹，远程还能命中发射者', () => {
   for (const [island, index] of [[2, 1], [7, 0], [8, 2]]) {
-    for (let gear = 0; gear < 5; gear++) {
+    for (const gear of [0,1,2,3,4,13,14,15,16,17,18,19,20,21,25,26,27,37,38,39,40]) {
       const w = encounter({ island, index, gear, owned: [gear], advanced: true, height: 440 });
       w.launch();
       if (gear === 1) {
