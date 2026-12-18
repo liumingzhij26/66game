@@ -1,0 +1,215 @@
+// node sprout/tests/rainbow.cjs [index.html]
+// 只预置已通关的关数。通过触摸和键盘选门，快进画面帧，不调用内部答题或结算接口。
+'use strict';
+const assert = require('node:assert/strict');
+const { resolve } = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { chromium, webkit } = require('./browser.cjs');
+const engine = process.env.SPROUT_WEBKIT;
+
+async function play(browser) {
+  const page = await browser.newPage({
+    viewport: { width: 874, height: 358 }, hasTouch: true, isMobile: true, offline: !engine,
+  });
+  const errors = [];
+  page.setDefaultTimeout(6500);
+  page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
+  await page.route(/^https?:/i, r => { errors.push(r.request().url()); return r.abort(); });
+  await page.addInitScript(() => {
+    const level = Number(sessionStorage.getItem('completed'));
+    if (level) {
+      sessionStorage.removeItem('completed');
+      localStorage.setItem('starseed.v1', JSON.stringify({
+        v: 1, levels: Object.fromEntries(Array.from({ length: level }, (_, i) => [i + 1, 3])),
+        facts: {}, auto: true, autoFull: false, muted: true, reduced: level === 27,
+      }));
+    }
+    const frames = new Map();
+    let n = 0, now = 0;
+    window.requestAnimationFrame = fn => { frames.set(++n, fn); return n; };
+    window.cancelAnimationFrame = key => frames.delete(key);
+    window.advance = ({ selector, index, count = 240 }) => {
+      for (let i = 0; i < count; i++) {
+        if (selector && document.querySelector(selector)?.getClientRects().length) return;
+        if (index != null) {
+          const data = JSON.parse(localStorage.getItem('starseed.v1'));
+          if ((data.voyage || data.checkpoint).idx > index) return;
+        }
+        now += 100;
+        for (const [key, fn] of [...frames]) if (frames.delete(key)) fn(now);
+      }
+      if (selector || index != null) throw Error('未抵达 ' + (selector || '门后') + ' ' + document.body.innerText.slice(0, 160));
+    };
+  });
+  const tick = options => page.evaluate(opts => window.advance(opts), options);
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('starseed.v1')));
+  const tap = selector => page.locator(selector).first().tap();
+  const act = name => tap('[data-do="' + name + '"]');
+  const gate = name => tap('[data-gate="' + name + '"]');
+  const lane = side => '.rainbow-run [data-lane="' + side + '"]';
+  const ready = () => page.waitForFunction(() => !!document.querySelector('[data-do="auto"][aria-pressed=true]'),
+    null, { polling: 20 });
+  const snap = async name => {
+    if (process.env.SPROUT_SHOTS) {
+      await page.screenshot({path: resolve(process.env.SPROUT_SHOTS, 'rain-' + name + '.jpg'), quality: 95});
+    }
+  };
+  const seed = async level => {
+    await page.evaluate(n => sessionStorage.setItem('completed', n), level);
+    await page.reload();
+    await act('start');
+  };
+  const chest = async index => {
+    await tick({ selector: '.problem' });
+    const cp = (await read()).checkpoint;
+    assert.equal(cp.idx, index);
+    const q = cp.qs[index];
+    if (q.kind === 'memory') await act('flip');
+    await act('answer:' + q.options.indexOf(q.answer));
+    await act('continue');
+  };
+  const begin = async () => {
+    await seed(1);
+    await ready();
+    await chest(0);
+  };
+  const enter = async index => {
+    await tick({ selector: lane(0) });
+    const data = await read(), cp = data.voyage || data.checkpoint;
+    assert.equal(cp.idx, index);
+    assert.equal(cp.atGate, false);
+    assert.equal(await page.locator('#layer [role=dialog]').count(), 0, '选门不应打开大弹窗');
+    const slots = cp.rain.slots[index];
+    const choices = (await page.locator('.rainbow-run [data-lane]').allTextContents()).map(Number);
+    assert.equal(new Set(choices).size, 2);
+    assert.ok(choices.every(Number.isInteger));
+    const product = cp.chapter ? cp.factor * cp.chapter : cp.qs[index].answer;
+    assert.equal(choices[slots.correct], product, '门上数字与本题答案不符');
+    assert.match(await page.locator('.rainbow-math').innerText(), /×/);
+    return { data, cp, index, correct: slots.correct };
+  };
+  const cross = async ({ data, cp, index }, result) => {
+    await tick({ index });
+    const after = await read(), run = after.voyage || after.checkpoint;
+    assert.equal(run.rain.results[index], result);
+    assert.equal(run.idx, index + 1);
+    assert.equal(run.battle.hp, cp.battle.hp, '穿门没有掉血');
+    assert.equal(await page.locator('.problem,.reward,.retry').count(), 0, '穿门后直接跑下一段');
+    const bonus = result === 'hit' ? 5 : 0;
+    const pickup = run.coins.length - cp.coins.length;
+    assert.equal(after.stars - data.stars, bonus + pickup, '星星只发放一次');
+    if (cp.chapter || result === 'pass') {
+      assert.deepEqual(after.facts, data.facts);
+      assert.deepEqual(after.recalls, data.recalls);
+    } else {
+      const key = cp.qs[index].key;
+      const solo = Number(result === 'hit');
+      assert.equal(run.first, cp.first + solo);
+      assert.equal(after.facts[key].first, (data.facts[key]?.first || 0) + solo);
+      assert.equal(after.facts[key].total, (data.facts[key]?.total || 0) + 1);
+    }
+    return after;
+  };
+
+  await page.goto(pathToFileURL(resolve(process.argv[2] || 'sprout/index.html')).href);
+  await act('skipIntro');
+  await begin();
+  const first = await enter(1);
+  for (const [width, height] of [[320, 568], [568, 320], [1280, 720], [874, 358]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(w => innerWidth === w && document.getElementById('app').clientWidth === w,
+      width, { polling: 20 });
+    await tick({ count: 2 });
+    await snap(width);
+    for (const target of [lane(0), lane(1), '[data-gate=pet]', '[data-gate=hint]']) {
+      const usable = await page.locator(target).evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 &&
+          el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      });
+      assert.ok(usable, width + '×' + height + ' 选门按钮被挡住 ' + target);
+    }
+  }
+  await act('pause');
+  const paused = await read();
+  await tick({ count: 90 });
+  assert.deepEqual((await read()).checkpoint, paused.checkpoint);
+  await act('resume');
+  await tap(lane(first.correct));
+  await cross(first, 'hit');
+  await chest(2);
+  const wrong = await enter(3);
+  await page.keyboard.press(String(2 - wrong.correct));
+  const miss = await cross(wrong, 'miss');
+  assert.equal(miss.facts[wrong.cp.qs[3].key].miss, 1);
+  await chest(4);
+  await ready();
+  await tick({ selector: '.victory', count: 400 });
+  assert.equal((await read()).levels[2], 3);
+  console.log('横竖屏触摸、暂停、键盘、选错不受伤、过门直达下一段和首领战通过');
+
+  await begin();
+  const skipped = await enter(1);
+  await cross(skipped, 'pass');
+  await chest(2);
+  const hint = await enter(3);
+  await gate('hint');
+  await snap('hint');
+  await tap(lane(hint.correct));
+  await cross(hint, 'help');
+  console.log('自动路过不计入答题，免费提示后选对也不记独立完成');
+
+  await begin();
+  const guide = await enter(1);
+  await gate('pet');
+  await tick({ count: 100 });
+  await snap('ask');
+  await gate('no');
+  assert.equal((await read()).stars, guide.data.stars);
+  await gate('pet');
+  await gate('yes');
+  const paid = await read();
+  assert.equal(paid.stars, guide.data.stars - 3);
+  assert.equal(paid.petLessons.length, 1);
+  await page.reload();
+  await act('start');
+  await ready();
+  const restored = await cross({ ...guide, data: paid }, 'help');
+  assert.deepEqual(restored.petLessons, paid.petLessons);
+  await act('pause');
+  await act('rainReview');
+  await tap('.spiritlab [data-spirit=skip]');
+  assert.equal(Number(await page.locator('.sp-title mark').innerText()), guide.cp.qs[1].answer);
+  await tap('.spiritlab [data-spirit=continue]');
+  assert.equal((await read()).stars, restored.stars);
+  await page.reload();
+  await act('settings');
+  await act('backup');
+  const [picker] = await Promise.all([page.waitForEvent('filechooser'), act('import')]);
+  await picker.setFiles({ name: 'rain.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(restored)) });
+  await tap('#confirm');
+  const imported = await read();
+  assert.equal(imported.stars, restored.stars);
+  assert.deepEqual(imported.checkpoint.rain, restored.checkpoint.rain);
+  assert.deepEqual(imported.petLessons, restored.petLessons);
+  console.log('取消不扣星、确认后刷新自动引路、免费回看和存档导入通过');
+
+  await seed(27);
+  await act('voyage:10');
+  await ready();
+  await tick({ selector: '.starlab' });
+  await tap('[data-lab=skip]');
+  await tap('[data-lab=continue]');
+  const advanced = await enter(3);
+  await snap('advanced');
+  await cross(advanced, 'pass');
+  await tick({ selector: '.boss-meter' });
+  assert.equal((await read()).voyage.coins.length, 25);
+  assert.deepEqual(errors, []);
+  console.log('进阶篇保留第三个宝箱动画，之后直接看门通过，不影响九九篇口诀记录');
+}
+
+(async () => {
+  const browser = await (engine ? webkit.launch({executablePath: engine}) : chromium.launch({channel: 'chrome'}));
+  try { await play(browser); } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });
