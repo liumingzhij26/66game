@@ -127,7 +127,8 @@
     sfx: true,
     muted: false,
     read: false,
-    voiceStyle: 'standard',
+    voiceStyle: narrator.profile().id,
+    voicePicked: false,
     auto: false,
     rainbow: true,
     gateLearned: false,
@@ -408,7 +409,12 @@
       : data.kid
         ? art('kid' + name, cls, '六六')
         : art(name, cls, '小芽');
-  data.voiceStyle = narrator.profile(data.voiceStyle).id;
+  // 旧存档会自动写入 standard。换用新默认声线后，手动选回标准普通话也要记住。
+  function savedVoice({ voiceStyle, voicePicked }) {
+    if (voiceStyle === 'standard' && voicePicked !== true) return narrator.profile().id;
+    return narrator.profile(voiceStyle).id;
+  }
+  data.voiceStyle = savedVoice(data);
   function hushPet() {
     if (companion) companion.hush();
     else voice.stop();
@@ -884,7 +890,7 @@
        </div>
        <div class="row">${btn('toggle:read','<span>自动读题</span><i></i>','toggle','','role="switch" aria-checked="' + data.read + '"')}
        ${btn('close','选好了','btn gold small')}</div>
-       <p class="note">童声由普通话语音合成。没有本机普通话时，可以听内置口诀和口算题。</p>`,
+       <p class="note">游戏内置了酷霸之子的配音。未收录的长句由本机普通话朗读。</p>`,
       settings, 'voices', 'voices');
   }
   function help(back = settings) {
@@ -3676,7 +3682,7 @@
     };
     const d = defaults();
     d.controls = Pad.clean(raw.controls);
-    d.voiceStyle = narrator.profile(raw.voiceStyle).id;
+    d.voiceStyle = savedVoice(raw);
     for (const target of targets) {
       const valid = ways(target);
       if (Array.isArray(raw.builds?.[target]))
@@ -4130,6 +4136,7 @@
         break;
       case 'voice':
         data.voiceStyle = narrator.profile(arg).id;
+        data.voicePicked = true;
         for (const b of document.querySelectorAll('.voice-option')) b.setAttribute('aria-pressed', String(b === el));
         save();
         speak(narrator.preview, true);

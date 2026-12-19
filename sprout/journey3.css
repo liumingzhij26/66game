@@ -309,7 +309,7 @@ html:fullscreen #app { height:100% }
 .voices .row {justify-content:space-between;width:100%}
 @media (orientation:landscape) and (max-height:520px) {
   .sheet.voices {width:min(92vw,42em);gap:.5em;padding:1em 1.6em 1.25em}
-  .voice-options {grid-template-columns:repeat(3,1fr)}
+  .voice-options {grid-auto-flow:column;grid-auto-columns:1fr}
   .voice-option {display:flex;flex-direction:column;gap:.13em;padding:.48em}
   .voice-option img {height:2.2em}
   .voices .row {justify-content:center;gap:1.5em}

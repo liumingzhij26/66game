@@ -33,12 +33,21 @@ CHIEFS = {
 
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--design", type=Path, required=True, help="本机 VoiceDesign 模型目录")
+    parser.add_argument("--design", type=Path, help="本机 VoiceDesign 模型目录")
     parser.add_argument("--base", type=Path, required=True, help="本机 Base 模型目录")
     parser.add_argument("--out", type=Path, required=True, help="生成样声和台词的工作目录")
-    parser.add_argument("--chiefs", action="store_true", help="为九位试炼首领配音")
+    role = parser.add_mutually_exclusive_group()
+    role.add_argument("--chiefs", action="store_true", help="为九位试炼首领配音")
+    role.add_argument("--jr", metavar="TEXT", help="使用工作目录内的 ref/jr.wav 和对应样句为酷霸之子配音")
+    narration = parser.add_mutually_exclusive_group()
+    narration.add_argument("--reading", action="store_true", help="用酷霸之子的样声制作读题和旁白")
+    narration.add_argument("--answers", action="store_true", help="用酷霸之子的样声制作答题讲解")
     args = parser.parse_args()
-    for model in (args.design, args.base):
+    if (args.reading or args.answers) and not args.jr:
+        parser.error("读题或讲解需要 --jr 样声")
+    if not args.jr and not args.design:
+        parser.error("请提供 --design 模型目录")
+    for model in ([args.base] if args.jr else [args.design, args.base]):
         if not (model / "config.json").is_file():
             parser.error(f"找不到本机模型 {model}")
     return args
@@ -60,7 +69,7 @@ def design_voices(model, folder, profiles):
         mx.clear_cache()
 
 
-def render(model, name, script, folder, output, profiles):
+def render(model, name, script, folder, output, profiles, reading=False, answers=False):
     import mlx.core as mx
     import numpy as np
     import soundfile as sf
@@ -71,18 +80,36 @@ def render(model, name, script, folder, output, profiles):
         mx.random.seed(batch_seed)
         for clip in model.batch_generate(
             texts=texts, ref_audio=str(folder / f"{name}.wav"), ref_text=reference_text,
-            lang_code="chinese", temperature=.68, top_p=.9, max_tokens=70,
+            lang_code="chinese", temperature=.68, top_p=.9, max_tokens=100 if reading else 70,
         ):
             yield clip.sequence_idx, np.array(clip.audio).flatten(), clip.sample_rate
         mx.clear_cache()
 
     keys = [key for key in script if key.startswith(name + ".")]
-    for begin in range(0, len(keys), 8):
-        group = keys[begin:begin + 8]
-        texts = [script[key] for key in group]
-        for i, audio, rate in batch(texts, 66000 + seed + begin):
-            sf.write(str(output / (group[i] + ".wav")), audio, rate)
-            print(group[i], texts[i], flush=True)
+    # 固定录音批次起点和种子，追加新题时保留已试听过的语调。
+    # 依次为基础题、提示与机关、应用题、桃子辨析与进阶旁白。
+    batches = [(304, 8), (413, 24), (833, 16)] if reading else []
+    if answers:
+        batches = [(len(keys), 24)]
+    else:
+        batches.append((len(keys), 16 if reading else 8))
+    begin = 0
+    for end, size in batches:
+        while begin < min(end, len(keys)):
+            group = keys[begin:min(begin + size, end)]
+            texts = [script[key] for key in group]
+            for i, audio, rate in batch(texts, 66000 + seed + begin):
+                sf.write(str(output / (group[i] + ".wav")), audio, rate)
+                print(group[i], texts[i], flush=True)
+            begin += len(group)
+
+    # 单独补录数字与量词间的卡顿，以及「每次加二」结尾重复的「二」。
+    if reading:
+        retakes = {"2 组有 6 个，再加 3 个。": "两组有六个，再加三个。", "每次加二，": "每次加二。"}
+        for key, text in script.items():
+            if text in retakes:
+                for _, audio, rate in batch([retakes[text]], 2173):
+                    sf.write(str(output / (key + ".wav")), audio, rate)
 
     # 龙王第一次把名字念成了两声报数。用同一声线试不同的停顿，选第二条连读。
     if name == "rex" and script.get("rex.greet") == "六六，火山刚睡醒！":
@@ -93,6 +120,11 @@ def render(model, name, script, folder, output, profiles):
             if i == 1:
                 sf.write(str(output / "rex.greet.wav"), audio, rate)
 
+    # 连读时「酷」的送气音太轻。用同音字单录这一句，字幕和清单保留角色原名。
+    if name == "jr" and script.get("jr.join") == "嘿，酷霸之子出动！":
+        for _, audio, rate in batch(["嘿！库霸之子，出动！"], 819):
+            sf.write(str(output / "jr.join.wav"), audio, rate)
+
 
 def main():
     args = arguments()
@@ -100,21 +132,29 @@ def main():
     import mlx.core as mx
     from mlx_audio.tts.utils import load_model
 
-    packer = Path(__file__).with_name("make-petvoices.mjs")
+    narration = args.reading or args.answers
+    packer = Path(__file__).with_name("make-mandarin.mjs" if narration else "make-petvoices.mjs")
     profiles = CHIEFS if args.chiefs else PROFILES
-    transcript = subprocess.check_output(["node", str(packer), "--script"] + (["--chiefs"] if args.chiefs else []))
+    flags = ["--chiefs"] if args.chiefs else []
+    if args.jr:
+        profiles = {"jr": (812, None, args.jr)}
+        flags = ["--jr"]
+        if args.answers:
+            flags.append("--answers")
+    transcript = subprocess.check_output(["node", str(packer), "--script", *flags])
     script = json.loads(transcript)
     if {key.split(".")[0] for key in script} != set(profiles):
         raise ValueError("角色与音色清单不匹配")
     folder, output = args.out / "ref", args.out / "raw"
     folder.mkdir(parents=True, exist_ok=True)
     output.mkdir(parents=True, exist_ok=False)
-    design_voices(load_model(str(args.design.resolve())), folder, profiles)
+    if not args.jr:
+        design_voices(load_model(str(args.design.resolve())), folder, profiles)
     gc.collect()
     mx.clear_cache()
     model = load_model(str(args.base.resolve()))
     for name in profiles:
-        render(model, name, script, folder, output, profiles)
+        render(model, name, script, folder, output, profiles, narration, args.answers)
     for key in script:
         if not (output / (key + ".wav")).is_file():
             raise ValueError(f"缺少台词 {key}")

@@ -159,11 +159,15 @@
 
 ## 给六六挑一种读题声音
 
-点首页右上角齿轮，打开「读题声音」。点「标准普通话」「小芽童声」或「轻柔童声」就会试听并保存，切换声音会中止上一段朗读。第一次打开沿用标准普通话。想让六六自己跟读，可以先选轻柔童声，再打开同一页的「自动读题」。关闭自动读题后，点题目旁的小喇叭仍能听。
+默认由**酷霸之子**读题和讲旁白。[听听开场、口算和答对后的口诀](sprout/preview/酷霸之子读题试听.mp3)。点首页右上角齿轮，打开「读题声音」，还可以试听「标准普通话」「小芽童声」和「轻柔童声」。点选后会自动保存。想让六六自己跟读，可以打开同一页的「自动读题」。关闭后，点题目旁的小喇叭仍能听。
 
 ![选择、试听和开启自动读题](sprout/preview/读题声音.jpg)
 
-[试听内置的小芽童声](sprout/preview/小芽童声试听.mp3)。童声使用语音合成，优先选择本机普通话童声，也可以调整普通话语音的音高、语速。实际音色随设备变化。没有本机普通话时，单文件中的 45 句口诀、81 道口算题、8 段常用语音、晚安对白和 9 段凑十引导仍可播放。应用题等长句需要本机普通话。游戏不会录音，也不需要联网合成。
+酷霸之子的配音随游戏一起保存，断网也能听。除了 45 句口诀和 81 道口算题，还能读分组、缺因数、翻牌、找规律和应用题，讲解九岛机关。没有收录的句子会交给设备上的普通话语音朗读。老存档中的标准普通话会自动换成酷霸之子，原先选过的两种童声和自动读题开关保持不变。
+
+答对后，点口诀旁的小喇叭，可以让酷霸之子再读一次口诀，接着讲解这道题。[试听「五九四十五」和两步算式](sprout/preview/五九四十五讲解.mp3)。
+
+[试听内置的小芽童声](sprout/preview/小芽童声试听.mp3)。标准普通话和两种童声优先使用本机语音，音色随设备变化。没有本机普通话时，可以听内置口诀、口算题和常用提示。游戏不会录音，也不需要联网合成。
 
 ## 第一次玩 3.0
 
@@ -537,7 +541,7 @@ node sprout/tests/music.cjs index.html
 - `mobilecontrols.cjs` 用多点触摸验证滑动换向、连发中跳跃、单独松开、转屏复位和误触防护。`padsettings.cjs` 验证按键自定义、存档恢复和训练场隔离。跳跃时机、附近小怪和训练保护由 `assist.test.cjs` 覆盖。
 
 - `music.cjs` 检查主题曲循环、静音、暂停、切入答题伴奏和切回闯关。主题曲为 G 大调，4/4 拍，128 BPM，共 48 小节。修改 [乐谱](sprout/music/score.mjs) 或 [音色和混音](sprout/music/render.mjs) 后，先运行 `node sprout/music/render.mjs`（需要 ffmpeg），再运行 `node sprout/build.mjs`。日常构建直接使用已渲染的 `assets/sunrun.mp3`。
-- `voices.cjs` 检查三档朗读、切换试听、刷新保留、语音选择和内置 MP3 解码。只有重新生成音频时才需要 macOS 上的婷婷普通话、ffmpeg 和 `node sprout/make-mandarin.mjs`。常规打包直接复用已生成的音频和索引。
+- `voices.cjs` 检查四种读题声音、切换试听、结果页重播、旧档迁移、刷新保留和内置 MP3 解码。`narrator.test.cjs` 逐题检查三档难度、六种题型和十二种应用题的读题与讲解顺序。常规打包直接复用已生成的音频和索引。原有普通话备用包用 macOS 婷婷和 `node sprout/make-mandarin.mjs` 重做。
 - `fullscreen.cjs` 使用原生 Chrome 全屏和本地模拟的网站，检查自动进入、手动退出、再次打开、键盘、主屏幕清单和浏览器拒绝时的操作。手机端场景为模拟，需在目标手机上确认顶栏的实际表现。
 - `landscape.cjs` 验证旋转屏幕后两张封面的比例、菜单位置和长面板手势。`journey3.cjs` 验证首关选题、手记、亲子补桥反问和结算布局，另用 Chrome 模拟拖动、双击和双指捏合。
 - `machines.cjs` 验证九岛机关、三轮选路及触摸操作。`study3.cjs` 验证三条续存进度、跨天复习、提示记录与分项计时。
@@ -568,6 +572,16 @@ node sprout/build.mjs
 node sprout/tests/petvoices.cjs index.html
 ```
 
+默认读题和旁白用 `--reading` 生成，答题讲解用 `--answers` 单独生成。用 `JR_BASE` 指向本机的 `mlx-community/Qwen3-TTS-12Hz-0.6B-Base-4bit` 目录，样声来自游戏内小犰狳的合成声。台词来自[读题清单](sprout/reading-lines.mjs)和题库。播放器按需解码 `assets/jrreading*.mp3` 和 `assets/jranswers*.mp3`，最多缓存两包。以下命令保留灵宠和首领原来的录音。
+
+```sh
+node sprout/make-jrvoices.mjs "$JR_BASE" --reading
+node sprout/make-jrvoices.mjs "$JR_BASE" --answers
+node sprout/build.mjs
+node --test sprout/tests/narrator.test.cjs
+node sprout/tests/voices.cjs index.html
+```
+
 [首领台词](sprout/chieflines.js)单独打包为 `assets/chiefvoices.mp3` 和 `chiefvoices.js`。重做首领声音时使用以下命令，灵宠的语音包会保留。
 
 ```sh
@@ -583,13 +597,13 @@ node sprout/tests/petvoices.cjs index.html
 ### 仓库结构
 
 ```
-├── index.html            # 构建产物：完整单文件游戏（约 13 MB，勿手改）
+├── index.html            # 构建产物：完整单文件游戏（勿手改）
 ├── 星桥救援试玩.html      # 构建产物：无照片的独立试玩版
 ├── 六六，出发啦！.mp3      # 主题曲
 ├── sprout/               # 源码目录
 │   ├── *.js              # 各玩法模块（IIFE 挂 window 全局，index.html 中的顺序即依赖顺序）
 │   ├── build.mjs         # 单文件构建脚本
-│   ├── make-mandarin.mjs # 普通话语音生成（生成 sprout/mandarin.js，勿手改）
+│   ├── make-mandarin.mjs # 生成普通话、酷霸之子读题和讲解音频及其索引
 │   ├── music/            # 主题曲与游戏内循环的渲染脚本
 │   ├── assets/           # 图片、字体、音频素材
 │   ├── preview/          # 文档用的截图和试听

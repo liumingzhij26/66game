@@ -2,21 +2,26 @@
 window.SproutNarrator = (() => {
   'use strict';
   const profiles = [
+    { id:'jr', name:'酷霸之子', art:'jr', pitch:1, rate:.88, speed:1 },
     { id:'standard', name:'标准普通话', art:'book', pitch:1, rate:.88, speed:1 },
     { id:'bright', name:'小芽童声', art:'jump', pitch:1.37, rate:.94, speed:1.21 },
     { id:'soft', name:'轻柔童声', art:'idle', pitch:1.22, rate:.79, speed:1.105 },
   ];
   const profile = id => profiles.find(p => p.id === id) || profiles[0];
   const preview = '六六你好，跟小芽一起读，三四十二！';
-  const { clips, src } = window.SproutMandarin;
+  const standard = window.SproutMandarin, { clips } = standard;
+  const recorded = new Map(), buffers = new Map();
+  for (const bank of window.SproutJrReading || []) {
+    for (const [text,span] of Object.entries(bank.clips)) recorded.set(text, { bank, span });
+  }
   const isChild = v => /童声|儿童|孩子|小孩|child|kid|junior|boy|girl/i.test(v.name);
-  let serial = 0, reading, buffer, player, timer, pending = false;
+  let serial = 0, reading, player, timer, pending = false;
   function localVoice(style) {
     try {
       const voices = window.speechSynthesis?.getVoices().filter(v =>
         v.localService && /^(zh|cmn)(?:[-_](?:CN|Hans)(?:[-_].*)?)?$/i.test(v.lang));
       if (!voices?.length) return;
-      return (style.id !== 'standard' && voices.find(isChild)) ||
+      return (['bright','soft'].includes(style.id) && voices.find(isChild)) ||
         voices.find(v => !isChild(v) && /ting.?ting|婷婷/i.test(v.name)) ||
         voices.find(v => !isChild(v)) || voices[0];
     } catch { return; }
@@ -37,17 +42,61 @@ window.SproutNarrator = (() => {
       player = null;
     }
   }
-  function clipFor(words) {
-    if (Object.prototype.hasOwnProperty.call(clips,words)) return clips[words];
+  function fallbackText(words) {
+    if (Object.prototype.hasOwnProperty.call(clips,words)) return words;
     // 只读题面已有的内容，缺因数和找规律题不能被改成会泄露答案的口算。
-    const eq = words.match(/([1-9])\s*×\s*([1-9])\s*=\s*□$/);
-    if (eq) return clips[eq[1] + ' × ' + eq[2] + ' = □'];
+    const eq = words.match(/(?:^|\D)([1-9])\s*×\s*([1-9])\s*=\s*□$/);
+    if (eq) return eq[1] + ' × ' + eq[2] + ' = □';
     const chant = words.replace(/^六六，答对啦！/, '').split('。')[0];
-    if (Object.prototype.hasOwnProperty.call(clips,chant)) return clips[chant];
+    if (Object.prototype.hasOwnProperty.call(clips,chant)) return chant;
     for (const start of ['欢迎你，六六！','六六，闯关成功！','再想一想。'])
-      if (words.startsWith(start)) return clips[start];
+      if (words.startsWith(start)) return start;
   }
-  async function load(ctx) {
+  // 整句优先。只用题面已有的文字组合录音，任何一段没录过就让本机完整朗读。
+  function readingParts(text) {
+    const exact = recorded.get(text);
+    if (exact) return [exact];
+    const equation = text.match(/^([1-9])\s*(?:×|乘以?)\s*([1-9])\s*(?:=|等于)\s*[□几]？?$/);
+    if (equation) {
+      const question = recorded.get(equation[1] + ' × ' + equation[2] + ' = □');
+      if (question) return [question];
+    }
+    const chant = text.match(/^([一二三四五六七八九十得]+)[！。]$/);
+    if (chant && recorded.has(chant[1])) return [recorded.get(chant[1])];
+    // 结果页的小喇叭会在口诀后读完整讲解。只匹配已写出结果的算式，不推算空格。
+    const story = text.match(/^(\d+ [+−×] \d+ = \d+)(（.）)，(\d+ × \d+ = \d+)(（.）)。$/) ||
+      text.match(/^(\d+) (.一共有) (\d+) (\S+。)$/);
+    if (story) {
+      const explanation = story.slice(1).map(part => recorded.get(part));
+      if (explanation.every(Boolean)) {
+        // 数字和量词之间去掉打包时添加的尾静音和头静音，保留原声的停顿。
+        return explanation.map(({bank,span:[at,len]},i) => i % 2
+          ? {bank,span:[at + .09,len - .09]} : {bank,span:[at,len - .13]});
+      }
+    }
+    // 机关结果标题用全角等号和空格连接算式与口诀。
+    const machine = text.match(/^([1-9] × [1-9]) ＝ (\d+)　(.+)$/);
+    if (machine) {
+      const result = recorded.get(machine[1] + ' = ' + machine[2]);
+      const rest = readingParts(machine[3]);
+      if (result && rest) return [result,...rest];
+    }
+    // 规律题只能逐项念屏幕上的四个数与方框。
+    if (/^(?:\d+|□)(?:，(?:\d+|□)){3}$/.test(text)) {
+      const sequence = text.split('，').map(item => recorded.get(item));
+      if (sequence.every(Boolean)) return sequence;
+    }
+    for (const stop of text.matchAll(/[，。！？]+/g)) {
+      const end = stop.index + stop[0].length;
+      if (end === text.length) break;
+      // 机关标题和提示之间会多一个句号，应用题的每份数量后可能接逗号或句号。
+      const first = recorded.get(text.slice(0,stop.index + 1)) || recorded.get(text.slice(0,stop.index));
+      if (!first) continue;
+      const rest = readingParts(text.slice(end));
+      if (rest) return [first,...rest];
+    }
+  }
+  async function load(ctx, src) {
     let bytes;
     if (src.startsWith('data:')) {
       const raw = atob(src.slice(src.indexOf(',')+1));
@@ -62,22 +111,53 @@ window.SproutNarrator = (() => {
     try { decoder = new OfflineAudioContext(1,1,22050); } catch {}
     return new Promise((resolve, reject) => decoder.decodeAudioData(bytes,resolve,reject));
   }
-  async function playClip(clip, style, token, failed) {
+  function decoded(ctx, bank) {
+    // 只保留最近用过的两包。解码失败时允许下次重新尝试。
+    let promise = buffers.get(bank);
+    if (promise) buffers.delete(bank);
+    else {
+      promise = load(ctx,bank.src).catch(err => {
+        if (buffers.get(bank) === promise) buffers.delete(bank);
+        throw err;
+      });
+    }
+    if (buffers.size >= 2) buffers.delete(buffers.keys().next().value);
+    buffers.set(bank,promise);
+    return promise;
+  }
+  async function playClip(parts, style, token, failed) {
     try {
       const ctx = window.SproutSound.context();
-      if (!ctx || !clip) return failed();
+      if (!ctx || !parts) return failed();
       pending = true;
-      if (!buffer) buffer = load(ctx).catch(err => {buffer = null; throw err;});
-      const sound = await buffer;
+      // 口诀、算式和单位可能跨三包。同一段播报内只解码每包一次。
+      const loading = new Map();
+      for (const {bank} of parts) if (!loading.has(bank)) loading.set(bank,decoded(ctx,bank));
+      const banks = await Promise.all(parts.map(({bank}) => loading.get(bank)));
       if (token !== serial || document.hidden) return;
       const node = ctx.createBufferSource();
-      node.buffer = sound;
+      let [offset,duration] = parts[0].span;
+      if (parts[0].bank === standard) {
+        node.buffer = banks[0];
+      } else {
+        // 一次仅播放当前题目，切换、暂停和静音可以同时取消所有分句。
+        const hz = banks[0].sampleRate;
+        const slices = parts.map(({span:[at,len]},i) =>
+          banks[i].getChannelData(0).subarray(Math.round(at*hz),Math.round((at+len)*hz)));
+        const sentence = ctx.createBuffer(1,slices.reduce((sum,s) => sum+s.length,0),hz);
+        const channel = sentence.getChannelData(0);
+        let cursor = 0;
+        for (const slice of slices) { channel.set(slice,cursor); cursor += slice.length; }
+        node.buffer = sentence;
+        offset = 0;
+        duration = sentence.duration;
+      }
       node.playbackRate.value = style.speed;
       node.connect(ctx.destination);
       node.onended = () => {
         if (player === node) { player = null; window.SproutSound.duck(false); }
       };
-      node.start(0,clip[0],clip[1]);
+      node.start(0,offset,duration);
       player = node;
       window.SproutSound.duck(true);
     } catch {
@@ -90,7 +170,10 @@ window.SproutNarrator = (() => {
     window.SproutPetSound?.stop();
     stop();
     const token = serial;
-    const style = profile(id), voice = localVoice(style), clip = clipFor(words);
+    const style = profile(id);
+    const parts = style.id === 'jr' && readingParts(words);
+    if (parts) return playClip(parts,style,token,failed);
+    const voice = localVoice(style);
     const backup = () => {
       if (token !== serial) return;
       clearTimeout(timer);
@@ -100,7 +183,10 @@ window.SproutNarrator = (() => {
         reading = null;
         try { window.speechSynthesis.cancel(); } catch {}
       }
-      playClip(clip,style,token,failed);
+      const text = fallbackText(words);
+      if (!text) return failed();
+      const clip = style.id === 'jr' && recorded.get(text);
+      return playClip([clip || {bank:standard,span:clips[text]}],style,token,failed);
     };
     if (!voice || !window.SpeechSynthesisUtterance) return backup();
     try {

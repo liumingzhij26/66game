@@ -21,6 +21,8 @@ function script(file, source) {
   if (file === 'petvoices.js') return js.replace('assets/petvoices.mp3', () => data('petvoices.mp3'));
   if (file === 'chiefvoices.js') return js.replace('assets/chiefvoices.mp3', () => data('chiefvoices.mp3'));
   if (file === 'mandarin.js') return js.replace('assets/mandarin.mp3', () => data('mandarin.mp3'));
+  if (file === 'jrreading.js' || file === 'jranswers.js')
+    return js.replace(/assets\/(jr(?:reading|answers)\d+\.mp3)/g, (_,file) => data(file));
   if (file === 'audio.js' && source === 'index.html')
     return js.replace('assets/sunrun.mp3', () => data('sunrun.mp3'));
   return js;

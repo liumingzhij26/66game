@@ -18,6 +18,7 @@ async function test(browser) {
     window.dir = dir;
     window.spoken = [];
     window.played = [];
+    window.jrPlayed = [];
     Object.defineProperty(window,'speechSynthesis',{value:{
       getVoices:()=>dir, cancel:()=>{},
       speak(u){window.spoken.push([u.text,u.voice.name,u.pitch,u.rate]);u.onstart?.();u.onend?.();}
@@ -25,6 +26,10 @@ async function test(browser) {
     Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(s){this.text=s;}}});
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
+      if (!this.loop && args[1] === 0 && args[2] === this.buffer?.duration && args[2] < 50) {
+        const a=this.buffer.getChannelData(0);
+        window.jrPlayed.push({speed:this.playbackRate.value,length:args[2],signal:a.some(s=>Math.abs(s)>.03)});
+      }
       if (!this.loop && this.buffer?.duration > 50) {
         const a=this.buffer.getChannelData(0),hz=this.buffer.sampleRate;
         const from=Math.floor(args[1]*hz),end=from+Math.floor(args[2]*hz);
@@ -40,7 +45,18 @@ async function test(browser) {
     if (shots) await page.screenshot({path:resolve(shots,id+'.jpg'),quality:90,mask:[page.locator('.portrait,.real-photo')]});
   };
   await page.goto(entry);await act('skipIntro');await act('settings');await act('voices');
+  const selected=()=>page.locator('.voice-option[aria-pressed=true] b').innerText();
+  assert.equal(await selected(),'酷霸之子');
+  await act('voice:jr');
+  await page.waitForFunction(()=>jrPlayed.length===1);
+  assert.equal(await last(),undefined,'有本机普通话时也优先使用酷霸之子的内置录音');
+  assert.equal((await save()).read,false);
+  assert.equal((await save()).voiceStyle,'jr');
+  assert.ok(await page.evaluate(()=>jrPlayed[0].signal && jrPlayed[0].speed===1 &&
+    Math.abs(jrPlayed[0].length-SproutJrReading[0].clips[SproutNarrator.preview][1])<.001));
+  if (shots) await page.locator('.voices').screenshot({path:resolve(shots,'读题声音.jpg'),quality:94});
   await act('voice:bright');assert.equal((await last())[1],'婷婷');
+  assert.equal(await page.evaluate(()=>SproutNarrator.busy()),false,'切换选项后旧试听停止');
   assert.ok((await last())[2]>1.25);
   assert.equal((await save()).read,false,'试听不改变自动读题开关');
   await act('voice:standard');assert.equal((await last())[2],1);
@@ -78,8 +94,69 @@ async function test(browser) {
     SproutNarrator.say('每组 8 个，几组能凑到 24 个？','bright',()=>{missed=true});
     return missed;
   }),'缺因数不能播放透露答案的口算');
+  await act('voice:jr');
+  await page.waitForFunction(()=>jrPlayed.length===1);
+  const count=await page.evaluate(async()=>{
+    // 完全离线，按实际索引逐段检查声音、时长和朗读速度。
+    let count=0;
+    for (const {src,clips} of SproutJrReading) {
+      if (!src.startsWith('data:audio/mpeg;base64,')) throw Error('读题声音未内联');
+      for (const [text,[,duration]] of Object.entries(clips)) {
+        const before=jrPlayed.length;
+        await SproutNarrator.say(text,'jr',()=>{throw Error('朗读失败 '+text)});
+        const result=jrPlayed.at(-1);
+        if (jrPlayed.length!==before+1 || !result.signal || result.speed!==1 || Math.abs(result.length-duration)>.001)
+          throw Error('音频或时长不匹配 '+text);
+        SproutNarrator.stop();
+        ++count;
+      }
+    }
+    const lines=[
+      '欢迎你，六六！跟小芽一起，点亮九座浮岛！',
+      '算一算，选出答案。3 × 4 = □',
+      '六六，答对啦！三四十二',
+      '每架风车补 1 片叶，4 架共补几片？。点风车装上蓝叶，也可以直接选答案。',
+      '每篮有 3 颗草莓，4 篮一共几颗？',
+      '找规律，方框里填几？6，12，□，24',
+      '每组 8 个，几组能凑到 24 个？',
+    ];
+    for (const text of lines) {
+      const before=jrPlayed.length;
+      await SproutNarrator.say(text,'jr',()=>{throw Error(text)});
+      if (jrPlayed.length!==before+1 || !jrPlayed.at(-1).signal) throw Error('未播放酷霸之子配音 '+text);
+    }
+    return count;
+  });
+  await act('voice:standard');
+  await page.reload();await act('settings');await act('voices');
+  assert.equal(await selected(),'标准普通话','手动选回标准普通话后刷新保留');
+  await page.evaluate(()=>{
+    const key='starseed.v1', data=JSON.parse(localStorage.getItem(key));
+    delete data.voicePicked;
+    localStorage.setItem(key,JSON.stringify(data));
+  });
+  await page.reload();await act('settings');await act('voices');
+  assert.equal(await selected(),'酷霸之子','旧档使用新默认读题声');
+  assert.equal((await save()).read,true);
+  // 从第五岛寻宝关的结算断点重播。关闭自动读题，单独检查「听口诀」按钮。
+  await page.evaluate(()=>{
+    const qs=Lessons.plan(5,2);
+    qs[4]=Lessons.make(5,9,'story',0,1);
+    localStorage.setItem('starseed.v1',JSON.stringify({
+      v:1,levels:Object.fromEntries(Array.from({length:13},(_,i)=>[i+1,3])),facts:{},
+      auto:true,autoFull:false,read:false,music:false,sfx:false,
+      checkpoint:{n:14,qs,idx:4,atGate:true,result:true,assists:[4],wrong:[],coins:[]},
+    }));
+  });
+  await page.reload();await act('start');
+  assert.equal(await page.locator('.reward p').innerText(),'1 + 8 = 9（篮），5 × 9 = 45（颗）。');
+  await page.locator('.reward .rhyme [data-do="read"]').tap();
+  await page.waitForFunction(()=>jrPlayed.length || spoken.length || played.length);
+  assert.equal(await last(),undefined,'结果页重播不能把整句切回本机普通话');
+  assert.ok(await page.evaluate(()=>!played.length && jrPlayed.length===1 && jrPlayed[0].signal && jrPlayed[0].speed===1 &&
+    jrPlayed[0].length>SproutJrReading[0].clips['五九四十五'][1]+2),'口诀后还应播放两步算式');
   assert.deepEqual(errors,[]);
-  console.log('三种音色、切换试听、系统童声优先、拒用云端语音、自动读题、刷新续用和离线音频通过');
+  console.log(count+' 段酷霸之子读题、四种音色、切换试听、拒用云端语音、自动读题、结算页重播、旧档与刷新续用通过');
 }
 (async()=>{
   const browser=engine?await webkit.launch({executablePath:engine}):await chromium.launch({channel:'chrome'});
