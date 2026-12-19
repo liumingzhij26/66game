@@ -3,3 +3,6 @@
 
 # 本地个人视频与配音素材，不入库
 output/六六的冒险/
+
+# 网站发布目录，由 sprout/build-web.mjs 生成
+/dist/web/
