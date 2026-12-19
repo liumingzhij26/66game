@@ -75,3 +75,28 @@ test('糖果不足不让付款，没分完可以接着分，旧档或异常记�
   c.deal(o);
   assert.deepEqual([...c.split(o)],[4,4,4]);
 });
+
+test('大餐桌随岛屿解锁 4～9 组大口诀，小厨师分糖收下余数后才能开饭',()=>{
+  const early = c.poolFor('big', 0);
+  const late = c.poolFor('big', 6);
+  assert.ok(late.length > early.length);
+  assert.ok(late.some(([g, e]) => g === 8 && e === 9));
+
+  const big = c.order('big', 'prince', pets, 0, 0, 6);
+  assert.ok(big.groups >= 4);
+  assert.ok(big.team.length <= 3);
+  assert.ok(c.deal(big, big.total));
+  const data = { stars: 9, cafe: c.clean() };
+  assert.ok(c.pay(data, big));
+  assert.deepEqual(json(c.clean(data.cafe)), json(data.cafe));
+
+  const chef = c.order('chef', 'rex', pets, data.cafe.spent, 0, 3);
+  assert.ok(chef.rem > 0 && chef.rem < chef.groups);
+  assert.equal(chef.bag, chef.groups * chef.each + chef.rem);
+  assert.equal(c.pocket(chef), false);
+  assert.ok(c.deal(chef, chef.each));
+  assert.equal(c.pay(data, chef), false);
+  assert.ok(c.pocket(chef));
+  assert.ok(c.pay(data, chef));
+  assert.deepEqual(json(c.clean(data.cafe)), json(data.cafe));
+});

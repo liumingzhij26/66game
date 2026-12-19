@@ -51,6 +51,7 @@
       : paw;
     const call = active ? '<button type="button" data-spirit="">让' + (phoenix ? '她' : '它') + '休息</button>'
       : '<button type="button" data-join>带上它</button>';
+    const coach = window.SproutPetCoach;
     const html = `
       <button type="button" class="pet-volume" data-play="voice"></button>
       <div class="spirit-body">
@@ -68,7 +69,7 @@
             <div class="pet-sparks" aria-hidden="true"></div>
           </div>
           <div class="spirit-caption">
-            <h3>${featured.name}</h3>
+            <h3>${featured.name}${coach ? coach.badge(data,id) : ''}</h3>
             <button type="button" class="pet-bond" data-play="record"></button>
             <button type="button" class="pet-bubble" data-play="repeat" aria-label="再听一遍">
               <span role="status"></span>${svg('sound')}
@@ -90,6 +91,7 @@
       <div class="spirit-footer">
         ${invitation ? '<button type="button" data-play="invite">'+portrait(featured,'spirit-host')+'<span>'+invitation+'</span>'+svg('right')+'</button>'
           : '<p class="spirit-note">聊天、讲解免费。<span>代答或开饭花 <b>'+art('star')+' 3 颗星</b>。</span></p>'}
+        ${coach && options.coach ? '<button type="button" data-play="coach">'+art('bulb')+'当小老师'+svg('right')+'</button>' : ''}
         <button type="button" data-play="cafe">${cafe.snack('berry')} 星芽小食堂 ${svg('right')}</button>
       </div>`;
     modal('灵宠乐园',html,back,'spirits','spirits');
@@ -216,6 +218,12 @@
       const fromDiary = record.contains(el);
       if (fromDiary) controls();
       switch(action) {
+        case 'coach':
+          voice.stop();
+          return options.coach?.(featured, () => {
+            open(data, src, currentId, { ...options, joining:false });
+            document.querySelector('[data-play=coach]')?.focus({preventScroll:true});
+          });
         case 'invite': case 'cafe':
           voice.stop();
           return cafe.open(data, pets, featured.id, options, () => {

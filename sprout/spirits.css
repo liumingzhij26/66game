@@ -336,6 +336,13 @@
   padding:.14em .56em;color:#7f3608;background:linear-gradient(#fff6ab,#ffc24c);
   border:.14em solid white;border-radius:2em;box-shadow:0 .14em #c46b21,inset 0 -.13em #ffac32;
 }
+.spirit-footer [data-play=coach] {
+  flex:none;gap:.26em;min-height:2.38em;white-space:nowrap;position:relative;
+  padding:.14em .56em;color:#145685;background:linear-gradient(#f0fbff,#b8e7ff);
+  border:.14em solid white;border-radius:2em;box-shadow:0 .14em #5c9cc4,inset 0 -.13em #8fd4fa;
+}
+.spirit-footer [data-play=coach] img.icon {width:1.45em;height:1.45em}
+.spirit-footer [data-play=coach] svg:last-child {width:1em;height:1em}
 .spirit-footer [data-play=cafe] svg:first-child {width:1.8em;height:1.8em}
 .spirit-footer [data-play=cafe] svg:last-child {width:1em;height:1em}
 @media (orientation:portrait) {

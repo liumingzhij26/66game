@@ -134,6 +134,12 @@
         : trial ? '试炼连对 3 题，免费进化！'
         : !got ? '第一件基础武器免费，任选一件！' : price > data.gold ? '还差 ' + (price - data.gold) + ' 金币，打败首领就能赚'
         : '点小图看进化，试招不花金币';
+      const syn = window.SproutSynergy?.forGear(id, data.expedition?.form || '', data.kingdom?.companion ? 'cub' : data.spirit || '');
+      const starterBar = !battle && !classic && !got
+        ? '<div class="forge-starter"><span>🎁 首件本命武器免费领！快速选：</span>' +
+          [[5,'晨光剑'],[9,'栗子重锤'],[13,'星豆枪'],[16,'小火苗']].map(([wid, wname]) =>
+            btn('forge:' + wid, wname, '', '查看免费武器' + wname)).join('') + '</div>'
+        : '';
       const html = `
         <div class="forge-head">
           <div class="forge-tabs">
@@ -142,6 +148,7 @@
           </div>
           <div class="forge-wallet">${art('gold')} ${data.gold}</div>
         </div>
+        ${starterBar}
         <div class="forge-main">
           <div class="forge-collection">
             ${classic ? '<div class="forge-grid classics">' + items.slice(0, 5).map(classicRow).join('') + '</div>'
@@ -155,7 +162,7 @@
               ${art(item.icon, 'forge-feature', item.name)}
               <b role="status">${caption}</b>
             </div>
-            <div class="forge-desc"><span class="forge-range${melee(id) ? ' close-range' : ''}">${range(id)}</span><strong>${item.name}</strong><p>${item.tip}</p></div>
+            <div class="forge-desc"><span class="forge-range${melee(id) ? ' close-range' : ''}">${range(id)}</span><strong>${item.name}</strong><p>${item.tip}</p>${syn ? '<div class="forge-synergy-tip">' + syn.badge + ' 与当前搭配触发「' + syn.name + '」！</div>' : ''}</div>
             <div class="forge-path">${line ? path(line) : '<span>第 ' + (tier + 1) + ' 级 · 出招间隔缩短 ' + tier + '%</span>'}</div>
             <div class="forge-choices${trial ? ' with-trial' : ''}">${btn('forge:try', svg('play') + '试招', 'forge-test', '免费试招')}
               ${trial ? btn('forge:trial',F.trialTitle(id),'forge-trial',F.trialTitle(id) + '，连对三题免费进化') : ''}

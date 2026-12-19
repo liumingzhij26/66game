@@ -14,6 +14,13 @@
     Chiefs = window.SproutChiefs,
     meleeStyle = window.createBattle.melee,
     Post = window.SproutPost,
+    Saga = window.SproutSaga,
+    PetCoach = window.SproutPetCoach,
+    MagicNums = window.SproutMagicNums,
+    Placement = window.SproutPlacement,
+    Synergy = window.SproutSynergy,
+    Rush = window.SproutRush,
+    Heatmap = window.SproutHeatmap,
     Pets = window.SproutSpirits,
     Friends = window.SproutCompanions,
     voice = window.SproutPetSound,
@@ -198,6 +205,9 @@
     d.petLessons = Help.clean(raw.petLessons);
     d.petExplained = Help.explained(raw.petExplained, StudyTime.day());
     d.petBonds = Friends.memories(raw.petBonds);
+    d.petTeach = PetCoach.clean(raw.petTeach);
+    d.rush = Rush.clean(raw.rush);
+    d.placementDone = raw.placementDone === true;
     // 保留旧存档里「各项声音都关掉」的选择，包括从备份导入的进度。
     d.petVoice = typeof raw.petVoice === 'boolean' ? raw.petVoice :
       !(raw.music === false && raw.sfx === false && raw.read === false);
@@ -284,6 +294,8 @@
   function studying() {
     if (panel === 'cafe') return !!$('.sheet.cafe[data-phase="serve"]');
     if (panel === 'picnic') return Post.waiting(data.post,StudyTime.day());
+    if (panel === 'saga') return !!Saga.waiting(data.post.sagas, StudyTime.day());
+    if (panel === 'petcoach' || panel === 'magicnums' || panel === 'placement' || panel === 'rush') return true;
     if (panel === 'plates') return !plate?.done;
     if (panel === 'secret' || panel === 'nova') return !!$('.vault[data-active="true"]');
     if (panel === 'trial') return !!$('.trial:not([data-phase=won])');
@@ -299,7 +311,7 @@
     );
   }
   function solving() {
-    if (panel === 'cafe' || panel === 'plates' || panel === 'picnic') return studying();
+    if (panel === 'cafe' || panel === 'plates' || panel === 'picnic' || panel === 'saga' || panel === 'petcoach' || panel === 'placement' || panel === 'rush') return studying();
     if (panel === 'trial') return !!$('.trial:is([data-phase=ask],[data-phase=miss],[data-phase=practice])');
     if (panel === 'starlab') return !!rescue || !!$('.starlab[data-phase=try],.starlab[data-phase=slice]');
     if (panel) return ['puzzle', 'secret', 'nova', 'machine', 'transfer', 'breeze'].includes(panel);
@@ -570,6 +582,8 @@
     const wallet = $('.home-nav .wallet');
     if (!wallet) return;
     wallet.textContent = data.gold > 9999 ? '9999+' : data.gold;
+    const free = !data.owned.some(i => i >= 5);
+    wallet.parentElement.classList.toggle('has-free-weapon', free);
     wallet.parentElement.setAttribute('aria-label', '武器商店，' + data.gold + ' 金币');
   }
   function fitHomeNav() {
@@ -637,12 +651,15 @@
     $('.mail-new')?.classList.remove('mail-new');
     const queue = due().slice(0,5);
     const basket = Post.waiting(p,p.day) ? window.SproutPlates.basket() : '';
-    const math = p.math ? (p.orchard?.done===p.day?'数学小愿已完成':'今天的口诀已找回') :
+    const waitingSaga = !basket ? Saga.waiting(p.sagas, p.day) : null;
+    const sagaEp = waitingSaga ? Saga.get(waitingSaga.island) : null;
+    const math = p.math ? (p.orchard?.done===p.day || p.sagas?.some(s=>s.done===p.day) ? '数学小愿已完成' : '今天的口诀已找回') :
       data.warmup ? '接着练第 '+(data.warmup.idx+1)+' 题' :
       queue.length ? '帮我找回 '+ queue.length +' 句口诀' : basket ? '分一分果园的桃子' :
+      sagaEp ? sagaEp.title :
       weak().length ? '再试一句易错口诀' : '教我算一道题';
     const hand = !data.warmup && p.ready.length > 0;
-    modal('小芽的每日来信',Post.letter(p,plan,{art,svg,btn,math,hand,basket,order:Post.preview(p,queue),quest:F.get(plan.weapon).name}),
+    modal('小芽的每日来信',Post.letter(p,plan,{art,svg,btn,math,hand,basket,saga:sagaEp,coach:true,order:Post.preview(p,queue),quest:F.get(plan.weapon).name}),
       clearModal, 'post-letter','mail');
   }
   function showStamps() {
@@ -657,12 +674,53 @@
     const queue = due().slice(0,5);
     const typed = hand && p.ready.length;
     if (!typed && !queue.length && Post.waiting(p,p.day)) return showPicnic();
+    if (!typed && !queue.length && Saga.waiting(p.sagas,p.day)) return showSaga();
     if (queue.length && (!typed || queue.some(k => p.ready.includes(k)))) return practice('recall',!!typed);
     // 自选单句也复用隔天练习槽，不覆盖普通练习，更不会额外发工坊勋章。
     const choices = typed ? shuffled(p.ready).sort((a,b) => Number(p.shiny.includes(a))-Number(p.shiny.includes(b))) : [];
     const key = choices[0] || weak()[0] || shuffled(Object.keys(data.facts))[0] || '2x3';
     const [a,b] = key.split('x').map(Number);
     practice('bonus',!!typed,L.make(a,b,typed ? 'calc' : 'array'));
+  }
+  function showSaga(island, completed = false) {
+    const p = data.post, day = StudyTime.day();
+    const entry = island
+      ? p.sagas.find(s => s.island === island && (s.done === day || (!s.done && day > s.day)))
+      : Saga.waiting(p.sagas, day);
+    if (!entry) return showMail();
+    const ep = Saga.get(entry.island);
+    const partner = orchardFriend(entry.pet);
+    const back = () => { if (!completed || !offerRest(showMail)) showMail(); };
+    modal(completed ? ep.title + ' · 完成啦！' : ep.title,
+      Saga.render(entry, partner, { art, btn }), back, 'saga-sheet', 'saga');
+    if (completed) {
+      celebrate(24);
+      speak(ep.win);
+    } else if (!entry.pick) speak(ep.prompt);
+  }
+  function pickSaga(island, n) {
+    if (panel !== 'saga') return;
+    study.tick();
+    const day = StudyTime.day();
+    if (!Saga.answer(data.post.sagas, island, day, n)) return;
+    const ep = Saga.get(island);
+    const done = n === ep.answer;
+    save();
+    S.play(done ? 'correct' : 'click');
+    showSaga(island, done);
+    if (done && !data.warmup && !due().length) markWish('math');
+  }
+  function openPetCoach(pet, back = showMail) {
+    quiet();
+    const roster = Pets.list(data, src);
+    const student = pet || roster.find(p => p.id === activeSpirit() && p.open) || roster[0];
+    const nextFact = (exclude = '') => PetCoach.pickFact(weak(), due(), Object.keys(data.facts), exclude);
+    PetCoach.open({
+      data, pet: student, fact: nextFact(), modal, art, svg, save, back, nextFact,
+      sound: name => S.play(name),
+      speak: words => speak(words),
+      tick: () => study.tick(),
+    });
   }
   function wishAdventure() {
     const plan = planToday();
@@ -1281,10 +1339,12 @@
       'map',
       art('field', 'sky') +
         dust() +
-        header('冒险地图', 'home', '<div class="map-links">' + btn('footprints', art('dragon') + '足迹', 'btn small') +
+        header('冒险地图', 'home', '<div class="map-links">' +
+          btn('footprints', art('dragon') + '足迹', 'btn small') +
           (kingdomOpen() ? btn('kingdom', art('crown') + '9 × 19', 'btn gold kingdom-entry', '进入星狮王国 9 × 19 进阶篇') :
-            counter() + btn('previewKingdom', svg('lock') + '<b>9 × 19</b><span>未解锁</span>' + svg('right'),
-              'btn kingdom-entry kingdom-peek', '预览 9 × 19 星狮王国地图，未解锁')) + '</div>') +
+            counter() + btn('previewKingdom', svg('lock') + '<b>9 × 19</b><span>' + (Placement.vanguardUnlocked(data.levels) ? '先遣试玩' : '未解锁') + '</span>' + svg('right'),
+              'btn kingdom-entry kingdom-peek', '预览 9 × 19 星狮王国地图')) + '</div>') +
+        `<div class="map-dock">${cleared() < 15 ? btn('placement', '⚡ 高手跳级', 'btn small gold', '高手跳级试炼，答对直飞更高岛屿') : ''}${btn('rush', '⚡ 60秒极速塔', 'btn small blue', '60 秒星光极速塔连斩')}</div>` +
         `<div class="route">
  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" fill="none" stroke="#397d9b80" stroke-width="1.4" stroke-linecap="round"/><path d="${path}" fill="none" stroke="white" stroke-width=".85" stroke-dasharray=".75 1.65" stroke-linecap="round"/></svg>
  ${points
@@ -1335,7 +1395,8 @@
   const rating = (n) => times(3, (i) => art('star', 'icon' + (i >= n ? ' unlit' : '')));
   let bookNum = 1,
     bookTab = 0,
-    bookSel = 1;
+    bookSel = 1,
+    bookHeat = false;
   function book(reset = true) {
     if (reset) {
       bookNum = data.bookState?.a || (cleared() ? islandOf(nextLevel()) : 2);
@@ -1370,7 +1431,14 @@
     if (bookTab === 0) {
       const a = bookNum,
         b = bookSel;
-      box.innerHTML = `<div class="learn">
+      const modeSwitch = `<div class="hm-switch" role="tablist" aria-label="视图切换">
+        ${btn('bookView:list', '九九表', !bookHeat ? 'current' : '', '', 'aria-pressed="' + !bookHeat + '"')}
+        ${btn('bookView:heat', '✨ 星空热力图', bookHeat ? 'current' : '', '', 'aria-pressed="' + bookHeat + '"')}
+      </div>`;
+      if (bookHeat) {
+        box.innerHTML = `<div class="book-stack">${modeSwitch}${Heatmap.render(data, { btn })}</div>`;
+      } else {
+        box.innerHTML = `<div class="book-stack">${modeSwitch}<div class="learn">
    <div class="tables"><div class="nums">${times(9, (i) => btn('number:' + (i + 1), '' + (i + 1), 'number' + (a === i + 1 ? ' active' : '')))}</div>
    <div class="facts">${times(9, (i) => {
      const j = i + 1,
@@ -1385,8 +1453,9 @@
    <div class="visual"><h2>${L.rhyme(a, b)}${btn('speakFact', svg('sound'), 'read', '听口诀')}</h2>
    <p>${b} 组，每组 ${a} 颗，一共 ${a * b} 颗</p>
    ${dots(a, b)}
-   <div class="row">${btn('swap', svg('swap') + '交换', 'btn small')}${btn('practice:facts', '练习 ×' + a, 'btn small gold')}</div></div>
-  </div>`;
+   <div class="row">${btn('swap', svg('swap') + '交换', 'btn small')}${MagicNums.get(a * b) ? btn('magic:' + (a * b), art('star') + '魔法变形', 'btn small blue') : ''}${btn('practice:facts', '练习 ×' + a, 'btn small gold')}</div></div>
+  </div></div>`;
+      }
     } else if (bookTab === 1) {
       const modes = [
         ['mixed', 'chest', '混合挑战', '试试不同的题型'],
@@ -1395,7 +1464,7 @@
         ['missing', 'map', '乘法侦探', '猜猜少了几组'],
       ];
       box.innerHTML = `<div class="practice-menu"><h2>今天想练什么？</h2>
-  <div class="bridge-links">${btn('machines', art('isle3') + '九岛机关', 'btn small')}${btn('bridge', art('jump') + '星桥救援', 'btn gold small')}
+  <div class="bridge-links">${btn('rush', '⚡ 60秒极速塔', 'btn gold small')}${btn('machines', art('isle3') + '九岛机关', 'btn small')}${btn('bridge', art('jump') + '星桥救援', 'btn gold small')}
   ${btn('maker', art('kidjump') + '造桥考爸爸', 'btn gold small')}</div>
   <div class="modes">${modes.map(([id, icon, title, sub]) => btn('practice:' + id, art(icon) + `<span>${title}<small>${sub}</small></span>`, 'btn mode')).join('')}</div>
   ${data.drill ? btn('keepPractice', '继续上次练习 · 第 ' + (data.drill.idx + 1) + ' 题', 'btn gold small') : ''}${btn('peaches', art('bulb')+'乘法还是加法？','btn small plate-entry')}</div>`;
@@ -1435,7 +1504,11 @@
           ? '这种排法已经找到了'
           : '正好！点「收下」试试'
         : '还' + (delta > 0 ? '差 ' : '多了 ') + Math.abs(delta) + ' 颗';
-    $('.book-content').innerHTML = `<div class="workshop">
+    const magicStat = MagicNums.progress(data.builds);
+    const ribbon = `<div class="mn-ribbon"><span>百变魔法数 (${magicStat.lit}/${magicStat.total})</span>${MagicNums.all().map(m =>
+      btn('magic:' + m.n, (magicStat.done[m.n] ? art('star') : '') + m.n, magicStat.done[m.n] ? 'lit' : '', '看 ' + m.n + ' 的魔法变形')
+    ).join('')}</div>`;
+    $('.book-content').innerHTML = `<div class="book-stack">${ribbon}<div class="workshop">
   <div class="work-table">
    <h2>摆出 ${target} 颗星星</h2>
    ${dots(width, rows)}
@@ -1449,7 +1522,7 @@
    <div class="row">${done ? btn('arrange:next', '下一题', 'btn gold') : btn('arrange:help', art('bulb') + '提示', 'btn') + btn('arrange:keep', '收下', 'btn gold')}</div>
    <div class="found">${art('gem')} 已找到 ${found.length} / ${solutions.length}　${path}</div>
   </div>
- </div>`;
+ </div></div>`;
   }
   function arrange(step) {
     const target = targets[project],
@@ -1759,6 +1832,19 @@
     swap.title = prize ? '换上' + prize.name + '（K）' : (action ? '近战 · ' : '远程 · ') + item.tip + '（K 换武器）';
     swap.setAttribute('aria-label',item.name + '，' + swap.title);
     swap.querySelector('.swap-label').innerHTML = (prize ? art(prize.icon) : '· ') + '换';
+    const syn = Synergy.active({ gear, form: X.active(data.expedition, run), pet: activeSpirit() });
+    let chip = $('.synergy-chip');
+    if (syn) {
+      if (!chip) {
+        chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'synergy-chip';
+        chip.dataset.do = 'synergy';
+        swap.parentElement?.append(chip);
+      }
+      chip.textContent = syn.badge + ' ' + syn.name;
+      chip.setAttribute('aria-label', '元素共鸣：' + syn.name + '，点击查看全部共鸣');
+    } else chip?.remove();
     $('.field').classList.toggle('low-life', hp === 1);
   }
   function combatChange(type, stats, detail) {
@@ -1884,6 +1970,7 @@
   function showSpirits(back, joining = false) {
     quiet();
     Pets.open(data, src, activeSpirit(), { modal, art, svg, back, save, joining, speak, quiet, btn, sync, offerRest,
+      coach: (pet, backToSpirits) => openPetCoach(pet, backToSpirits),
       sound:name=>S.play(name),
       audio() {
         if (data.muted) return toast('游戏已静音，在首页点喇叭打开声音');
@@ -1926,6 +2013,22 @@
     const charged = run.remaining >= 3 && run.rain?.strike;
     if (charged) board.insertAdjacentHTML('beforeend', '<span class="wind-charge">蓄力 ×2</span>');
     board.setAttribute('aria-label', title + '，还剩' + run.remaining + '格' + (charged ? '，蓄力双倍' : ''));
+    const bossKey = `${run.n}-${run.wave}-${role || chief || icon}`;
+    if (run.boss && run._intelShown !== bossKey) {
+      run._intelShown = bossKey;
+      const info = Synergy.bossIntel(role || chief || icon, run.battle.gear);
+      const host = $('.field');
+      if (host) {
+        host.querySelector('.boss-intel-toast')?.remove();
+        const card = document.createElement('div');
+        card.className = 'boss-intel-toast';
+        card.setAttribute('role', 'status');
+        card.innerHTML = `<span><b>${info.name}</b> 弱点：<b>${info.weak}</b></span>` +
+          `<em class="${info.countered ? '' : 'hint'}">${info.countered ? '✅ 当前武器克制！' : info.tip}</em>`;
+        host.append(card);
+        setTimeout(() => card.remove(), 3500);
+      }
+    }
   }
   const moveNames = { charge: '冲撞', throw: '投掷', dive: '俯冲', quake: '震地' };
   // 每次交手，同一招只喊一次。开场白或灵宠还没说完，就让下一次蓄力再喊。
@@ -1970,11 +2073,36 @@
   function lastTurn() {
     return run?.boss && run.finale === true && run.wave + 1 === waveCount(run) && run.remaining === 1;
   }
+  function bossShout(doubled = false) {
+    if (!run || run.chapter || !run.qs?.length) return;
+    const bossGateIdx = run.rain?.slots?.findIndex(s => s?.special === 'boss');
+    const q = (bossGateIdx >= 0 && run.qs[bossGateIdx]) ||
+      [...run.qs].reverse().find(item => item && item.a >= 1 && item.a <= 9 && item.b >= 1 && item.b <= 9) ||
+      run.qs[0];
+    if (!q || q.a < 1 || q.a > 9 || q.b < 1 || q.b > 9) return;
+    const rhyme = L.rhyme(q.a, q.b);
+    const host = $('.field');
+    if (host) {
+      host.querySelector('.rhyme-shout')?.remove();
+      const banner = document.createElement('div');
+      banner.className = 'rhyme-shout';
+      banner.setAttribute('role', 'status');
+      banner.innerHTML = `<small>${doubled ? '双倍反击' : '必杀口诀'}</small>${rhyme}！`;
+      host.append(banner);
+      setTimeout(() => banner.remove(), data.reduced ? 900 : 1500);
+    }
+    if (!data.muted && (data.read || data.petVoice || data.chiefVoice)) {
+      narrator.say(rhyme, data.voiceStyle, () => {});
+    }
+  }
   function bossHit(remaining) {
     run.remaining = remaining;
     bossHUD();
     $('.boss-health')?.children[remaining]?.classList.add('just-hit');
-    if (!remaining) $('.battle-call').textContent = '打赢啦！';
+    if (!remaining) {
+      $('.battle-call').textContent = '打赢啦！';
+      bossShout(false);
+    }
     save();
   }
   function won() {
@@ -2270,6 +2398,7 @@
           run.rain.strike = false;
           if (doubled) {
             S.play('rainPrize');
+            bossShout(true);
             const meter = $('.boss-meter');
             meter.classList.add('wind-double');
             setTimeout(() => meter.classList.remove('wind-double'), 1150);
@@ -3186,6 +3315,7 @@
     run.result = true;
     const badge = machineQuest();
     if (badge && !data.machines.includes(badge)) data.machines.push(badge);
+    if (badge >= 2) Saga.unlock(data.post.sagas, badge, StudyTime.day(), activeSpirit());
     if (badge === 7) data.windPaths[badge] = run.machine?.move === 7;
     run.nextPower = powers[(run.idx + (run.n ? stageOf(run.n) - 1 : 0)) % 3];
     if (run.n && run.idx === 3 && stageOf(run.n) === 1) run.nextPower = 'rainbow';
@@ -3854,6 +3984,79 @@
       case 'peachShare': sharePeaches(i); break;
       case 'peachStep': sharePeaches(data.post.orchard?.pick===5 ? 4 : data.post.orchard?.pick+1); break;
       case 'picnicReturn': if (panel === 'picnic') modalBack(); break;
+      case 'sagaMail': showSaga(); break;
+      case 'sagaPick': {
+        const [islandId, pickVal] = (arg || '').split('-').map(Number);
+        pickSaga(islandId, pickVal);
+        break;
+      }
+      case 'coachMail': openPetCoach(null, showMail); break;
+      case 'placement':
+        Placement.open({
+          data, modal, art, svg, save, back: clearModal,
+          sound: name => S.play(name),
+          speak: words => speak(words),
+          onJump(island) { clearModal(); map(); showIsland(island); },
+        });
+        break;
+      case 'vanguard': {
+        const track = K.route(i);
+        if (track && Placement.vanguardUnlocked(data.levels) && i <= 14) {
+          showStars(track.a, i, () => kingdom(i), '切完啦', () => kingdom(i), true);
+        }
+        break;
+      }
+      case 'rush':
+        Rush.open({
+          data, modal, art, svg, save,
+          back: () => { clearModal(); if (page === 'book') renderBook(); },
+          sound: name => S.play(name),
+          speak: words => speak(words),
+          tick: () => study.tick(),
+        });
+        break;
+      case 'synergy':
+        Synergy.showGuide({
+          build: {
+            gear: run?.battle?.gear ?? data.gear,
+            form: run ? X.active(data.expedition, run) : data.expedition.form,
+            pet: activeSpirit(),
+          },
+          modal,
+          back: clearModal,
+        });
+        break;
+      case 'bookView':
+        bookHeat = arg === 'heat';
+        renderBook();
+        break;
+      case 'heat': {
+        const [ha, hb] = (arg || '').split('-').map(Number);
+        if (ha >= 1 && ha <= 9 && hb >= 1 && hb <= 9) {
+          bookNum = ha;
+          bookSel = hb;
+          bookHeat = false;
+          renderBook();
+          speak(L.rhyme(ha, hb));
+        }
+        break;
+      }
+      case 'magic': {
+        const goWorkshop = (num) => {
+          const idx = targets.indexOf(num);
+          if (idx >= 0) project = idx;
+          width = rows = 2;
+          bookTab = 3;
+          clearModal();
+          renderBook();
+        };
+        MagicNums.open(i, {
+          data, modal, art, svg, back: clearModal, goWorkshop,
+          sound: name => S.play(name),
+          speak: words => speak(words),
+        });
+        break;
+      }
       case 'eyeSettings': eyeSettings(); break;
       case 'alarm':
         if (panel === 'eyeSettings' && [0,15,20,30].includes(i)) {

@@ -1,0 +1,60 @@
+/* P0-1 首件免费武器醒目角标 + 桌面端虚拟按键轻量化 */
+.home-nav [data-do="shop"].has-free-weapon {position:relative}
+.home-nav [data-do="shop"].has-free-weapon::after {
+  content:'首件免费';position:absolute;top:-11px;left:50%;transform:translateX(-50%);
+  padding:2px 8px;border-radius:999px;font-size:11px;font-weight:900;white-space:nowrap;
+  background:linear-gradient(135deg,#ff6d4d,#ffaa2b);color:#fffef2;border:2px solid #fff;
+  box-shadow:0 3px 8px #d9521e66;pointer-events:none;animation:synFloat 1.5s ease-in-out infinite;
+}
+@keyframes synFloat{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-4px)}}
+@media (hover:hover) and (pointer:fine){
+  .field .control-bar .move,
+  .field .control-bar .actions {opacity:.34;transition:opacity .22s ease}
+  .field .control-bar .move:hover,
+  .field .control-bar .move:focus-within,
+  .field .control-bar .actions:hover,
+  .field .control-bar .actions:focus-within {opacity:1}
+}
+/* 武器工坊首件免费快捷条 */
+.forge-starter{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;
+  background:linear-gradient(135deg,#fff8d6,#ffe5ec);border:2px solid #f4b644;border-radius:14px;
+  padding:6px 10px;margin-bottom:6px;font-size:.86rem;font-weight:800;color:#8a4308;
+}
+.forge-starter button{padding:4px 10px;font-size:.82rem;border-radius:999px;border:2px solid #e69d24;background:#fff;color:#7a3e08;font-weight:800}
+.forge-starter button:hover{background:#ffefaa}
+.forge-synergy-tip{
+  margin-top:4px;padding:4px 9px;border-radius:10px;background:#eef8ff;border:1.5px solid #8cccf2;
+  color:#185a8a;font-size:.82rem;font-weight:800;text-align:center;
+}
+/* 战斗 HUD 共鸣标签与首领弱点情报条 */
+.synergy-chip{
+  display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;
+  background:linear-gradient(135deg,#fff7c7,#ffd46e);color:#753506;border:2px solid #fff;
+  font-size:.82rem;font-weight:900;box-shadow:0 3px 10px #00000033;cursor:pointer;margin-top:4px;
+}
+.boss-intel-toast{
+  position:absolute;left:50%;top:17%;transform:translateX(-50%);z-index:11;pointer-events:none;
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;
+  max-width:min(92vw,540px);padding:8px 16px;border-radius:16px;
+  background:linear-gradient(135deg,#1d2e5ef0,#3c266ef0);color:#fffef5;border:2px solid #ffe48f;
+  box-shadow:0 8px 22px #0b102688;text-align:center;font-size:.94rem;font-weight:700;
+  animation:intelFade 3.4s ease forwards;
+}
+.boss-intel-toast b{color:#ffe478}
+.boss-intel-toast em{font-style:normal;padding:2px 8px;border-radius:999px;font-size:.82rem;background:#32c978;color:#fff}
+.boss-intel-toast em.hint{background:#ffffff24;color:#d6ecff}
+@keyframes intelFade{0%{opacity:0;transform:translate(-50%,-10px)}12%{opacity:1;transform:translate(-50%,0)}82%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-8px)}}
+/* 元素共鸣图鉴弹窗 */
+.sheet.synergy-sheet{max-width:720px}
+.syn-view{display:grid;gap:10px}
+.syn-intro{margin:0;text-align:center;font-weight:800;color:#275880;background:#edf9ff;padding:8px 12px;border-radius:12px}
+.syn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.syn-card{background:#fff;border:2px solid #cde5f7;border-radius:16px;padding:10px 12px;text-align:left}
+.syn-card.lit{border-color:var(--syn);background:linear-gradient(135deg,#fffef2,#fff6dc);box-shadow:0 4px 14px #f2a82b33}
+.syn-head{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.syn-head strong{font-size:1.02rem;color:#224c73}
+.syn-head em{margin-left:auto;font-style:normal;font-size:.76rem;font-weight:900;background:var(--syn);color:#fff;padding:2px 8px;border-radius:999px}
+.syn-card p{margin:0 0 4px;font-size:.86rem;font-weight:800;color:#3d6588}
+.syn-card small{display:block;font-size:.82rem;color:#667f96;line-height:1.35}
+.reduced .home-nav [data-do="shop"].has-free-weapon::after,.reduced .boss-intel-toast{animation:none}

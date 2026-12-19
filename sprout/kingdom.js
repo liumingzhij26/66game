@@ -90,10 +90,15 @@ window.SproutKingdom = (() => {
       '</b></div><div class="orbit-trip"><h2>' + track.title + '</h2>';
     const count = completed(data.levels), total = mainLevels.length;
     if (count < total) {
+      const canVanguard = window.SproutPlacement?.vanguardUnlocked(data.levels) && b <= 14;
+      const trialBtn = canVanguard
+        ? btn('vanguard:' + b, art('gear5') + '先遣光剑切 ×' + b, 'btn gold orbit-go', '提前用光剑切开 ' + track.a + ' 乘 ' + b)
+        : '';
       return portrait + '<p>' + art('star') + '乘法星阵　' + track.a + ' × ' + b + '</p>' +
         '<div class="orbit-unlock"><span>九九冒险 <b>' + count + ' / ' + total + ' 关</b></span>' +
         '<progress aria-label="九九冒险通关进度" max="' + total + '" value="' + count + '"></progress>' +
-        '<strong>再过 ' + (total - count) + ' 关就能解锁！</strong></div></div>';
+        '<strong>' + (canVanguard ? '已解锁星狮先遣体验！过全 27 关开启完整冒险' : '再过 ' + (total - count) + ' 关就能解锁！') + '</strong></div>' +
+        trialBtn + '</div>';
     }
     const current = data.voyage?.chapter === b;
     const go = current ? '继续冒险' : cleared(k, b) ? '再闯一次' : '出发';

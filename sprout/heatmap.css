@@ -1,0 +1,31 @@
+.book-stack{display:flex;flex-direction:column;align-items:center;width:100%;height:100%;min-height:0}
+.book-stack>.learn,.book-stack>.workshop{width:100%;flex:1;min-height:0}
+.hm-switch{display:inline-flex;flex:none;gap:6px;margin-bottom:8px;background:#e8f5fd;padding:4px;border-radius:999px}
+.hm-switch button{padding:5px 14px;border-radius:999px;border:none;background:transparent;color:#35668c;font-weight:800;font-size:.88rem;cursor:pointer;white-space:nowrap}
+.hm-switch button.current{background:#fff;color:#145685;box-shadow:0 2px 6px #2d6a9f28}
+.hm-wrap{display:grid;gap:8px;text-align:center;width:100%;max-width:740px}
+.hm-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px}
+.hm-summary{font-size:.94rem;font-weight:800;color:#275882}
+.hm-summary b{color:#db6f10}
+.hm-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;background:linear-gradient(180deg,#1a2f60,#243f7d);padding:8px;border-radius:16px;border:2px solid #6ba6ea}
+.hm-blank{visibility:hidden}
+.hm-cell{position:relative;display:grid;place-items:center;padding:4px 2px;border-radius:9px;border:1.5px solid #ffffff30;cursor:pointer;line-height:1.05;min-height:38px;transition:transform .12s}
+.hm-cell:hover{transform:scale(1.08);z-index:2}
+.hm-cell b{font-size:.92rem;font-weight:900}
+.hm-cell small{font-size:.62rem;opacity:.82}
+.hm-cell i{position:absolute;top:1px;right:2px;font-style:normal;font-size:.62rem}
+.hm-t0{background:#2d4375;color:#8ba7d4}
+.hm-t1{background:#327fc4;color:#eef8ff;border-color:#78c4ff}
+.hm-t2{background:#29a86b;color:#f2fff8;border-color:#7cf0b5}
+.hm-t3{background:linear-gradient(135deg,#ffd659,#f0981f);color:#693004;border-color:#fff3b0}
+.hm-t4{background:linear-gradient(135deg,#c96bff,#ff8940);color:#fffef5;border-color:#ffe87a;box-shadow:0 0 8px #ffb84d88}
+.hm-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;font-size:.82rem;font-weight:700;color:#3d6588}
+.hm-leg{display:inline-flex;align-items:center;gap:4px}
+.hm-dot{display:inline-block;width:12px;height:12px;border-radius:4px}
+.hm-note{margin:0;font-size:.82rem;color:#5d7a94;font-weight:700}
+@media (max-width:520px){
+  .hm-grid{gap:2px;padding:5px}
+  .hm-cell{min-height:31px;padding:2px 1px}
+  .hm-cell b{font-size:.78rem}
+  .hm-cell small{display:none}
+}

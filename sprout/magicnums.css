@@ -1,0 +1,25 @@
+.sheet.magicnums{max-width:680px}
+.mn-view{display:grid;gap:11px;text-align:center}
+.mn-nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.mn-pill{display:inline-flex;align-items:center;gap:4px;padding:7px 14px;border-radius:999px;border:2px solid #96ccf0;background:#f0f9ff;color:#1d5885;font-weight:900;font-size:1rem;cursor:pointer}
+.mn-pill img{width:17px;height:17px}
+.mn-pill.lit{background:#fff8db;border-color:#e9b13d;color:#854c08}
+.mn-pill.active{background:linear-gradient(#ffe87c,#ffb833);border-color:#d87c11;color:#6e3604;box-shadow:0 3px 0 #c77211}
+.mn-stage{position:relative;height:220px;border-radius:20px;background:radial-gradient(circle at 50% 45%,#2e549b,#192b59);border:3px solid #75aef0;overflow:hidden;box-shadow:inset 0 0 28px #0a143388}
+.mn-star{position:absolute;transform:translate(-50%,-50%);transition:left .58s cubic-bezier(.22,1,.36,1),top .58s cubic-bezier(.22,1,.36,1);pointer-events:none}
+.mn-still .mn-star{transition:none}
+.mn-star img{width:24px;height:24px;display:block;filter:drop-shadow(0 0 6px #ffe87588)}
+.mn-tag{position:absolute;right:12px;bottom:8px;background:#ffffff24;color:#fff8c9;padding:3px 10px;border-radius:999px;font-weight:900;font-size:.92rem;backdrop-filter:blur(2px)}
+.mn-eq strong{display:block;font-size:1.18rem;color:#1f5884;margin-bottom:3px}
+.mn-eq p{margin:0;color:#4a6b87;font-weight:700;font-size:.95rem}
+.mn-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.mn-foot{font-size:.9rem;color:#52718c;font-weight:700}
+.mn-ribbon{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin-bottom:8px;padding:6px 10px;background:#fff9e6;border:2px solid #f4d282;border-radius:14px}
+.mn-ribbon span{font-size:.86rem;font-weight:800;color:#8a4e0c}
+.mn-ribbon button{padding:4px 10px;font-size:.86rem;border-radius:999px;border:2px solid #e6b858;background:#fff;color:#7a450b;font-weight:800;display:inline-flex;align-items:center;gap:3px}
+.mn-ribbon button.lit{background:#ffe991;border-color:#d98c1c}
+.mn-ribbon button img{width:14px;height:14px}
+@media (max-height:460px){
+  .mn-stage{height:145px}
+  .mn-star img{width:18px;height:18px}
+}

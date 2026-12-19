@@ -69,7 +69,8 @@
     const evidence = input => Object.fromEntries(ready.filter(k=>valid(input?.[k])).map(k=>[k,input[k]]));
     return {
       ready, shiny:facts(raw?.shiny).filter(k => ready.includes(k)), stamps:stamped,
-      orchard:readBasket(raw?.orchard), picked:evidence(raw?.picked), typed:evidence(raw?.typed),
+      orchard:readBasket(raw?.orchard), sagas:window.SproutSaga ? window.SproutSaga.clean(raw?.sagas) : [],
+      picked:evidence(raw?.picked), typed:evidence(raw?.typed),
       day:valid(raw?.day) ? raw.day : '', opened:raw?.opened === true, math:raw?.math === true,
       adventure:raw?.adventure === true, form:typeof raw?.form === 'string' ? raw.form : '',
       alarm:[15,20,30].includes(raw?.alarm) ? raw.alarm : 0, rested:valid(raw?.rested) ? raw.rested : '',
@@ -143,20 +144,25 @@
     <b class="${record.best>=3?'got':''}">3 天 · 许愿小邮差</b><b class="${record.best>=7?'got':''}">7 天 · 七星领航员</b></div>
     <div class="post-footer">${btn('backMail','回到来信','btn small blue')}<span>累计 ${p.stamps.length} 枚 · 最长 ${record.best} 天</span></div>`;
   }
-  function letter(p, plan, {art,svg,btn,math,hand,quest,order,basket}) {
+  function letter(p, plan, {art,svg,btn,math,hand,quest,order,basket,saga,coach}) {
     const [sender,picture,words] = plan.sender;
     const record = streak(p,p.day);
     const date = new Date(p.day+'T12:00:00');
     const star = ok => ok ? '<b class="wish-check">'+svg('check')+'</b>' : svg('right');
     const advent = plan.form ? '换上' + plan.form.name : '试一试' + quest;
+    const heroCard = basket
+      ? btn('peachMail',art('jump')+'<span><b>小芽的野餐邀请</b><small>还记得果园里的 12 个桃子吗？</small></span>'+basket+'<strong>分桃子'+svg('right')+'</strong>','post-invite','和小芽分 12 个桃子')
+      : saga
+        ? btn('sagaMail',art(saga.icon)+'<span><b>'+saga.title+'</b><small>'+saga.invite+'</small></span><strong>'+saga.cta+svg('right')+'</strong>','post-invite post-saga',saga.title)
+        : '<div class="post-greeting">'+art(picture)+'<div><b>亲爱的六六</b><p>'+(plan.count === 2?'两个心愿都实现啦！今天的印章已经盖好，明天见！':words)+'</p></div><span>来自'+sender+'</span></div>';
     return `<div class="post-date">${date.getMonth()+1} 月 ${date.getDate()} 日</div>
-    ${basket ? btn('peachMail',art('jump')+'<span><b>小芽的野餐邀请</b><small>还记得果园里的 12 个桃子吗？</small></span>'+basket+'<strong>分桃子'+svg('right')+'</strong>','post-invite','和小芽分 12 个桃子') :
-      '<div class="post-greeting">'+art(picture)+'<div><b>亲爱的六六</b><p>'+(plan.count === 2?'两个心愿都实现啦！今天的印章已经盖好，明天见！':words)+'</p></div><span>来自'+sender+'</span></div>'}
+    ${heroCard}
     <div class="post-wishes">
     ${btn('wishMath',art('book')+'<span><small>数学小愿</small>'+math+'</span>'+star(p.math),'post-wish math'+(p.math?' fulfilled':''),'',p.math?'disabled':'')}
     ${btn('wishAdventure',art(plan.form?'crown':'gear'+plan.weapon)+'<span><small>冒险小愿</small>'+advent+'</span>'+star(p.adventure),'post-wish explore'+(p.adventure?' fulfilled':''),'',p.adventure?'disabled':'')}
     </div>
     <div class="post-footer">${btn('stamps',(plan.count===2?'<em>六六今日印章</em>':'星芽手账　'+plan.count+'/2')+svg('right'),'btn small stamp-link'+(plan.count===2?' sealed':''))}
+    ${coach ? btn('coachMail',art('bulb')+'当小老师','btn small blue','帮灵宠找出算错的地方') : ''}
     ${btn('handMail',art('star')+(hand?'手输赢金星':'黄金挑战')+' · '+p.shiny.length+'/45','btn small gold','',hand?'':'disabled')}</div>
     <div class="post-tip">${!hand?(p.ready.length?'先完成上次练习，就能再挑战金星。':'三选一独立答对一句，就能手输赢金星。'):order ? '黄金挑战　'+order : record.title?'已获得称号「'+record.title+'」 · 连盖 '+record.now+' 天':'每句口诀首次独立手输答对，点亮一颗金星。'}</div>`;
   }
