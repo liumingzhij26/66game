@@ -2891,6 +2891,17 @@ svg {
   color: #fffde5;
   animation: arrive 0.59s 1.07s both;
 }
+.opening-notice {
+  position: absolute;
+  top: max(16px, var(--safe-t));
+  left: max(var(--pad), env(safe-area-inset-left));
+  font-size: clamp(12px, 1vw, 17px);
+  line-height: 1.5;
+  padding: .4em .85em;
+  border-radius: .85em;
+  background: #082962cc;
+  color: #fffde5;
+}
 .skip-intro {
   position: absolute;
   right: var(--pad);

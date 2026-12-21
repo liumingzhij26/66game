@@ -19,6 +19,7 @@
         ${art('star', 'gold-star little')}
       </div>
       <canvas aria-hidden="true"></canvas>
+      <aside class="opening-notice">本版仅供学习，请勿商用<br>声音和形象须经各自权利人授权</aside>
       <div class="greeting">
        <h1 aria-label="${greeting}">${Array.from(greeting, (char, i) => `<span aria-hidden="true" class="${char === '六' ? 'golden-name' : ''}" style="--i:${i}">${char}</span>`).join('')}</h1>
        <p>${prompt}</p>

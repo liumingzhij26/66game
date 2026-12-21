@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { licenses } from './licenses.mjs';
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const read = (name) => fs.readFileSync(path.join(dir, name), 'utf8');
 const data = (name) =>
@@ -16,6 +17,9 @@ const assets = Object.fromEntries(
     .map((n) => [n.split('.')[0], data(n)]),
 );
 const styles = read('style.css').replace('assets/yuan.woff2', data('yuan.woff2'));
+// 纯文本数据块可以原样保留协议中的双连字符及网址。
+const notices = licenses + '\n【sprout/assets/FontLicense.txt】\n' + read('assets/FontLicense.txt');
+if (/<\/script/i.test(notices)) throw Error('许可文本包含脚本结束标签，无法安全内嵌');
 function script(file, source) {
   const js = read(file);
   if (file === 'petvoices.js') return js.replace('assets/petvoices.mp3', () => data('petvoices.mp3'));
@@ -34,7 +38,7 @@ function build(source, output, art, entry) {
     .replace(/assets\/(icon(?:192|512)\.png)/g, (_, file) => data(file))
     .replace('<link rel="stylesheet" href="style.css">', () => '<style>' + styles + '</style>')
     .replace(/<link rel="stylesheet" href="([a-z0-9]+\.css)">/g, (_, file) => '<style>' + read(file) + '</style>')
-    .replace('</head>', () => '<!--' + read('assets/FontLicense.txt').replaceAll('--', '—') + '-->\n</head>')
+    .replace('</head>', () => '<script id="licenses" type="text/plain">\n' + notices + '</script>\n</head>')
     .replace(/<script src="([a-z0-9]+\.js)"><\/script>/g, (_, file) =>
       '<script>\n' +
       (file === entry ? 'window.sproutArt=' + JSON.stringify(art) + ';\n' : '') +

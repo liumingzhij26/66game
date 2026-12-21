@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { licenses } from './licenses.mjs';
 
 const dir = fileURLToPath(new URL('.', import.meta.url));
 const out = join(dir, '..', 'dist', 'web');
@@ -69,6 +70,7 @@ const loading = `<div id="view">
   });
 </script>`;
 const html = template.replace('<div id="view"></div>', () => loading).replace('</head>', () => [
+  '<link rel="license" type="text/plain" href="' + publish('licenses.txt', licenses) + '">',
   '<link rel="stylesheet" href="' + css + '">',
   '<script defer src="' + js + '"></script>',
   '<link rel="preload" href="' + font + '" as="font" type="font/woff2" crossorigin>',
