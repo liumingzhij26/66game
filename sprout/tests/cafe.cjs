@@ -56,7 +56,7 @@ async function check(browser) {
   await layout('entry');
   await tap('[data-play=cafe]');
   await layout('menu');
-  assert.equal(await p.locator('[data-cafe^="pet:"]:enabled').count(),6);
+  assert.equal(await p.locator('[data-cafe^="pet:"]:enabled').count(),7);
   await cafe('pet:cub');
   await cafe('order:candy');
   await layout('serve');
@@ -83,7 +83,7 @@ async function check(browser) {
   const first=await state();
   assert.equal(first.stars,3);
   assert.equal(first.gold,19);
-  assert.deepEqual(first.cafe.meals,{cub:1,prince:1,rex:1});
+  assert.deepEqual(first.cafe.meals,{cub:1,prince:1,jr:1});
   assert.equal(await p.locator('.player-card b').innerText(),'3');
   await cafe('back');
   assert.equal(await p.locator('.spirit-tile .cf-badge').count(),3);
@@ -127,7 +127,7 @@ async function check(browser) {
   await go('close');
   assert.equal((await state()).stars,3);
   await open();
-  assert.equal(await p.locator('[data-cafe^="pet:"]:enabled').count(),1);
+  assert.equal(await p.locator('[data-cafe^="pet:"]:enabled').count(),2);
   await layout('solo');
   await cafe('order:candy');
   assert.equal(await p.locator('.cf-pets img').count(),1);

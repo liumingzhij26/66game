@@ -110,10 +110,22 @@ async function test(b) {
   await seed(9,{facts:{'1x4':{total:1,first:1,miss:0,streak:1}}});
   await act('start');await ready();await step('.problem');
   await shot('quiz');
-  const q=(await read()).checkpoint.qs[0];
+  const beforeAnswer=await read(), q=beforeAnswer.checkpoint.qs[0];
   await act('answer:'+q.options.indexOf(q.answer));
-  await shot('quick');await p.keyboard.press('ArrowRight');
-  assert.equal((await read()).checkpoint.idx,1);
+  const resumed=await read();
+  assert.equal(resumed.checkpoint.idx,1);
+  assert.equal(await p.locator('#layer .sheet, #view[inert]').count(),0);
+  await shot('quick');
+  // 旧版停在奖励条时，星星和口诀已经记过。恢复时既不能再停一次，也不能再发一次。
+  const legacy={...resumed.checkpoint,idx:0,atGate:true,result:true,quick:true,power:beforeAnswer.checkpoint.power};
+  await seed(9,{...resumed,checkpoint:legacy});
+  await act('start');await ready();
+  const restored=await read();
+  assert.equal(restored.checkpoint.idx,1);
+  assert.equal(restored.checkpoint.atGate,false);
+  assert.equal(restored.stars,resumed.stars);
+  assert.deepEqual(restored.facts,resumed.facts);
+  assert.equal(await p.locator('#layer .sheet, #view[inert]').count(),0);
   await seed(27);await act('report');await act('footprints');await act('track:4x6');await ready();
   d=await read();assert.equal(d.checkpoint.n,11);assert.equal(d.checkpoint.rain.slots[0],null);
   await step('.problem');assert.equal(d.checkpoint.qs[0].key,'4x6');

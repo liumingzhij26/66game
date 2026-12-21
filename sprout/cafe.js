@@ -1,7 +1,7 @@
 // 小食堂只结算最后确认的套餐。分错、退出、重看都不花星星。
 (() => {
   'use strict';
-  const ids = ['prince','rex','drake','griffin','king','cub'];
+  const ids = ['prince','jr','rex','drake','griffin','king','cub'];
   const price = 3;
   const stickers = ['小食客','美食家','星级大厨'];
   const rank = count => !count ? 0 : count < 3 ? 1 : count < 6 ? 2 : 3;
@@ -355,7 +355,7 @@
             c.clearRect(0,0,360,320);
             c.translate(180,165+12*bite);
             window.SproutPetFace.draw(c,image,id,Math.min(312,265*image.width/image.height),
-              {mouth:bite,mood:t>.65?'cheer':'idle',time:t,reduced:data.reduced});
+              {mouth:bite,mood:t>.65?'cheer':'idle',time:t,age:Math.max(0,t-.65),reduced:data.reduced});
             if (t<2) requestAnimationFrame(chew);
           }
           chew(start);

@@ -90,16 +90,6 @@
  .trail-overview img,.trail-tale img{width:3em;height:2.6em}
  .trail-overview,.trail-tale{padding:.66em .45em}
 }
-/* 熟悉的口诀答对后，留下继续按钮和方向键，去掉第二层全屏遮挡。 */
-#view.show-quick + #layer,.quick-overlay {pointer-events:none}
-#view.show-quick .field :is(.buffs,.magic-dock,.secret-door,.guide,.top,.actions){visibility:hidden}
-.quick-overlay {background:none;backdrop-filter:none;align-items:flex-start}
-.quick-overlay .sheet.quick-prize{margin:var(--safe-t) auto 0;gap:0;width:auto;max-width:95%;padding:.46em .74em .72em;pointer-events:auto;border-radius:1.6em;overflow:visible}
-.quick-prize h2,.quick-prize > .round {display:none}
-.quick-prize .reward {display:flex;flex-direction:row;gap:.82em;align-items:center;flex-wrap:wrap;justify-content:center;font-size:1em;white-space:nowrap}
-.quick-prize .reward .btn {font-size:1em;padding-inline:.86em}
-.quick-prize .reward .icon {animation:trail-pop .62s ease-out}
-@keyframes trail-pop{from{transform:translateY(130%) rotate(-35deg)}}
 @media (orientation:landscape) and (max-width:535px){
  .sheet.pause,.sheet.pause:has(.slow-toggle){padding-inline:.6em;font-size:clamp(10px,2.64vw,13px)}
  .sheet.pause .stack .row .btn img,.sheet.pause .pause-atlas .btn img {display:none}

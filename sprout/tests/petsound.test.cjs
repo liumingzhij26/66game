@@ -19,10 +19,11 @@ function setup() {
     state: 'running', currentTime: 3,
     createBuffer: buffer,
     decodeAudioData(bytes, resolve, reject) {
-      pending.push({ success: () => resolve(bank), fail: () => reject(Error('解码失败')) });
+      pending.push({ bytes, success: (audio = bank) => resolve(audio), fail: () => reject(Error('解码失败')) });
     },
     createBufferSource() {
       const node = {
+        playbackRate: { value:1 },
         connect(gain) { this.out = gain; },
         start(when) { this.when = when; sources.push(this); },
         stop(when) { this.until = when; },
@@ -48,7 +49,7 @@ function setup() {
     SproutNarrator: narrator,
   };
   vm.runInNewContext(source, { window, document, atob, clearTimeout, setTimeout });
-  return { player: window.SproutPetSound, sources, pending, ctx, document, duck, narrator };
+  return { player: window.SproutPetSound, sources, pending, ctx, document, duck, narrator, window };
 }
 
 test('灵宠切换共用首次解码，通用台词只播本句，按实际响度张口并在停顿时闭口', async () => {
@@ -84,7 +85,7 @@ test('对话用音频时钟插值口型，连续点按时旧声音先淡出，�
   const first = next();
   pending[0].success();
   await first;
-  ctx.currentTime = sources[0].when + .025;
+  ctx.currentTime = sources[0].when + .025 / sources[0].playbackRate.value;
   assert.ok(Math.abs(player.mouth() - .5) < 1e-6);
   await next();
   assert.equal(pending.length, 1);
@@ -99,6 +100,37 @@ test('对话用音频时钟插值口型，连续点按时旧声音先淡出，�
   assert.equal(ended, 0);
   assert.equal(player.mouth(), 0);
   assert.equal(duck.at(-1), false);
+});
+
+test('六只伙伴的语调按场景变化，慢速和快速台词的口型都跟随录音进度，路上提示原速', async () => {
+  const { window, ctx, player, pending, sources } = setup();
+  const clips = window.SproutPetVoices.clips;
+  const highRates = new Set();
+  for (const id of ['prince','rex','drake','griffin','king','cub']) {
+    const rates = {};
+    for (const key of ['join','pat','high','gate']) {
+      clips[id+'.'+key] = [.1,.3,'099950'];
+      const ready = player.play(id,key);
+      if (!sources.length) pending[0].success();
+      await ready;
+      const node = sources.at(-1), rate = rates[key] = node.playbackRate.value;
+      assert.ok(player.playing(id) && !player.playing('jr'));
+      assert.ok(rate>.9 && rate<1.1);
+      ctx.currentTime = node.when + .2/rate;
+      assert.ok(Math.abs(player.mouth(id)-5/9)<1e-6, id+'.'+key);
+      assert.equal(player.mouth('jr'),0);
+      assert.ok(player.accent(id)>0);
+      ctx.currentTime = node.when + .301/rate;
+      assert.equal(player.mouth(id),0);
+      assert.equal(player.accent(id),0);
+      node.onended();
+    }
+    assert.equal(rates.gate,1);
+    assert.notEqual(rates.pat,rates.join);
+    assert.notEqual(rates.pat,rates.high);
+    highRates.add(rates.high);
+  }
+  assert.equal(highRates.size,6);
 });
 
 test('解码中取消、转入后台或读题抢占时，灵宠不补播也不释放读题的配乐降音', async () => {
@@ -138,4 +170,51 @@ test('语音包失败可重试，缺台词直接结束，朗读接手时不抢�
   sources[0].onended();
   assert.deepEqual(duck, [true]);
   assert.equal(ended, 2);
+});
+
+test('酷霸之子 23 段独立语音包索引完整，口型包络随音频时钟准确驱动', async () => {
+  const { window, document, ctx, player, pending, sources } = setup();
+  for (const name of ['petlines', 'jrvoices', 'companions']) {
+    vm.runInNewContext(readFileSync(require.resolve('../' + name + '.js'), 'utf8'), { window, document });
+  }
+  const { SproutPetLines: lines, SproutJrVoices: pack, SproutCompanions: friends } = window;
+  const captions = Object.entries({ ...lines.common, ...lines.jr }).filter(([, text]) => typeof text === 'string');
+  assert.equal(captions.length, 23);
+  assert.deepEqual(Object.keys(pack.clips).sort(), captions.map(([key]) => 'jr.' + key).sort());
+  const mp3 = readFileSync(require.resolve('../' + pack.src));
+  pack.src = 'data:audio/mpeg;base64,' + mp3.toString('base64');
+  const hz = 22050;
+  const duration = Math.max(...Object.values(pack.clips).map(([at, len]) => at + len));
+  const bank = ctx.createBuffer(1, Math.ceil(duration * hz), hz);
+  for (const [key, text] of captions) {
+    const id = 'jr.' + key;
+    const [start, len, curve] = pack.clips[id];
+    assert.equal(friends.text('jr', key), text, id);
+    assert.ok(start >= 0 && len > .3 && /[5-9]/.test(curve), id);
+    const count = sources.length;
+    friends.play({ petVoice:true }, 'jr', key);
+    assert.equal(pending.length, 1, id + ' 应复用独立语音包');
+    if (!count) {
+      assert.ok(mp3.equals(Buffer.from(pending[0].bytes)), '通用提示也应使用酷霸之子的配音');
+      pending[0].success(bank);
+    }
+    await new Promise(setImmediate);
+    assert.equal(sources.length, count + 1, id);
+    const voice = sources[count];
+    assert.equal(voice.buffer.length, Math.round((start + len) * hz) - Math.round(start * hz), id);
+    assert.equal(player.mouth('jr'), 0, id + ' 播放前闭口');
+    let peak = 0;
+    for (let i = 0; i < curve.length; i++) {
+      ctx.currentTime = voice.when + i / 20;
+      assert.ok(Math.abs(player.mouth('jr') - Number(curve[i]) / 9) < 1e-6, id + ' 第 ' + i + ' 帧');
+      assert.equal(player.mouth('prince'), 0);
+      assert.equal(player.accent('prince'), 0);
+      peak = Math.max(peak,player.accent('jr'));
+    }
+    assert.ok(peak>0 && peak<=1, id + ' 重读时应带动身体');
+    voice.onended();
+    assert.equal(player.mouth('jr'), 0);
+    assert.equal(player.accent('jr'), 0);
+    assert.equal(player.playing(), false);
+  }
 });

@@ -3,6 +3,7 @@
   'use strict';
   const { PI, min, max, cos, sin, abs } = Math,
     tau = PI * 2;
+  const coinsAt = .36;
   const classics = [
     ['星光魔杖', '连发星星，第三发是大星星', '#ffd44a'],
     ['翡翠风刃', '近战 · 贴身横扫前方小怪', '#35ecb7'],
@@ -678,7 +679,7 @@
         rangedHit: range && (e.heavy || e.charged ? 0.28 : 0.19),
         defeat: e.boss && !reduced ? .77 : .56,
         blast: e.gear >= classics.length ? 0.42 : 0.33,
-        burst: 0.71,
+        burst: e.doubled ? .39 : .71,
         blade: 1.72,
         sleep: 1.05,
         hurt: 0.44,
@@ -704,51 +705,107 @@
         if ((events[i].age += dt) > events[i].life) events.splice(i, 1);
       }
     }
-    // 首领被击倒后先承受冲击，再退步。0.2 秒后星光接替角色，0.24 秒起金币在前景飞出。
-    function ending(time) {
-      const e = events.find(a => a.boss && a.type === 'defeat' && a.actor);
-      if (!e || e.age > 0.55) return;
-      const { actor, age, x, y, ground } = e;
-      const press = min(1, age / 0.06) * (1 - min(1, max(0, age - 0.06) / 0.12));
-      const u = max(0, min(1, (age - 0.06) / 0.21)),
-        back = 1 - (1 - u) ** 2;
-      const f = max(0, (age - 0.2) / 0.35);
-      const cx = x - actor.dir * 56 * back,
-        cy = y - 27 * sin(u * PI) - 38 * f;
-      c.save();
-      c.globalAlpha *= 1 - f;
-      ellipse(cx, ground + 2, 86 * (1 - 0.3 * back - 0.7 * f), 14, '#35202040');
-      c.translate(cx, cy);
-      c.scale(-actor.dir, 1);
-      if (f < 0.67) {
-        c.save();
-        c.globalAlpha *= 1 - (f / 0.67) ** 2;
-        c.translate(0, 12 * press);
-        c.rotate(0.25 * back);
-        const size = 1 - 0.89 * (f / 0.67) ** 2;
-        c.scale(size * (1 + 0.09 * press), size * (1 - 0.15 * press));
-        body(actor, time, window.SproutActors?.pose(actor, time));
-        c.restore();
+    // 最后一击在接触点闪一下。双倍反击分两拍，光环散开后仍看得见下一招。
+    function goldImpact(x, y, age, doubled) {
+      if (reduced) {
+        diamond(x - 53, y - 52, 18, '#ffdd50');
+        diamond(x + 56, y - 65, 14, '#fff8a9');
+        return;
       }
-      if (f > 0) {
-        const hue = actor.skill ? window.SproutChiefs.color(actor.skill) : actor.kind === 'drake' && !actor.royal ? '#85edff' : '#ffcd5c';
-        c.globalAlpha *= min(1, 5 * f);
-        halo(0, 0, 142, hue);
-        for (let i = 0; i < 12; i++) {
-          const a = (i * PI) / 6 + 0.22 * f,
-            d = (i % 2 ? 78 : 108) * Math.sqrt(f);
-          diamond(d * cos(a), d * sin(a), i % 2 ? 9 : 16, i % 2 ? hue : '#fff', a);
+      c.save();
+      c.translate(x, y);
+      for (let i = 0; i < (doubled ? 2 : 1); i++) {
+        const u = (age - .075 * i) / (doubled ? .31 : .18);
+        if (u < 0 || u >= 1) continue;
+        const f = 1 - (1 - u) ** 2, r = 24 + (doubled ? 121 : 89) * f;
+        c.globalAlpha = 1 - u * u;
+        ellipse(0, 0, r, r, null, '#ffb518', 10 - 8 * u);
+        ellipse(0, 0, r - 3, r - 3, null, '#fff7bc', 5 - 4 * u);
+        for (let j = 0; j < 10; j++) {
+          const a = j * tau / 10 + i * .31 + .14;
+          const d = r + (j % 2 ? 6 : 19) * f;
+          ray(cos(a) * d, sin(a) * d, (1 - f) * 42 + 5, a, j % 2 ? '#ffcf28' : '#fff9c3', 6 - 4 * u);
         }
-        diamond(0, 0, 68, '#fffce6');
+        const flash = max(0, 1 - u * 1.7);
+        if (flash) {
+          halo(0, 0, 95 * flash, '#ffca38');
+          diamond(0, 0, 84 * flash, '#ffdf51', i * .55 - .25);
+          diamond(0, 0, 64 * flash, '#fffde5', i * .55 + .31);
+        }
       }
       c.restore();
+    }
+    // 星光和金币沿同一条退场轨迹接力，靠近屏幕边缘时缩短击飞距离。
+    function launchX(e) {
+      const dir = e.actor.dir;
+      const space = dir < 0 ? right - e.x : e.x - left;
+      return e.x - dir * min(104, max(0, space - 84));
+    }
+    function ending(time) {
+      const e = events.find(a => a.boss && a.type === 'defeat' && a.actor);
+      if (!e || e.age > .60) return;
+      const { actor, age, x, y, ground } = e;
+      const target = launchX(e);
+      if (age < .38) {
+        const press = min(1, age / .06) * (1 - min(1, max(0, age - .06) / .10));
+        const u = max(0, min(1, (age - .06) / .29)), back = 1 - (1 - u) ** 2;
+        const fade = max(0, (age - .245) / .135);
+        const cx = x + (target - x) * back, cy = y - 68 * back - 31 * 4 * u * (1 - u);
+        c.save();
+        c.globalAlpha *= 1 - fade * fade;
+        ellipse(cx, ground + 2, 86 * (1 - .36 * back) * (1 - fade), 14, '#35202040');
+        c.translate(cx, cy + 13 * press);
+        c.scale(-actor.dir, 1);
+        c.rotate(.52 * back);
+        const size = 1 - .9 * fade * fade;
+        c.scale(size * (1 + .11 * press), size * (1 - .16 * press));
+        body(actor, time, window.SproutActors?.pose(actor, time));
+        c.restore();
+        if (age < .18) goldImpact(x + actor.dir * 40, y + 5, age, false);
+      }
+      if (age <= .26) return;
+      const f = (age - .26) / .34, flight = 1 - (1 - f) ** 2;
+      const hue = actor.skill ? window.SproutChiefs.color(actor.skill) : actor.kind === 'drake' && !actor.royal ? '#85edff' : '#ffcd5c';
+      c.save();
+      c.translate(target, y - 68);
+      c.globalAlpha *= min(1, 6 * f, 2 * (1 - f));
+      halo(0, 0, 142, hue);
+      for (let i = 0; i < 14; i++) {
+        const a = i * tau / 14 + .16, d = (i % 2 ? 93 : 138) * flight;
+        const dx = d * cos(a), dy = d * sin(a) + 59 * f * f - 22 * flight;
+        const tint = i % 2 ? hue : '#fffbe1';
+        ray(dx, dy, -26 * (1 - f), a, tint, 3);
+        diamond(dx, dy, (i % 2 ? 11 : 21) * (1 - f * .65), tint, f * 2 + a);
+      }
+      diamond(0, 0, 74 * (1 - f), '#fffce6', f);
+      c.restore();
+    }
+    function victoryCoins(e, u) {
+      const x = reduced ? e.x : launchX(e), y = e.y - 68;
+      const center = max(left + 151, min(right - 151, x));
+      for (let i = -2; i <= 2; i++) {
+        const start = abs(i) * .06;
+        const travel = reduced ? .5 : (u - start) / (1 - start);
+        if (travel <= 0) continue;
+        const spread = 1 - (1 - travel) ** 2;
+        const px = x + (center - x) * spread + i * (15 + 49 * spread);
+        const py = y - (112 - abs(i) * 23) * 4 * travel * (1 - travel) + 81 * travel;
+        const size = 44 * min(1, travel * 7) * (1 - .26 * travel);
+        c.save();
+        c.translate(px, py);
+        c.rotate(i * .18);
+        if (!reduced) c.scale(.42 + .58 * abs(cos(travel * tau + i * .25)), 1);
+        stamp('gold', 0, 0, size);
+        c.restore();
+        diamond(px - size * .38, py - size * .4, size * .22, '#fffce1', travel * 3);
+      }
     }
     function world(state, time, camera, tw) {
       left = camera;
       right = camera + tw;
       c.save();
       // 大范围冲击波在角色和落点预告后面，留出躲闪提示。
-      if (fx) for (const a of events) if (a.radius) fx.wave(a);
+      if (fx) for (const a of events) if (a.radius && !a.doubled) fx.wave(a);
       // 最后一击先让小怪在原处吃力，随后翻身弹开化成星星。只留绘制数据，不再参与碰撞。
       if (!reduced) for (const a of events) if (a.knock && a.age < .27 && (art[a.kind] || a.actor?.gear != null)) {
         const p = a.age / .27;
@@ -866,9 +923,13 @@
         if (s.hurt <= 0.28 * 0.28) fx.melee(s.melee, hero);
       } else if (range && !close) range.hand(s, hero);
       for (const a of events) {
+        if (a.doubled) {
+          goldImpact(a.x, a.y, a.age, true);
+          continue;
+        }
         if (fx && a.radius) continue;
         if (a.type === 'blade' && (s.gear !== a.gear || leader?.cue === 'jump')) continue;
-        const delay = a.boss && a.type === 'defeat' && !reduced ? .24 : 0;
+        const delay = a.boss && a.type === 'defeat' && !reduced ? coinsAt : 0;
         if (a.age < delay) continue;
         const u = (a.age - delay) / (a.life - delay),
           f = 1 - (1 - u) ** 2;
@@ -932,19 +993,8 @@
             const d = radius * (1 - 0.12 * (1 + sin(i * 17)));
             stamp('star', x + cos(a) * d, y + sin(a) * d, 27 + (i % 3) * 8);
           }
-        } else if (type === 'defeat' && a.actor?.boss) {
-          // 顺着首领的后退方向散出金币，错开亮相时间，避免第一帧五枚金币挤在同一点。
-          for (let i = -2; i <= 2; i++) {
-            const start = abs(i) * 0.06,
-              travel = (u - start) / (1 - start);
-            if (travel <= 0) continue;
-            const spread = 1 - (1 - travel) ** 2;
-            const px = x - a.actor.dir * 49 + i * (18 + 34 * spread);
-            const py = y - 19 - (98 - abs(i) * 15) * 4 * travel * (1 - travel) + 60 * travel;
-            const size = 41 * min(1, travel * 8) * (1 - 0.42 * travel);
-            stamp('gold', px, py, size);
-            diamond(px - size * 0.38, py - size * 0.4, 8 * min(1, travel * 10), '#fffce1', travel * 3);
-          }
+        } else if (type === 'defeat' && a.boss) {
+          victoryCoins(a, u);
         } else if (type === 'cast') {
           ellipse(x, y, 17 + 26 * f, 20 + 21 * f, null, '#fffad7', 4 * (1 - u));
         } else {
@@ -957,7 +1007,7 @@
             const dx = x + d * cos(angle),
               dy = y + d * sin(angle) - 35 * f;
             if (type === 'defeat' && i % 2 === 0)
-              stamp(a.boss ? 'gold' : 'star', dx, dy, (a.boss ? 52 : 27) * (1 - u * 0.72));
+              stamp('star', dx, dy, 27 * (1 - u * 0.72));
             else diamond(dx, dy, 12 * (1 - u * 0.7), i % 2 ? '#fff' : col, angle);
           }
         }
@@ -976,5 +1026,5 @@
       },
     };
   }
-  window.Charms = { items, rank, assets, createPainter };
+  window.Charms = { items, rank, assets, coinsAt, createPainter };
 })();

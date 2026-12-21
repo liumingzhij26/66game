@@ -133,28 +133,3 @@
   .stage-select .island-large { height:23vh; width:23vh; }
 }
 .field.arena .pet-caption.dodging {opacity:0; visibility:hidden}
-
-/* 首领双倍反击或终结一击的口诀必杀横幅，不遮挡操作区 */
-.rhyme-shout {
-  position:absolute; left:50%; top:24%; transform:translate(-50%,-50%) scale(.75);
-  z-index:12; pointer-events:none; padding:.3em 1.05em; border-radius:999px;
-  background:linear-gradient(135deg,#fff7a8,#ffae34 55%,#ff6446);
-  color:#fffef5; border:3px solid #fffdf0;
-  font-size:clamp(20px,4.4vw,38px); font-weight:900; letter-spacing:.06em;
-  text-shadow:0 3px 0 #a83c0c, 0 0 14px #ffe566;
-  box-shadow:0 6px 24px #ff842488, 0 0 0 4px #ffd45255;
-  white-space:nowrap; opacity:0;
-  animation:rhymePop 1.45s cubic-bezier(.16,1,.3,1) forwards;
-}
-.rhyme-shout small {
-  display:inline-block; margin-right:.35em; padding:.06em .42em; border-radius:999px;
-  background:#ffffff30; font-size:.58em; vertical-align:.14em; text-shadow:none;
-}
-@keyframes rhymePop {
-  0%{opacity:0; transform:translate(-50%,-30%) scale(.55)}
-  16%{opacity:1; transform:translate(-50%,-50%) scale(1.12)}
-  30%{opacity:1; transform:translate(-50%,-50%) scale(1)}
-  82%{opacity:1; transform:translate(-50%,-55%) scale(1)}
-  100%{opacity:0; transform:translate(-50%,-72%) scale(.96)}
-}
-.reduced .rhyme-shout {animation:none; opacity:1; transform:translate(-50%,-50%) scale(1)}

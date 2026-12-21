@@ -82,11 +82,14 @@
     return { c, path, oval, linear, radial, star, gleam, jewel };
   }
 
-  function tail({ path, linear, oval, star, gleam }, cub) {
+  function tailStem({ path, linear }) {
     const stem = 'M153 124 C198 135 201 107 182 83';
     path(stem, null, ink, 13);
     path(stem, null, linear(84, 130, ['#ff9025', '#ffe971', '#ffb128', '#ee6114']), 8.5);
     path('M169 124 Q205 122 182 87', null, '#fff796', 1.9);
+  }
+
+  function tailTip({ path, linear, oval, star, gleam }, cub) {
     path(
       'M179 88 C166 80 166 69 171 60 Q173 65 177 65 Q174 50 189 35 Q187 45 195 52 L198 45 C211 66 206 85 188 89 Z',
       linear(38, 91, cub ? ['#ffffab', '#ffd235', '#ff7d19', '#b5341e'] : fire),
@@ -103,7 +106,12 @@
     gleam(184, 60, cub ? 4 : 6);
   }
 
-  function body({ path, linear, radial, star, gleam }, cub) {
+  function tail(b, cub) {
+    tailStem(b);
+    tailTip(b, cub);
+  }
+
+  function trunk({ path, linear, radial }) {
     // 后方两只脚、胸毛和被披风盖住的后腿。
     path(
       'M35 119 Q29 136 31 162 C12 167 13 184 24 186 L50 186 Q60 185 59 176 L67 134 Z M116 139 L118 163 C104 166 102 182 114 182 L136 182 Q147 181 145 170 L150 143 Z',
@@ -136,6 +144,9 @@
     path('M143 169 Q138 176 141 185 M154 168 Q149 174 152 186', null, '#ae4219', 1.6);
     path('M144 171 Q146 168 149 169 M156 171 Q158 168 162 170', null, white, 1.8);
     path('M171 114 Q183 131 171 149 Q176 133 171 114', '#ffea68');
+  }
+
+  function cape({ path, linear, star, gleam }, cub) {
     const blue = cub
       ? ['#85faff', '#10cfea', '#0b83df', '#2339a1', '#20135e']
       : ['#8cfff1', '#0de1c7', '#078692', '#15517a', '#251449'];
@@ -156,6 +167,11 @@
     path('M150 103 Q163 121 179 119 Q163 113 160 104Z', '#b4ffff8c');
     star(161, 122, 7.6, linear(115, 128, gold), umber, 0.8, 0.27);
     gleam(168, 117, 3);
+  }
+
+  function body(b, cub) {
+    trunk(b);
+    cape(b, cub);
   }
 
   function paw({ path, linear, radial, gleam }, cub) {
@@ -298,26 +314,21 @@
     c.restore();
   }
 
-  function head(b, cub) {
-    const { c, path, oval, linear, radial, gleam, star, jewel } = b;
-    if (cub) {
-      // 小狮子的披风围领，遮住胸前的接缝。
-      path(
-        'M31 113 Q71 151 133 106 Q152 138 103 151 Q75 164 41 147 Q24 140 31 113',
-        linear(116, 155, ['#0fbbfc', '#2453ad', '#141863']),
-        ink,
-        2.6,
-      );
-      path(
-        'M35 135 C55 149 98 150 132 128 Q114 149 78 151 Q52 152 35 135',
-        linear(136, 155, ['#77fff4', '#12b9fc', '#2439af']),
-      );
-      ear(b, 32, 51, 22, -0.56);
-      ear(b, 130, 45, 24, 0.52);
-    } else {
-      ear(b, 29, 51, 15, -0.56);
-      ear(b, 110, 49, 18, 0.55);
-    }
+  // 小狮子的披风围领，遮住胸前的接缝。
+  function collar({ path, linear }) {
+    path(
+      'M31 113 Q71 151 133 106 Q152 138 103 151 Q75 164 41 147 Q24 140 31 113',
+      linear(116, 155, ['#0fbbfc', '#2453ad', '#141863']),
+      ink,
+      2.6,
+    );
+    path(
+      'M35 135 C55 149 98 150 132 128 Q114 149 78 151 Q52 152 35 135',
+      linear(136, 155, ['#77fff4', '#12b9fc', '#2439af']),
+    );
+  }
+
+  function face({ c, path, oval, linear, radial, star }, cub) {
     // 两张脸共用下颌弧线，小王子的眼距和脸颊更宽。
     c.save();
     if (cub) {
@@ -387,12 +398,28 @@
       path('M40 48 Q54 43 58 38 M87 41 Q93 43 99 48', null, '#fff18e', 1.6);
     }
     c.restore();
-    crown(b, cub);
+  }
+
+  function pendant({ star, linear, jewel, gleam }, cub) {
     const x = cub ? 65 : 72,
       y = cub ? 149 : 148;
     star(x, y, cub ? 13.8 : 15.5, linear(y - 14, y + 13, gold), ink, 2, -0.14);
     jewel(x, y, 6.9, cub ? ['#fff', '#70fcff', '#0780da', '#0a1d6f'] : ocean);
     gleam(x - 7, y - 5, 4);
+  }
+
+  function head(b, cub) {
+    if (cub) {
+      collar(b);
+      ear(b, 32, 51, 22, -0.56);
+      ear(b, 130, 45, 24, 0.52);
+    } else {
+      ear(b, 29, 51, 15, -0.56);
+      ear(b, 110, 49, 18, 0.55);
+    }
+    face(b, cub);
+    crown(b, cub);
+    pendant(b, cub);
   }
 
   function eyes({ c, path, oval, linear, radial, gleam }, cub) {
@@ -513,11 +540,83 @@
     c.restore();
   }
 
+  // 伙伴动作以脚底为基准。呼吸、摆尾一直延续，只有互动按这一句的起点计时。
+  function friendMotion(cub, time, pet) {
+    const { mood, action, reduced } = pet;
+    const t = reduced ? 0 : time;
+    const age = reduced ? .42 : pet.age ?? .42;
+    const accent = reduced ? 0 : pet.accent || 0;
+    const ease = x => .5 - .5 * cos(PI * max(0, min(1, x)));
+    const pulse = (a, b, d) => ease((age - a) / (b - a)) * ease((d - age) / (d - b));
+    const hold = ease(age / .24) * ease((1.5 - age) / .53);
+    const rub = mood === 'pat' ? hold : 0;
+    const tickle = action === 'pat2' ? rub : 0;
+    const hello = mood === 'greet' ? hold : 0;
+    const wonder = mood === 'talk' ? hold : 0;
+    const cheer = mood === 'cheer' ? hold : 0;
+    const clap = mood === 'cheer' && action === 'high';
+    const reach = mood === 'high' ? ease(age / .34) : clap ? ease((.73 - age) / .46) : 0;
+    const run = pet.running && !reduced ? sin(t * (cub ? 13 : 9)) : 0;
+    const beat = t * (cub ? 5.2 : 2.55);
+    const breath = sin(beat), sway = sin(beat * .53), lag = sin(beat - .95);
+    const nod = pulse(.04, .38, .92);
+    const paw = max(0, sin(t * 1.86)) ** 8;
+    const flick = max(0, sin(t * 2.06)) ** 12;
+
+    if (cub) {
+      // 小王子先蹲再跳，落地后轻弹一次。摸第二次时两耳一前一后抖动。
+      const spring = reduced ? 0 : mood === 'cheer' ? 1 : mood === 'greet' ? .72 : 0;
+      const crouch = spring * (pulse(0, .13, .21) + .8 * pulse(.57, .68, .8));
+      const jump = spring * (pulse(.17, .37, .61) + .37 * pulse(.73, .88, 1.06));
+      const wiggle = sin(age * 13) * tickle;
+      // 「尾巴转三圈」时摆动整根尾巴，星形尾尖稍慢半拍地跟上。
+      const spin = action === 'b' && !reduced ? cheer : 0;
+      const angle = age * 4 * PI;
+      return {
+        air: 11 * jump,
+        chest: 3.9 * breath + 3 * run + 7 * crouch + 4 * rub - 3 * accent,
+        lean: 4 * sway + 4 * rub + 4 * reach - 4 * wonder,
+        nod: 2.1 * lag + 5 * rub - 2 * hello - 2.6 * accent,
+        tilt: .083 * sway + .049 * lag + .19 * wonder - .16 * rub + .1 * wiggle + .11 * hello + .08 * accent,
+        tail: .21 * sin(beat * 1.26) + .10 * sway + .2 * jump + .13 * run + .16 * spin * sin(angle),
+        tip: -.23 * sin(beat * 1.26 - 1.1) - .18 * jump + .19 * wiggle - .29 * spin * cos(angle),
+        cape: .084 * lag - .16 * jump - .09 * reach + .1 * run,
+        ears: .38 * flick + .18 * wonder + .25 * jump + .25 * tickle,
+        twitch: .09 * lag + .28 * wiggle + .13 * accent,
+        crown: .08 * lag - .14 * jump + .12 * wiggle,
+        lift: 7 * paw + 13 * max(0, run) + 9 * jump + 6 * wonder,
+        reach, wave: .15 * sin(beat * 2.15) - .1 * accent,
+        smile: max(rub, cheer * pulse(.05, .26, .87)),
+        brow: -2 * wonder - 1.8 * accent,
+      };
+    }
+    // 狮王踏稳前爪，行礼时压低头，昂首时鬃毛张开。第二次摸头会抖开鬃毛。
+    const bow = nod * (hello + (action === 'a' ? cheer : 0));
+    const shake = tickle * sin(age * 11);
+    return {
+      air: 0,
+      chest: 3.2 * breath + 4.4 * bow + 1.8 * run - 3 * accent - 2 * reach,
+      lean: 2.2 * sway - 4 * bow + 3 * reach + 3.8 * shake,
+      nod: 1.5 * lag + 5 * bow + 5.2 * rub - 7 * tickle - 3 * accent - 2 * cheer,
+      tilt: .038 * sway - .105 * bow - .105 * rub + .112 * tickle + .067 * shake + .08 * wonder + .056 * accent,
+      mane: .026 * lag + .05 * accent + .082 * tickle + .034 * cheer,
+      tail: .138 * sin(beat * .84) + .088 * flick + .067 * cheer,
+      tip: .14 * sin(beat * 2.1 - .8) - .2 * flick + .1 * accent,
+      cape: .067 * lag + .091 * bow - .067 * cheer + .061 * run,
+      crown: .032 * lag - .073 * shake,
+      lift: 4 * bow + 9 * max(0, run) + 4 * nod * wonder,
+      reach, wave: .054 * sin(beat * 2.1) - .093 * accent,
+      smile: max(rub, bow, cheer * pulse(.07, .28, .85)),
+      brow: -2 * accent - 1.5 * hello,
+    };
+  }
+
   function draw(c, role, time = 0, phase = 'patrol', progress = 0, pose) {
     const cub = role === 'cub',
       t = time * (cub ? 1.24 : 1);
-    const wind = pose ? pose.wind : phase === 'warn' ? progress : 0;
-    const strike = pose ? pose.hit : phase === 'attack' ? min(1, (1 - progress) * 4) : 0;
+    const friend = phase === 'friend' && pose?.pet && friendMotion(cub, time, pose.pet);
+    const wind = friend ? 0 : pose ? pose.wind : phase === 'warn' ? progress : 0;
+    const strike = friend ? 0 : pose ? pose.hit : phase === 'attack' ? min(1, (1 - progress) * 4) : 0;
     const slam = pose?.slam || 0;
     const raise = pose?.paw || 0;
     const inhale = pose?.jaw || 0;
@@ -527,43 +626,103 @@
     function place(id, paint, x, y, w, h) {
       c.drawImage(layer(id, paint, x, y, w, h, cub), x, y, w, h);
     }
-    function pivot(x, y, a) {
+    function pivot(x, y, a, sx = 1, sy = sx) {
       c.translate(x, y);
       c.rotate(a);
+      if (sx !== 1 || sy !== 1) c.scale(sx, sy);
       c.translate(-x, -y);
     }
     c.save();
     c.translate(-105, -97);
-    c.save();
-    pivot(162, 124, 0.078 * sin(t * 3.6) + 0.08 * strike - 0.09 * wind + 0.17 * slam);
-    place('tail', tail, 140, 30, 70, 110);
-    c.restore();
-    place('body', body, 9, 72, 196, 121);
-    c.save();
-    // 震地先抬爪，爪子触地与地面震波同时发生。轻快的王子步幅更大。
-    c.translate(-13 * strike - 3 * step, -12 * (strike - slam) - (cub ? 8 : 4) * max(0, step) - 12 * raise);
-    pivot(103, 137, 0.28 * (strike - slam) + 0.45 * raise);
-    if (!pose?.wave) place('paw', paw, 56, 124, 70, 71);
-    c.restore();
-    c.translate(3 * wind - 4 * strike, 1.4 * breath + 4 * wind - strike - 6 * inhale);
-    pivot(74, 121, -0.023 * breath - 0.056 * wind + 0.052 * strike + 0.11 * inhale - 0.1 * slam);
+    if (friend) {
+      const { air, chest, lean, lift, reach } = friend;
+      c.translate(0, -air);
+      c.save();
+      c.translate(0, chest * .54);
+      pivot(162, 124, friend.tail);
+      place('stem', tailStem, 140, 74, 66, 66);
+      pivot(185, 87, friend.tip);
+      place('tip', tailTip, 161, 29, 52, 68);
+      c.restore();
+      // 披风和前爪分开运动。胸口起伏时以脚底为轴，不让后脚跟着滑动。
+      c.save();
+      pivot(103, 188, 0, 1 + chest * .002, 1 - chest / 100);
+      place('trunk', trunk, 9, 72, 180, 121);
+      pivot(98, 115, friend.cape);
+      place('cape', cape, 53, 72, 152, 88);
+      c.restore();
+      if (reach < .5) {
+        c.save();
+        // 先抬起脚尖，再把前爪翻到正面。翻腕时让两个图层的掌心落在同一位置。
+        const toe = lift * (1 - 2 * reach) + 30 * reach + 5 * sin(2 * PI * reach);
+        c.translate(0, chest * .3 * reach - toe);
+        pivot(103, 137, -2.44 * reach + lift * .022);
+        place('paw', paw, 56, 124, 70, 71);
+        c.restore();
+      }
+      if (cub) {
+        c.save();
+        c.translate(lean * .55, chest * .75);
+        place('collar', collar, 22, 100, 124, 62);
+        c.restore();
+      }
+      c.save();
+      c.translate(lean, chest + friend.nod);
+      pivot(74, 121, friend.tilt);
+    } else {
+      c.save();
+      pivot(162, 124, 0.078 * sin(t * 3.6) + 0.08 * strike - 0.09 * wind + 0.17 * slam);
+      place('tail', tail, 140, 30, 70, 110);
+      c.restore();
+      place('body', body, 9, 72, 196, 121);
+      c.save();
+      // 震地先抬爪，爪子触地与地面震波同时发生。轻快的王子步幅更大。
+      c.translate(-13 * strike - 3 * step, -12 * (strike - slam) - (cub ? 8 : 4) * max(0, step) - 12 * raise);
+      pivot(103, 137, 0.28 * (strike - slam) + 0.45 * raise);
+      if (!pose?.wave) place('paw', paw, 56, 124, 70, 71);
+      c.restore();
+      c.translate(3 * wind - 4 * strike, 1.4 * breath + 4 * wind - strike - 6 * inhale);
+      pivot(74, 121, -0.023 * breath - 0.056 * wind + 0.052 * strike + 0.11 * inhale - 0.1 * slam);
+    }
     if (!cub) {
       c.save();
-      pivot(78, 91, 0.034 * sin(t * 3.4 + 0.6));
-      const puff = 1 + 0.014 * sin(t * 4.5) + 0.033 * (wind + strike);
+      pivot(78, 91, friend ? -.42 * friend.tilt : 0.034 * sin(t * 3.4 + 0.6));
+      const puff = 1 + (friend ? friend.mane : 0.014 * sin(t * 4.5) + 0.033 * (wind + strike));
       c.translate(79, 90);
       c.scale(puff, puff);
       c.translate(-79, -90);
       place('mane', mane, -1, 8, 181, 162);
       c.restore();
     }
-    place('head', head, 4, 0, 156, 164);
+    if (friend) {
+      if (cub) {
+        c.save();
+        pivot(42, 65, -friend.ears + friend.twitch, 1, 1 - .33 * friend.ears);
+        place('earL', b => ear(b, 32, 51, 22, -.56), 4, 22, 58, 59);
+        c.restore();
+        c.save();
+        pivot(116, 61, friend.ears + friend.twitch, 1, 1 - .33 * friend.ears);
+        place('earR', b => ear(b, 130, 45, 24, .52), 99, 13, 62, 63);
+        c.restore();
+      } else {
+        place('ears', b => {
+          ear(b, 29, 51, 15, -.56);
+          ear(b, 110, 49, 18, .55);
+        }, 6, 23, 129, 55);
+      }
+      place('face', face, 0, 0, 153, 147);
+      c.save();
+      pivot(cub ? 97 : 64, 34, friend.crown);
+      place('crown', crown, 25, -3, 108, 55);
+      c.restore();
+    } else place('head', head, 4, 0, 156, 164);
     c.save();
     if (cub) {
       c.translate(-9, -7);
       c.scale(1.22, 1.15);
     }
-    const blink = pose?.blink !== undefined ? 1 - pose.blink
+    const blink = friend ? 1 - max(pose.blink || 0, friend.smile)
+      : pose?.blink !== undefined ? 1 - pose.blink
       : phase === 'attack' || phase === 'warn' ? 1 : min(1, Math.abs((t % 3.6) - 2.8) * 10);
     c.save();
     c.translate(0, 79);
@@ -593,7 +752,7 @@
     if (blink > 0.15) place('eyes', eyes, 19, 57, 82, 43);
     c.restore();
     c.save();
-    c.translate(0, 1.8 * (wind + strike));
+    c.translate(0, friend ? friend.brow : 1.8 * (wind + strike));
     place(focused ? 'focus' : 'brows', (b, k) => brows(b, k, focused), 20, 50, 82, 26);
     c.restore();
     const roar = strike > 0.2 || inhale > 0.35;
@@ -603,9 +762,21 @@
       place('talk' + frame, (b, k) => muzzle(b, k, false, frame / 8), 24, 84, 64, 53);
     } else place(roar ? 'roar' : 'smile', (b, k) => muzzle(b, k, roar), 24, 84, 64, 53);
     c.restore();
-    if (pose?.wave) {
+    if (friend) {
+      c.restore();
       c.save();
-      pivot(97, 153, .11 * sin(t * 13));
+      c.translate(friend.lean * .65, friend.chest * .78 + (cub ? 0 : friend.nod * .7));
+      pivot(70, 134, friend.tilt * .65 - friend.crown);
+      place('pendant', pendant, 45, 127, 49, 43);
+      c.restore();
+    }
+    if (friend ? friend.reach >= .5 : pose?.wave) {
+      c.save();
+      if (friend) {
+        const extend = 2 * friend.reach - 1;
+        c.translate(7 * extend - 3, friend.chest * .61 - 6 - 2 * extend);
+        pivot(101, 146, .66 * (1 - extend) + friend.wave * extend, .87 + .21 * extend);
+      } else pivot(97, 153, .11 * sin(t * 13));
       place('wave', wave, 84, 90, 100, 87);
       c.restore();
     }

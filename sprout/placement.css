@@ -21,4 +21,10 @@
   display:flex;align-items:center;gap:8px;flex-wrap:wrap;
 }
 .map-dock .btn{font-size:.9rem;padding:7px 14px;min-height:38px}
+/* 横屏给左下角的两个入口留一列，避开第六、七座岛。 */
+@media (orientation:landscape) {
+  .map-dock{left:1.5vw;flex-direction:column}
+  .map-dock .btn{font-size:clamp(11px,2.2vw,14px);padding-inline:.44em}
+  .map .route{left:clamp(50%,42% + 79px,58%)}
+}
 @media (max-width:480px){.pl-opts{grid-template-columns:repeat(2,minmax(0,1fr))}}

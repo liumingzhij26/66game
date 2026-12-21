@@ -1175,7 +1175,7 @@
         if (rainStrike) {
           rainStrike = false;
           options.strikeSpent?.(strike);
-          if (strike) event('burst', m, m, ball.gear, { radius: 245 });
+          if (strike) event('burst', m, m, ball.gear, { radius: 245, doubled: true });
         }
         signal(m, 'guard');
         event('hit', m, m, ball.gear, { ranged: !!ball.style });

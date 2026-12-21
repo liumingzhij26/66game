@@ -4,11 +4,11 @@
   const list = Object.freeze([
     {
       id: 'flame', name: '龙炎共鸣', badge: '🔥', color: '#ff6a33',
-      tip: '火焰变身 + 烈火/炸弹武器或龙系灵宠：火花迸裂，过首领额外 +5 金币！',
-      recipe: '火焰变身 + 烈火/炸弹武器 或 熔岩龙王/小龙王子',
+      tip: '火焰变身 + 烈火/炸弹武器或龙系/酷霸之子：火花迸裂！',
+      recipe: '火焰变身 + 烈火/炸弹武器 或 酷霸之子/熔岩龙王/小龙王子',
       match: ({ gear, form, pet }) =>
         ['fire', 'rainbow', 'super'].includes(form) &&
-        ([3, 16, 17, 18, 25, 26, 27].includes(gear) || ['rex', 'prince'].includes(pet)),
+        ([3, 16, 17, 18, 25, 26, 27].includes(gear) || ['rex', 'prince', 'jr'].includes(pet)),
     },
     {
       id: 'frost', name: '极寒领域', badge: '❄️', color: '#29bdf0',

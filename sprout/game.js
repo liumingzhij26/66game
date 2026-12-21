@@ -473,7 +473,6 @@
        ${btn('close', '知道了', 'btn gold small')}`, back, 'full-help', 'fullHelp');
   }
   function clearModal() {
-    view.classList.remove('show-quick');
     study?.tick();
     quiet();
     lesson?.destroy();
@@ -499,9 +498,8 @@
     if (!panel) returnFocus = document.activeElement;
     panel = name;
     modalBack = back;
-    view.classList.toggle('show-quick', cls === 'quick-prize');
-    view.inert = cls !== 'quick-prize';
-    layer.innerHTML = `<div class="shade${cls === 'quick-prize' ? ' quick-overlay' : ''}"><section class="sheet ${cls}" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1">${back ? round('close', 'close', '关闭') : ''}<h2>${title}</h2>${html}</section></div>`;
+    view.inert = true;
+    layer.innerHTML = `<div class="shade"><section class="sheet ${cls}" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1">${back ? round('close', 'close', '关闭') : ''}<h2>${title}</h2>${html}</section></div>`;
     const sheet = $('.sheet');
     if (['mail','stamps'].includes(name) || cls === 'number-pad') layer.firstElementChild.classList.add('post-shade');
     if (keep) sheet.style.animation = 'none';
@@ -1101,11 +1099,12 @@
     );
   }
   function pack() {
+    const pets = Pets.list(data, src);
     modal(
       '我的背包',
       `<div class="pack-top">${hero('fly')}<div><div class="row">${art('star')} ${data.stars} 颗星星</div><p>当前拖尾 · ${fxNames[data.fx]}</p></div></div>
  ${btn('armory', art('gear' + data.gear) + '我的武器　' + data.owned.length + ' / ' + items.length + '　' + art('gold') + data.gold + svg('right'), 'armory-link')}
- ${btn('spirits', petIcon() + '灵宠乐园　' + Pets.list(data, src).filter(p => p.open).length + ' / 6　' + svg('right'), 'armory-link pet-entry')}
+ ${btn('spirits', petIcon() + '灵宠乐园　' + pets.filter(p => p.open).length + ' / ' + pets.length + '　' + svg('right'), 'armory-link pet-entry')}
  <div class="fx-list">${fxNames.map((name, i) => btn('fx:' + i, `<i class="fx fx${i}"></i>${name}<span>${data.fx === i ? svg('check') : cost[i] > totalStars() ? art('star') + cost[i] : '可装备'}</span>`, 'fx-btn' + (data.fx === i ? ' chosen' : ''))).join('')}</div>
  <p class="note">累计收集 ${totalStars()} 颗星。灵宠花掉的星星也算，拖尾一直保留。</p>
  <div class="row role-picker">${btn('kid', '六六', 'btn small' + (!avatar && data.kid ? ' gold' : ''), '选择六六', `aria-pressed="${!avatar && data.kid}"`)}${btn('original', '小芽', 'btn small' + (!avatar && !data.kid ? ' gold' : ''), '选择小芽', `aria-pressed="${!avatar && !data.kid}"`)}${btn('upload', svg('upload') + '自定义角色', 'btn small' + (avatar ? ' gold' : ''))}</div>
@@ -1977,7 +1976,7 @@
     quiet();
     Pets.open(data, src, activeSpirit(), { modal, art, svg, back, save, joining, speak, quiet, btn, sync, offerRest,
       coach: (pet, backToSpirits) => openPetCoach(pet, backToSpirits),
-      sound:name=>S.play(name),
+      sound:S.play,
       audio() {
         if (data.muted) return toast('游戏已静音，在首页点喇叭打开声音');
         data.petVoice = !data.petVoice;
@@ -2079,36 +2078,11 @@
   function lastTurn() {
     return run?.boss && run.finale === true && run.wave + 1 === waveCount(run) && run.remaining === 1;
   }
-  function bossShout(doubled = false) {
-    if (!run || run.chapter || !run.qs?.length) return;
-    const bossGateIdx = run.rain?.slots?.findIndex(s => s?.special === 'boss');
-    const q = (bossGateIdx >= 0 && run.qs[bossGateIdx]) ||
-      [...run.qs].reverse().find(item => item && item.a >= 1 && item.a <= 9 && item.b >= 1 && item.b <= 9) ||
-      run.qs[0];
-    if (!q || q.a < 1 || q.a > 9 || q.b < 1 || q.b > 9) return;
-    const rhyme = L.rhyme(q.a, q.b);
-    const host = $('.field');
-    if (host) {
-      host.querySelector('.rhyme-shout')?.remove();
-      const banner = document.createElement('div');
-      banner.className = 'rhyme-shout';
-      banner.setAttribute('role', 'status');
-      banner.innerHTML = `<small>${doubled ? '双倍反击' : '必杀口诀'}</small>${rhyme}！`;
-      host.append(banner);
-      setTimeout(() => banner.remove(), data.reduced ? 900 : 1500);
-    }
-    if (!data.muted && (data.read || data.petVoice || data.chiefVoice)) {
-      narrator.say(rhyme, data.voiceStyle, () => {});
-    }
-  }
   function bossHit(remaining) {
     run.remaining = remaining;
     bossHUD();
     $('.boss-health')?.children[remaining]?.classList.add('just-hit');
-    if (!remaining) {
-      $('.battle-call').textContent = '打赢啦！';
-      bossShout(false);
-    }
+    if (!remaining) $('.battle-call').textContent = '打赢啦！';
     save();
   }
   function won() {
@@ -2136,8 +2110,9 @@
     run.remaining = bossHealth(run.n);
     run.battle.hp = 3;
     run.battle.defeated = [];
-    save();
     bossHUD();
+    // 连同本波已展示的提示一起存档，换波后立即刷新也不会再弹一次。
+    save();
     combatHUD();
     expeditionHUD();
     S.play('heal');
@@ -2400,16 +2375,9 @@
         myFinish: lastTurn,
         repaired: () => data.machines.includes(island),
         lastPath: () => data.windPaths[island],
-        strikeSpent(doubled) {
-          run.rain.strike = false;
-          if (doubled) {
-            S.play('rainPrize');
-            bossShout(true);
-            const meter = $('.boss-meter');
-            meter.classList.add('wind-double');
-            setTimeout(() => meter.classList.remove('wind-double'), 1150);
-          }
+        strikeSpent() {
           // 和这次命中一起由 bossHit 保存，避免扣掉蓄力却漏记伤害。
+          run.rain.strike = false;
         },
         controls: data.controls,
         giftStep: n === 1 && !data.levels[1] ? step => {
@@ -3036,6 +3004,9 @@
     questionPrompt(q) + (['calc', 'pattern', 'memory'].includes(q.kind) ? q.equation : '');
   function showPuzzle() {
     document.querySelectorAll('.pressed').forEach((b) => b.classList.remove('pressed'));
+    // 旧版可能存到了答对后的倒计时。奖励已经入账，直接接下一段。
+    if (run.result && run.quick && !run.buddyUp && !run.waking && run.n && !run.chapter && [0,1,3].includes(run.idx))
+      return continueAfterAnswer();
     const q = run.qs[run.idx],
       memory = q.kind === 'memory';
     $('#notice').classList.remove('show');
@@ -3122,13 +3093,6 @@
       memory = q.kind === 'memory',
       preview = memory && !hidden;
     const done = run.result;
-    if (done && run.quick && !run.buddyUp && !run.waking && run.n && run.idx !== 2 && run.idx !== 4) {
-      modal('答对啦！', '<div class="reward"><b>' + art('star') + ' +' + (run.lastPrize ?? 2) +
-        '　' + q.a + ' × ' + q.b + ' = ' + q.a * q.b + '</b>' +
-        btn('continue','继续跑 ' + svg('right'),'btn gold next') + '</div>',
-        exitPuzzle, 'quick-prize', 'puzzle');
-      return;
-    }
     const hasHint = assisted || missed;
     if (bridgeQuest()) return mainBridge();
     if (machineQuest()) return machineRoom();
@@ -3250,9 +3214,9 @@
       run.assists.push(run.idx);
     }
     const firstTry = !puzzle.assisted && !puzzle.missed;
-    run.quick = !!(firstTry && run.n && !run.chapter && run.idx !== 2 && run.idx !== 4 &&
+    const familiar = firstTry && run.n && !run.chapter && [0,1,3].includes(run.idx) &&
       (q.kind === 'calc' || q.kind === 'array') && progress(q.key).first > 0 &&
-      !machineQuest() && !bridgeQuest() && !starQuest() && !(run.n === 1 && run.idx === 1));
+      !machineQuest() && !bridgeQuest() && !starQuest() && !(run.n === 1 && run.idx === 1);
     study.tick();
     run.waking = q.key === '6x6' && !hasBuddy();
     const oldRank = buddyRank();
@@ -3289,6 +3253,7 @@
         data.buddyFacts.push(q.key);
     }
     run.buddyUp = oldRank > 0 && buddyRank() > oldRank;
+    run.quick = familiar && !run.buddyUp && !run.waking;
     if (firstTry) {
       run.first++;
       run.streak++;
@@ -3327,25 +3292,14 @@
     if (run.n && run.idx === 3 && stageOf(run.n) === 1) run.nextPower = 'rainbow';
     save();
     S.play(run.shiny || run.waking || run.buddyUp ? 'unlock' : 'correct');
+    if (run.quick) {
+      // 熟题答对后立即恢复跑道。开启自动读题时边跑边听，不等待朗读结束。
+      continueAfterAnswer();
+      if (!panel) speak(L.rhyme(q.a, q.b));
+      return;
+    }
     if (!bridgeQuest() || guided) renderPuzzle();
     if (source) window.SproutFeel.solve(source, $('.reward .equation strong'));
-    if (run.quick && $('.quick-prize')) {
-      // 仅刚刚独立完成的熟题自动接续。重载、求助、切屏和自主阅读都可停下。
-      const current = $('.quick-prize');
-      const next = current.querySelector('.next');
-      const stop = () => { clearTimeout(timer); current.classList.remove('wind-flow'); };
-      const timer = setTimeout(() => {
-        if (current.isConnected && !document.hidden && current.classList.contains('wind-flow')) forward();
-      }, data.read ? 3200 : 2000);
-      current.style.setProperty('--flow-time', data.read ? '3.2s' : '2s');
-      current.classList.add('wind-flow');
-      next.insertAdjacentHTML('beforebegin', btn('stayHere', '慢慢看', 'btn small wind-wait'));
-      current.querySelector('.wind-wait').onclick = e => {
-        e.stopPropagation();
-        stop();
-        e.currentTarget.remove();
-      };
-    }
     celebrate(run.waking || run.buddyUp ? 72 : 18);
     speak((guided ? '一起记一记。' : run.idx === 0 ? '六六，答对啦！' : '') + L.rhyme(q.a, q.b));
   }
@@ -3390,9 +3344,12 @@
     run.nextPower = run.chapter ? 'magnet' : '';
     nextSection(true);
   }
-  function forward(route = 'magnet', finale = false) {
+  function forward(route, finale) {
     if (panel !== 'puzzle' || !run.result) return;
-    if ((run.n || run.idx+1 < run.qs.length) && offerRest(() => {renderPuzzle(); forward(route,finale);})) return;
+    continueAfterAnswer(route, finale);
+  }
+  function continueAfterAnswer(route = 'magnet', finale = false) {
+    if ((run.n || run.idx+1 < run.qs.length) && offerRest(() => continueAfterAnswer(route,finale))) return;
     if (run.n && run.idx === 4) run.finale = !!(autoOn && finale);
     if (machineQuest() === 3) run.bridgeLight = true;
     delete run.machine;
@@ -3418,6 +3375,7 @@
     return remembered.at(-1)?.split('x').map(Number);
   }
   function nextSection(fromGate = false) {
+    const quick = run.quick;
     run.idx++;
     if (run.n) {
       delete run.battle.burstBonus;
@@ -3461,7 +3419,7 @@
       study.touch();
       toggleAuto(autoOn);
       if (run.crossing) return openCrossing();
-      if (fromGate) return;
+      if (fromGate || quick) return;
       if (run.streak === 3) {
         companion?.say('cheer');
         if ([37,38].includes(run.battle.gear)) return toast('连对三题！这段路多一次爆裂！');
@@ -4570,7 +4528,6 @@
     KeyJ: 'attack',
   };
   function movement(code, down) {
-    if (field && down && code === 'right' && panel === 'puzzle' && run?.result && $('.quick-prize')) forward();
     if (!field || panel || run?.lost) return;
     if (rescue) {
       if (code === 'jump' && down) rescue.jump();
@@ -4644,12 +4601,6 @@
         return;
       }
       if (e.repeat) return;
-      if (['ArrowRight','KeyD'].includes(e.code) && run.result && $('.quick-prize')) {
-        e.preventDefault();
-        forward();
-        gamePad?.keyboard(e.code,'right',true);
-        return;
-      }
       if (/^[123]$/.test(e.key)) {
         const i = Number(e.key) - 1;
         if (!run.result && bridgeQuest()) $('.bridge-quest [data-bridge="pick' + i + '"]')?.click();
@@ -4707,7 +4658,6 @@
   // All meaningful changes are saved immediately. Closing an idle tab must not overwrite newer progress.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      $('.quick-prize.wind-flow .wind-wait')?.click();
       flush();
       quiet();
       if (page === 'field' && !panel) pause();

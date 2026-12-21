@@ -179,7 +179,8 @@
       x = 0,
       y = 0,
       angle = 0,
-      limbs = null;
+      limbs = null,
+      pump = 0;
     const strike = attackPose({hero:p, ...options});
 
     if (fall > 0) {
@@ -193,6 +194,21 @@
         }
         angle = -fall * 0.73;
       }
+    } else if (options.cheering) {
+      // 蓄力与落地共用触地帧。挥拳在跳到最高点之前完成，落地后再收势。
+      const age = options.cheerAge || 0, end = options.cheerDuration || .55;
+      const air = unit((age - .06) / (end - .06));
+      if (!reduced && boy && art.actland && (age < .06 || age >= end)) {
+        pose = 'actland';
+        angle = .045 * sin(PI * unit((age - end) / .1));
+      } else {
+        pose = art.jump ? 'jump' : 'idle';
+        if (!reduced) {
+          y = -4 * 56 * air * (1 - air);
+          angle = -.075 * sin(PI * air);
+          if (boy && pose === 'jump') pump = .65 - .74 * ease(air / .34) + .42 * ease((air - .56) / .44);
+        }
+      }
     } else if (hurt > 0.28) {
       pose = boy ? 'actouch' : 'jump';
       if (!reduced) {
@@ -201,7 +217,7 @@
         y = -13 * recoil;
         angle = -0.1 * recoil;
       }
-    } else if (boy && art.actstep2 && art.actstep4 && !reduced && !options.cheering && window.SproutTransform &&
+    } else if (boy && art.actstep2 && art.actstep4 && !reduced && window.SproutTransform &&
       (strike || moving || (!p.on && !gliding) || p.bounce > 0 || p.turn > 0)) {
       limbs = stride(p, options, cycle, strike);
       pose = !p.on && !strike && p.dy > -490 && p.dy < 305 ? 'jump' : 'actstep1';
@@ -267,7 +283,7 @@
     ctx.scale(p.dir * (limbs?.pivot || 1), 1);
     if (angle) ctx.rotate(angle);
     if (window.SproutTransform)
-      window.SproutTransform.draw(ctx, { art, sprite, left, top, width, height, pose, boy: !!boy, p, limbs, ...options });
+      window.SproutTransform.draw(ctx, { art, sprite, left, top, width, height, pose, boy: !!boy, p, limbs, pump, ...options });
     else ctx.drawImage(sprite, left, top, width, height);
     ctx.restore();
   }

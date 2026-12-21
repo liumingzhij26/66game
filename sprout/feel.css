@@ -40,8 +40,8 @@
 }
 .screen.field, .screen.book, .screen.map {animation:field-arrive .17s ease-out}
 .shade.new-panel {animation:field-arrive .14s ease-out}
-.shade.new-panel > .sheet:not(.quick-prize) {animation:none}
-.shade.new-panel > .sheet:not(.quick-prize) > h2 {animation:sheet-arrive .21s cubic-bezier(.19,.78,.25,1)}
+.shade.new-panel > .sheet {animation:none}
+.shade.new-panel > .sheet > h2 {animation:sheet-arrive .21s cubic-bezier(.19,.78,.25,1)}
 .home .home-nav {animation:field-arrive .24s ease-out}
 .home-nav button:active .icon {rotate:5deg;scale:.91}
 .home-nav button .icon {transition:scale .15s ease-out, rotate .18s ease-out}
@@ -53,7 +53,7 @@
 .control-bar .move .pressed svg {animation:lift-icon .16s ease-out}
 .control-bar .hold.pressed {transition-duration:38ms}
 .sheet .choice.wobble {animation:easy-retry .24s ease-out}
-.quiz .hint-area p, .quick-prize .reward b, .quiz.correct .reward h3,
+.quiz .hint-area p, .quiz.correct .reward h3,
 .pack .pack-top p, .forge .forge-desc strong, .spirits .spirit-caption h3,
 .book-content > .learn .visual p {animation:settle-hit .19s ease-out}
 .quiz.correct .reward .prize img, .fx-btn.chosen i, .forge-step[aria-pressed=true] img,

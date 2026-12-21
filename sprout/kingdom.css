@@ -329,6 +329,10 @@
   .orbit-stop { height:7.8em; margin-top:-3.9em }
   .orbit-trip { padding:.25em 0 .36em }
   .orbit-detail { height:100% }
+  /* 可先遣试玩时，为解锁进度和试玩按钮留足高度。 */
+  .orbit-preview .orbit-detail:has(.orbit-go) { grid-template-rows:35% 65% }
+  .orbit-preview .orbit-trip .orbit-go { width:91%; padding-inline:.22em; gap:.22em }
+  .orbit-preview .orbit-unlock strong { text-wrap:balance }
 }
 /* 让短提示避开暂停、变身和星光魔法。 */
 @media (orientation: landscape) {

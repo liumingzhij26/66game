@@ -88,11 +88,14 @@ async function play(browser) {
   assert.match(await page.locator('.kingdom').innerText(),/9\s*×\s*19/);
   assert.equal(await page.locator('.kingdom-seal').innerText(),'未解锁');
   assert.equal(await page.locator('.orbit-unlock progress').getAttribute('value'),'26');
-  assert.match(await page.locator('.orbit-unlock').innerText(),/再过 1 关/);
+  assert.match(await page.locator('.orbit-unlock').innerText(),/已解锁星狮先遣体验/);
+  assert.equal(await page.locator('[data-do="vanguard:10"]').count(),1);
   assert.equal(await page.locator(gatedActions).count(),0);
   for (let b=10; b<=19; b++) {
     await hit('selectStar:' + b);
     assert.equal(await page.locator(preview + ' .orbit-stop[aria-pressed=true]').getAttribute('data-do'),'selectStar:' + b);
+    assert.equal(await page.locator('[data-do^="vanguard:"]').count(),b <= 14 ? 1 : 0);
+    if (b > 14) assert.match(await page.locator('.orbit-unlock').innerText(),/再过 1 关/);
     assert.equal(await page.locator(gatedActions).count(),0,'预览 ×' + b + ' 不能提前开放进阶玩法');
   }
   assert.equal(await page.locator('.orbit-trip h2').innerText(),'日耀王座');

@@ -111,7 +111,7 @@ button {
 :where(.sheet, .handbook, .weak-list, .result) button {
   touch-action: pan-y;
 }
-.sheet:is(.forge,.machine-panel,.practice-yard,.dojo,.quest-panel,.vault,.quick-prize) button {
+.sheet:is(.forge,.machine-panel,.practice-yard,.dojo,.quest-panel,.vault) button {
   touch-action: none;
 }
 button:focus-visible {
@@ -5459,6 +5459,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         breeze(now, 0.48, 0.24, 0.55);
         chime([74, 79], 0.056, 0.23, 0.094, 'felt', 0.05);
         break;
+      case 'bossDouble':
+        // 两道金环相隔约一拍，第二声高八度。
+        pop(59, 43, .12, .16);
+        chime([72, 84], .075, .24, .14);
+        break;
+      case 'finishHit':
+        note(effects, 'bass', 58, now, .21, .25, 33, .004);
+        pop(64, 39, .116, .17);
+        breeze(now + .045, 1.65, .39, .48);
+        break;
+      case 'bossCoins':
+        chime([76, 79, 84, 88], .052, .24, .125);
+        pop(67, 79, .19, .086);
+        break;
       case 'rainPrize':
         chime([72, 76, 79, 84, 88], .075, .44, .14);
         pop(64, 81, .28, .09);
@@ -5473,6 +5487,40 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       case 'guarded':
         pop(55, 74, 0.13, 0.15);
         chime([74, 86], 0.035, 0.4, 0.11);
+        break;
+      case 'petHigh':
+        // 触掌声短而轻，给第一句对白让位。龙王的第二拍对准大脚落地。
+        switch (event?.id) {
+          case 'prince':
+            pop(69, 81, .105, .14);
+            pop(76, 88, .13, .12, .096);
+            break;
+          case 'jr':
+            breeze(now, 1.3, .32, .36);
+            pop(66, 51, .12, .13);
+            pop(62, 76, .16, .1, .13);
+            break;
+          case 'rex':
+            pop(58, 40, .21, .16);
+            note(effects, 'bass', 52, now + .47, .23, .21, 34, .005);
+            breeze(now + .47, .79, .21, .32);
+            break;
+          case 'drake':
+            chime([86, 93, 98], .074, .54, .097);
+            break;
+          case 'griffin':
+            breeze(now, .41, 2.2, .49);
+            breeze(now + .19, 1.54, .47, .36);
+            note(effects, 'flute', 77, now + .04, .18, .067, 86, .04);
+            break;
+          case 'king':
+            chime([50, 57, 62], .046, .43, .135, 'felt');
+            break;
+          case 'cub':
+            pop(72, 63, .088, .12);
+            chime([88, 95], .14, .29, .089, 'mallet', .068);
+            break;
+        }
         break;
       case 'spark':
         breeze(now, 0.3, 1.1, 0.45);

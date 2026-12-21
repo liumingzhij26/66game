@@ -30,8 +30,7 @@
     super: ['#77330e', '#be2439', '#ffc113', '#fffacf', '#ffb11c'],
   };
   const prism = ['#ff487e', '#ff9835', '#ffed45', '#36df9c', '#44caff', '#9959ed'];
-  const cache = new WeakMap(),
-    cheers = new WeakMap();
+  const cache = new WeakMap();
   const clamp = (x) => min(1, max(0, x));
 
   function ramp(c, x, y, y2, colors, x2 = x) {
@@ -731,9 +730,29 @@
     arm(c,fist,-10,-65,-7 - wave * 25 - 10 * open,
       -48 + 9 * wave - 9 * wave * wave - 4 * open + bend * .5,true,P);
   }
+  // 沿跳跃原画的袖口分开前臂，先绕肘挥拳，再用衣袖盖住接缝。
+  function fistPump(c, sprite, { left, top, width, height, pump }) {
+    c.save();
+    c.translate(left, top);
+    c.scale(width / 383, height / 452);
+    c.save();
+    c.translate(327, 146);
+    c.rotate(pump);
+    c.translate(-327, -146);
+    oval(c, 327, 144, 17, 17, '#ffbb82', '#230f12', 4);
+    poly(c, [309,47, 383,47, 383,151, 346,151, 309,133]);
+    c.clip();
+    c.drawImage(sprite, 0, 0);
+    c.restore();
+    poly(c, [309,47, 383,47, 383,163, 349,163, 337,150, 322,141, 309,136]);
+    c.rect(0, 0, 383, 452);
+    c.clip('evenodd');
+    c.drawImage(sprite, 0, 0);
+    c.restore();
+  }
   function draw(c, opt) {
     let { sprite, left, top, width, height, pose } = opt;
-    const { boy, p, art, form = '', shield = false, reduced = false, cheering = false, arena = false } = opt;
+    const { boy, p, form = '', shield = false, reduced = false, cheering = false, arena = false } = opt;
     const P = Object.hasOwn(palette, form) ? palette[form] : null,
       t = reduced ? 0 : opt.time || 0;
     const hat = ['ring', 'cap', 'crown'].includes(opt.hat) ? opt.hat : '';
@@ -745,19 +764,6 @@
     c.save();
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    if (cheering) {
-      if (!cheers.has(c)) cheers.set(c, t);
-      const progress = clamp((t - cheers.get(c)) / (opt.cheerDuration || 0.73));
-      if (!reduced) c.translate(0, -53 * sin(PI * progress));
-      if (boy && art?.jump) {
-        sprite = art.jump;
-        pose = 'jump';
-        left = -213 * 0.328;
-        top = -446 * 0.328;
-        width = sprite.width * 0.328;
-        height = sprite.height * 0.328;
-      }
-    } else cheers.delete(c);
     const [hx, hy, angle, cx, cy] = rig[pose] || rig.idle;
     if (P) {
       glow(c, 0, -82, 101, P[2]);
@@ -783,6 +789,7 @@
         if (P) sprite = dye(sprite, form, P);
       }
       if (opt.limbs) articulated(c, sprite, opt, P);
+      else if (opt.pump) fistPump(c, sprite, opt);
       else c.drawImage(sprite, left, top, width, height);
       if (boy) {
         if (waiting > 1) idleFace(c, waiting, seat > 0.85 ? 1 : yawn);

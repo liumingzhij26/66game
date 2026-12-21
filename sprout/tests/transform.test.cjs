@@ -88,7 +88,7 @@ test('七种变身和三种秘境头饰适配多帧跑跳、待机、小芽与�
       frame(opts, { idle: 7 });
       frame(opts, { idle: 15 });
       frame(opts, { on: false, dy: -354 });
-      frame({ ...opts, cheering: true });
+      for (const cheerAge of [0, .11, .27, .56]) frame({ ...opts, cheering: true, cheerAge });
       frame({ ...opts, hurt: 1 });
       frame({ ...opts, attack: 1 });
       frame({ ...opts, kid: false });

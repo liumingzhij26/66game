@@ -32,7 +32,13 @@ window.SproutCompanions = (() => {
   const text = (id,key) => lines[id]?.[key] || lines.common[key];
   function play(data,id,key) {
     if (!valid(id) || !data.petVoice || data.muted || document.hidden || window.SproutNarrator.busy()) return;
-    voice.play(id,key);
+    if (window.SproutPetVoices?.clips?.[id + '.' + key] || window.SproutJrVoices?.clips?.[id + '.' + key] ||
+        window.SproutPetVoices?.clips?.['common.' + key]) {
+      voice.play(id,key);
+    } else {
+      const phrase = text(id, key);
+      if (phrase) window.SproutNarrator.say(phrase, 'bright', () => {});
+    }
   }
   // 只有在人与伙伴互动或自然的停顿处开口。单句不排队，不能等到下一道题才说上一句。
   function follow(root,{ active, data, ready, touch }) {
@@ -132,6 +138,8 @@ window.SproutCompanions = (() => {
       }
       return {bonded, mood:bubble.hidden ? 'idle' : call === 'star' || call === 'cheer' ? 'cheer' : 'talk',
         mouth:bubble.hidden ? 0 : voice.mouth(who),
+        action:bubble.hidden ? '' : call,
+        accent:bubble.hidden ? 0 : voice.accent(who),
         age:bubble.hidden ? 9 : (now-begin)/1000};
     }
     return {

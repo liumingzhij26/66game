@@ -4,14 +4,17 @@
   function list(data, src) {
     const levels = data.levels || {};
     const cleared = data.kingdom?.cleared || 0;
+    // 卡片可以在条件与关卡号之间换行。食堂与无障碍标签仍用完整句子。
+    const requirement = (rule, goal) => ({ rule, goal, how: rule + (rule === '通关' ? '' : ' ') + goal });
     const guardian = (id, name, n) => ({
-      id, name, src: src(id), open: levels[n] > 0, how: '通关第 ' + n + ' 关',
+      id, name, src: src(id), open: levels[n] > 0, ...requirement('通关','第 ' + n + ' 关'),
     });
     const royal = (id, name, n) => ({
-      id, name, get src() { return window.SproutRoyals.icon(id); }, open: cleared >= n - 9, how: '通关进阶 ×' + n,
+      id, name, get src() { return window.SproutRoyals.icon(id); }, open: cleared >= n - 9, ...requirement('通关进阶','×' + n),
     });
     return [
       { id: 'prince', name: '小龙王子', src: window.SpiritArt.prince(), open: true, how: '初始免费' },
+      { id: 'jr', name: '酷霸之子', src: src('jr'), open: true, how: '初始免费' },
       guardian('rex', '熔岩龙王', 1),
       // 保留旧角色标识，让天凤沿用玩家的随行选择、默契和故事记录。
       guardian('drake', '寒冰天凤', 2),
@@ -38,10 +41,10 @@
     const portrait = (p, cls) => '<img src="' + p.src + '" alt="" class="' + cls + '" draggable="false">';
     const tiles = pets.map(p => {
       const here = p === active;
-      const label = here ? '陪伴中' : p.open ? '带上我' : p.how;
+      const label = here ? '陪伴中' : p.open ? '带上我' : '<b>'+p.rule+'</b><b>'+p.goal+'</b>';
       const badge = here ? svg('check') : p.open ? '' : svg('lock');
       return '<button type="button" class="spirit-tile" data-spirit="' + p.id + '" ' +
-        (p.open ? 'aria-pressed="' + here + '"' : 'disabled') + '>' +
+        (p.open ? 'aria-pressed="' + here + '"' : 'disabled aria-label="'+p.name+'，'+p.how+'解锁"') + '>' +
         portrait(p, 'spirit-face') + (p.open ? cafe.badge(data,p.id) : '') + '<strong>' + p.name + '</strong>' +
         '<span>' + badge + label + '</span></button>';
     }).join('');
@@ -120,7 +123,8 @@
       friends.remember(data,id,task,reply);
       updateBond();
       if (n < friends.count(m())) {
-        sound(n === 3 ? 'unlock' : 'starlight');
+        if (n === 3) sound('unlock');
+        else if (task !== 'high') sound('starlight');
         if (!data.reduced) bond.querySelectorAll('img')[n].animate?.(
           [{transform:'scale(.45)'},{transform:'scale(1.55)'},{transform:'none'}],{duration:470});
       }
@@ -131,6 +135,10 @@
       mood = pose;
       since = performance.now();
       find('.pet-bubble span').textContent = friends.text(id,key);
+      friends.play(data,id,key);
+    }
+    function repeat() {
+      since = performance.now();
       friends.play(data,id,key);
     }
     function sparks(kind) {
@@ -168,7 +176,7 @@
       mark('high');
       speak('high','cheer');
       sparks('star');
-      sound('spark');
+      sound('petHigh',{id});
     }
     function ask(second) {
       controls();
@@ -230,7 +238,7 @@
             open(data, src, currentId, { ...options, joining:false });
             document.querySelector('[data-play='+action+']')?.focus({preventScroll:true});
           }, action==='invite' && (orchard?'orchard':'meal'));
-        case 'pet': if (waiting) high(); else if (!replies.hidden) friends.play(data,id,key); else pat(); break;
+        case 'pet': if (waiting) high(); else if (!replies.hidden) repeat(); else pat(); break;
         case 'pat': pat(); break;
         case 'high':
           if (waiting) return high();
@@ -245,10 +253,10 @@
           controls(); speak('greet','greet');
           (fromDiary ? bond : find('[data-play=chat]')).focus({preventScroll:true});
           break;
-        case 'repeat': friends.play(data,id,key); break;
+        case 'repeat': repeat(); break;
         case 'voice':
           audio(); volume();
-          if (enabled() && record.hidden) friends.play(data,id,key);
+          if (enabled() && record.hidden) repeat();
           break;
       }
       if (fromDiary && action==='pat') find('[data-play=pat]').focus({preventScroll:true});
@@ -293,23 +301,31 @@
     const canvas = sprite.querySelector('canvas');
     const ctx = canvas.getContext('2d');
     const img = new Image();
+    // 根据各自的脚底、翅尖和王冠留出表演空间，缩放后仍踩在云上。
+    const [width,center] = {
+      prince:[326,225], jr:[344,225], rex:[348,219], drake:[348,215],
+      griffin:[366,215], king:[362,222], cub:[362,222],
+    }[id];
     img.onload = () => {
       let last = -1e4;
+      const start = performance.now();
       function frame(now) {
         if (!canvas.isConnected) return;
         requestAnimationFrame(frame);
         if (now-last < (data.reduced ? 140 : 1000/40) || document.hidden) return;
         last = now;
-        const time = now/1000, age = (now-since)/1000;
-        const pose = waiting?'high':age < 1.1 ? mood : voice.playing() ? 'talk' : 'idle';
-        const jump = data.reduced || age> .65 ? 0 : Math.max(0,Math.sin(age/.65*Math.PI));
-        const bounce = mood==='cheer' ? -24 : mood==='pat' ? 11 : -9;
+        const age = Math.max(0,(now-since)/1000);
         ctx.setTransform(1,0,0,1,0,0);
         ctx.clearRect(0,0,480,420);
-        ctx.translate(240,218 + (data.reduced ? 0 : Math.sin(time*3)*5.5) + bounce*jump);
-        if (!data.reduced) ctx.rotate(lean*.09 + jump * (mood==='pat'?.09:-.05));
-        window.SproutPetFace.draw(ctx,img,id,Math.min(423,351*img.width/img.height),
-          {mouth:voice.mouth(),time,mood:pose,reduced:data.reduced});
+        const pivot = id === 'jr' ? 220 : 240;
+        ctx.translate(pivot,382);
+        if (!data.reduced) ctx.rotate(lean*.105);
+        ctx.translate(240-pivot,center-382);
+        window.SproutPetFace.draw(ctx,img,id,width,{
+          time:(now-start)/1000, age, action:key, reduced:data.reduced,
+          mood:waiting ? 'high' : age<1.5 ? mood : voice.playing(id) ? 'talk' : 'idle',
+          mouth:voice.mouth(id), accent:voice.accent(id),
+        });
       }
       frame(performance.now());
     };

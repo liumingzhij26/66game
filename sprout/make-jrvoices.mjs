@@ -1,4 +1,4 @@
-// node sprout/make-jrvoices.mjs "$BASE" (--reading | --answers)
+// node sprout/make-jrvoices.mjs "$BASE" [--reading | --answers]
 // 使用本机 mlx-community/Qwen3-TTS-12Hz-0.6B-Base-4bit、Python 环境见 README 的配音章节。
 // 取游戏内原创合成声作临时样声。新台词全部在本机合成，最终包与首领、其他灵宠独立。
 import { execFileSync } from 'node:child_process';
@@ -10,7 +10,6 @@ import { runInNewContext } from 'node:vm';
 
 const base = process.argv[2] || process.env.BASE;
 const narration = process.argv.filter(arg => arg === '--reading' || arg === '--answers');
-if (!narration.length) throw Error('请选择 --reading 或 --answers');
 if (!base) throw Error('请指定本机 Qwen3-TTS Base 模型目录');
 const target = path => fileURLToPath(new URL(path, import.meta.url));
 const host = { window: {} };
@@ -37,7 +36,7 @@ try {
     ...narration,
   ], { stdio: 'inherit' });
   execFileSync(process.execPath, [
-    target('make-mandarin.mjs'), join(dir, 'raw'), '--jr', ...narration,
+    target(narration.length ? 'make-mandarin.mjs' : 'make-petvoices.mjs'), join(dir, 'raw'), '--jr', ...narration,
   ], { stdio: 'inherit' });
 } finally {
   await rm(dir, { recursive: true, force: true });

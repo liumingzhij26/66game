@@ -136,8 +136,10 @@ async function test(page) {
       assert.equal(cp.coins.length, (i + 1) * 5);
       assert.equal(new Set(cp.coins).size, cp.coins.length);
       const q = cp.qs[i];
+      const familiar = i === 0 && (await read()).facts[q.key]?.first > 0;
       await click('answer:' + q.options.indexOf(q.answer));
-      await click('continue');
+      if (familiar) assert.equal((await checkpoint()).idx,1,'重玩首箱答对直接续跑');
+      else await click('continue');
       if (retryFirstChest && i === 0) {
         const first = await read();
         assert.equal(first.facts[q.key].total, 1);
@@ -154,7 +156,7 @@ async function test(page) {
         const again = await read();
         assert.equal(again.stars, before.stars, '重答同一宝箱不能重复获得星星');
         assert.deepEqual(again.facts, first.facts, '重答同一宝箱不能重复计算口诀熟练度');
-        await click('continue');
+        assert.equal(again.checkpoint.idx,1,'已领奖的熟题也应直接回到跑道');
         console.log('通过本关重来后的宝箱奖励和口诀熟练度去重');
       }
     }

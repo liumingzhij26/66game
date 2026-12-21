@@ -6,8 +6,10 @@
 .sheet.spirits {
   width:56em;
   max-width:min(95vw,calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 1em));
+  max-height:94vh;
   max-height:94dvh;
   padding:.86em 1.18em .9em;
+  font-size:min(1.69vw,2.94vh,24px);
   font-size:min(1.69vw,2.94dvh,24px);
   gap:.88em;
   color:#173b6a;
@@ -192,11 +194,13 @@
 .spirit-heading span { color: #026d78; font-size: .91em }
 .spirit-tiles {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .86em .76em;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .76em .62em;
 }
 .spirit-tile {
   display: grid;
+  min-width: 0;
+  container-type: inline-size;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 5.3em 1.59em 1.86em;
   justify-items: center;
@@ -239,7 +243,22 @@
   box-shadow: inset 0 0 0 .08em #c6d9ea, 0 .18em #9ab3ca, 0 .24em .47em #253f7922;
 }
 .spirit-tile:disabled:not([aria-pressed]) .spirit-face { filter: saturate(.62) drop-shadow(0 .14em .07em #14205140) }
-.spirit-tile:disabled:not([aria-pressed]) span { color: #445d79; background: none; font-size: .91em; padding: 0; box-shadow: none }
+/* 小卡片和没有容器查询的浏览器默认排两行。锁留在关卡号旁，不盖住头像。 */
+.spirit-tile:disabled span {
+  display:grid;grid-template-columns:auto auto;
+  color:#445d79;background:none;box-shadow:none;
+  padding:0;gap:0 .15em;line-height:1.04;
+  font-size:.81em;font-size:min(.84em,18cqi);
+}
+.spirit-tile:disabled svg {flex:none;justify-self:end}
+.spirit-tile:disabled b {font-weight:inherit}
+.spirit-tile:disabled b:first-of-type {grid-area:1/1/2/3;text-align:center}
+.spirit-tile:disabled b:last-of-type {justify-self:start}
+@container (min-width:96px) {
+  .spirit-tile:disabled span {
+    display:flex;gap:.16em;font-size:min(.85em,12.3cqi);
+  }
+}
 .spirits .spirit-note {
   color: #1d526f;
   font-size: 1.04em;
@@ -251,9 +270,12 @@
 .spirit-note span { white-space: nowrap }
 
 @media (orientation:portrait) {
-  .sheet.spirits {width:24em;padding:1.1em .65em .9em;gap:.85em;font-size:min(3.94vw,2.06dvh,25px)}
+  .sheet.spirits {
+    width:24em;padding:1.1em .65em .9em;gap:.72em;
+    font-size:min(3.94vw,1.97vh,25px);font-size:min(3.94vw,1.97dvh,25px)
+  }
   .sheet.spirits > h2 {font-size:1.49em}
-  .sheet.spirits > .round {top:.73em;right:.69em}
+  .sheet.spirits > .round {top:min(.73em,calc(2.1em - 18px));right:.69em}
   .pet-volume {font-size:.88em;top:1em;left:.85em;padding:.24em .4em;gap:.15em;min-height:2.65em}
   .spirit-body {grid-template-columns:minmax(0,1fr);gap:.97em}
   .spirit-stage {height:14.36em;padding:.65em .5em .74em;grid-template-rows:2em 2em 1fr 2.8em;grid-template-columns:47fr 53fr}
@@ -270,10 +292,8 @@
   .spirit-tiles {gap:.69em .39em}
   .spirit-tile {grid-template-rows:4.58em 1.58em 1.75em;padding-inline:0}
   .spirit-tile strong {font-size:1.13em}
-  .spirit-tile:disabled:not([aria-pressed]) span {font-size:.83em;gap:.04em}
   .spirit-face {width:95%}
   .spirits .spirit-note {font-size:.98em}
-  .spirit-note span {display:block}
   .pet-record {padding:.42em;gap:.83em}
   .pet-record div {grid-template-columns:1fr 1fr;gap:.54em}
   .pet-record div button {padding:.79em .3em;font-size:.92em}
@@ -282,14 +302,10 @@
   .paw-target {right:0;top:41%;width:3.8em}
 }
 @media (orientation:landscape) and (max-height:460px) {
-  .sheet.spirits {max-height:96dvh;padding-bottom:.72em}
+  .sheet.spirits {max-height:96vh;max-height:96dvh;padding-bottom:.72em}
   .sheet.spirits > h2 {min-height:24px}
   .sheet.spirits > .round {top:.33em}
-  /* 短横屏上把休息和出战放在关闭键左边，避免上下两个按钮共用一块触区。 */
-  .spirit-heading button {
-    position:absolute;right:calc(44px + .77em);top:.42em;
-    font-size:max(11px,.95em);min-height:max(28px,2.3em);white-space:nowrap;
-  }
+  .spirit-heading button {font-size:max(11px,.95em)}
   .spirit-heading button::before, .pet-volume::before {content:'';position:absolute;inset:-3px}
   .pet-volume {top:.34em;font-size:max(11px,1.12em);min-height:max(28px,2.15em)}
   .spirit-stage {grid-template-rows:max(21px,1.94em) minmax(0,1fr) max(28px,3.38em) max(27px,2.85em)}
@@ -297,7 +313,6 @@
   .pet-bubble {font-size:1.15em;padding:.24em .54em}
   .pet-actions button,.pet-replies button {font-size:1.12em}
   .spirit-caption h3 {font-size:1.43em}
-  .spirit-tile:disabled:not([aria-pressed]) span {font-size:1em}
   .spirits .spirit-note {font-size:1.1em}
   /* 随行灵宠优先于方向键外围的透明补边，实际按键和工具仍优先于灵宠。 */
   .field .pet-target, .field .control-bar :is(.hold,.guide),
@@ -346,8 +361,11 @@
 .spirit-footer [data-play=cafe] svg:first-child {width:1.8em;height:1.8em}
 .spirit-footer [data-play=cafe] svg:last-child {width:1em;height:1em}
 @media (orientation:portrait) {
+  /* 说明或用餐邀请独占一行，两个入口并排，避免挤出屏幕。 */
+  .spirit-footer {flex-wrap:wrap;gap:.3em .6em;justify-content:center}
+  .spirit-footer > :first-child {flex-basis:100%}
   .spirits .spirit-footer .spirit-note {font-size:.88em}
-  .spirit-footer [data-play=cafe] {gap:.12em;min-height:2.84em}
+  .spirit-footer :is([data-play=coach],[data-play=cafe]) {flex:1;gap:.12em;min-height:2.84em}
 }
 @media (orientation:landscape) {
   .sheet.spirits {gap:.62em}
@@ -388,12 +406,14 @@
 }
 @media (orientation:landscape) and (max-height:520px) {
   .sheet.spirits {
-    width:min(96vw,75em);height:95dvh;max-height:95dvh;display:grid;
+    width:min(96vw,75em);height:95vh;max-height:95vh;height:95dvh;max-height:95dvh;display:grid;
     grid-template-columns:43fr 55fr;grid-template-rows:40px minmax(0,1fr) 44px;
     padding:2px 1em .83em;gap:.5em .94em;
   }
   .sheet.spirits > h2 {grid-area:1/1/2/-1;justify-self:center;font-size:max(15px,1.8em)}
   .sheet.spirits .pet-volume,.sheet.spirits .spirit-heading button {top:4px;min-height:34px}
+  /* 下方伙伴标题收起时，把休息和出战放到关闭键左边。 */
+  .spirit-heading button {position:absolute;right:calc(44px + .77em);white-space:nowrap}
   .sheet.spirits > .round {top:3px}
   .spirit-body {display:contents}
   .spirit-stage {
@@ -413,19 +433,49 @@
   .spirit-footer {grid-area:3/2/-1/3;justify-content:center}
   .spirits .spirit-footer button {min-height:44px;font-size:max(11px,1.08em)}
   .spirit-footer [data-play=cafe]::after {display:none}
-  .spirit-footer [data-play=invite] {font-size:max(10px,1em)}
+  .spirits .spirit-footer [data-play=invite] {font-size:max(10px,.95em)}
   .spirit-footer .spirit-note {font-size:max(10px,1.06em);line-height:1.28}
   .spirit-note span {display:block}
   .spirit-host {display:none}
+}
+@media (orientation:landscape) and (max-width:600px) {
+  /* 窄横屏优先给舞台和互动按钮留宽度，保留费用说明中的星星。 */
+  .spirit-footer button :is(img,svg) {display:none}
+  .spirit-footer button[data-play] {padding-inline:.35em}
+  .spirit-footer .spirit-note span {white-space:normal}
 }
 @media (orientation:landscape) and (max-height:310px) {
   .spirit-tile {grid-template-rows:minmax(0,1fr) 1.52em;padding:.1em 0 .2em}
   .spirit-tile span:not(.cf-badge) {display:none}
   .spirit-tile:disabled:not([aria-pressed]) strong {display:none}
-  .spirit-tile:disabled:not([aria-pressed]) span {display:flex;font-size:1.06em}
+  .spirit-tile:disabled:not([aria-pressed]) span {
+    display:flex;gap:.13em;
+    font-size:min(.85em,1.6vw);font-size:min(1.06em,14cqi);
+  }
+  .spirit-tile:disabled svg {
+    position:absolute;left:.27em;top:.27em;
+    width:1.3em;height:1.3em;padding:.16em;
+    background:#f5fbff;border-radius:50%;
+  }
   .pet-bubble {margin-bottom:.16em}
   .spirit-caption h3 {font-size:1.66em}
   .spirit-footer [data-play=invite] svg {display:none}
   .spirit-footer [data-play=invite] {padding:.12em .36em}
   .pet-actions :is(svg,img.icon) {width:1.11em;height:1.11em}
+}
+@media (orientation:landscape) and (max-width:460px) {
+  /* 极窄分屏时把费用说明移到两个入口上方，避免挤占锁定提示。 */
+  .sheet.spirits {grid-template-rows:40px minmax(0,1fr) 64px}
+  .spirit-footer {display:grid;grid-template-columns:1fr 1fr;gap:3px;align-content:end}
+  .spirit-footer > :first-child {grid-column:1/-1}
+  .spirit-footer .spirit-note span {display:inline}
+  .spirits .spirit-footer button {min-height:31px;font-size:10px}
+  .pet-actions :is(img.icon,svg),.pet-bond b {display:none}
+  .pet-actions button,.pet-replies button,.pet-bubble {font-size:min(10px,2.9vw)}
+  .pet-replies {grid-template-columns:1fr 1fr 25px}
+  .pet-bubble {margin-bottom:.16em;padding-inline:.25em}
+  .pet-bubble span {text-wrap:balance}
+  .spirit-caption h3 {white-space:nowrap;font-size:2.95vw}
+  .spirit-tile strong {white-space:nowrap;font-size:min(1.14em,2.45vw)}
+  .spirit-tile[aria-pressed] span:not(.cf-badge) {font-size:min(1em,2.35vw)}
 }

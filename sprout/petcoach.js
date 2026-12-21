@@ -1,7 +1,7 @@
 // 灵宠算错啦！六六当小老师：先找错修星阵，再告诉伙伴正确答案。教题记录独立于九九表成绩。
 (() => {
   'use strict';
-  const petIds = ['prince', 'rex', 'drake', 'griffin', 'king', 'cub'];
+  const petIds = ['prince', 'jr', 'rex', 'drake', 'griffin', 'king', 'cub'];
   const titles = ['耐心小老师', '金牌小老师', '星光大导师'];
   const rank = n => !n ? 0 : n < 3 ? 1 : n < 6 ? 2 : 3;
   const starters = [[3, 4], [4, 6], [3, 5], [4, 7], [5, 6], [6, 7], [6, 8], [7, 8]];
@@ -187,9 +187,10 @@
             save();
             tip = q.explain;
             sound('unlock');
-            window.SproutCompanions?.play(data, pet.id, 'cheer');
-            speak?.(`答对啦！${rhyme}！`);
             draw();
+            // 重画面板会停止上一句。先切换画面，再让口诀或伙伴单独发声。
+            if (data.read) speak?.(`答对啦！${rhyme}！`);
+            else window.SproutCompanions?.play(data, pet.id, 'cheer');
           } else {
             sound('retry');
             tip = val === q.wrongAnswer

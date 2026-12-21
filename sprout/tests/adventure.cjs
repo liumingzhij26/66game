@@ -172,10 +172,17 @@ async function play(page) {
         await resume('.br-crossed [data-do="continue"]');
         assert.equal(await page.locator('.br-crossed .lit').count(),12);
       } else await click('answer:' + q.options.indexOf(q.answer));
-      assert.equal(await page.locator(bridge ? '.br-crossed' : '.reward').count(), 1);
       const scored = await save();
       assert.equal(scored.stars, state.stars + 2);
       assert.equal(scored.checkpoint.earned, 7 * (i + 1) + (gates - previous) * 3);
+      if (scored.checkpoint.idx === i + 1) {
+        assert.ok([0,1,3].includes(i) && ['calc','array'].includes(q.kind) && state.facts[q.key]?.first>0,
+          '只允许已独立答对过的普通题直接回到跑道');
+        assert.equal(scored.checkpoint.atGate,false);
+        assert.equal(await page.locator('#layer .sheet, #view[inert]').count(),0);
+        continue;
+      }
+      assert.equal(await page.locator(bridge ? '.br-crossed' : '.reward').count(), 1);
       if (n === 3 && i === 4) await resume('.reward');
       const fly = i === 2 && n % 2 === 0;
       await click(fly ? 'cloudPath' : 'continue');

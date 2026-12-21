@@ -58,14 +58,19 @@ async function verify(browser) {
   await ready();
   for (let i=0;i<5;i++) {
     await tick('.problem');
-    const cp=(await saved()).checkpoint;
+    const before=await saved(),cp=before.checkpoint;
     assert.equal(cp.idx,i);
     const q=cp.qs[i];
     await hit('answer:'+q.options.indexOf(q.answer));
     if(i===0) {
-      assert.equal(await p.locator('.wind-flow').count(),1);
-      await p.waitForFunction(()=>JSON.parse(localStorage.getItem('starseed.v1')).checkpoint.idx===1,null,{polling:35});
-      assert.equal((await saved()).facts['1x1'].total,3);
+      const after=await saved();
+      assert.equal(after.checkpoint.idx,1,'熟题答对的同一次操作应直接放行');
+      assert.equal(after.checkpoint.atGate,false);
+      assert.equal(after.checkpoint.result,false);
+      assert.equal(after.stars,before.stars+2);
+      assert.equal(after.facts['1x1'].total,3);
+      assert.equal(await p.locator('#layer .sheet, #view[inert], #notice.show').count(),0);
+      assert.equal(await p.locator('[data-do=auto]').getAttribute('aria-pressed'),'true');
     } else if(i<4) await hit('continue');
     if(i===3) {
       assert.deepEqual((await saved()).machines,[1]);

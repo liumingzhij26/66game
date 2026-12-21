@@ -27,7 +27,7 @@
     return '<' + tag + ' id="' + id + '" ' + attrs + '>' + stops + '</' + tag + '>';
   }).join('');
 
-  function portrait(pose) {
+  function portrait(pose, parts) {
     let art = '';
     const wink = pose === 'wink', happy = pose === 'happy', think = pose === 'think';
     // 陪伴动作复用原画。嘴和眼睑交给舞台按声音幅度和眨眼进度绘制。
@@ -66,9 +66,11 @@
       dot(63, 232, 2, '#fff4b4');
     }
 
-    function wings() {
+    function farWing() {
       p('M220 214Q259 155 305 156Q292 168 296 190Q276 185 266 209L252 236Z', 'wing', ink);
       line('M293 163L245 205M286 185L260 207', '#ae321f', 3);
+    }
+    function nearWing() {
       p('M120 224Q94 185 63 201Q71 176 43 169Q49 147 13 119Q81 98 129 173Z', 'wing', ink);
       p('M26 121Q78 110 102 157Q70 136 26 121Z', '#fff79b');
       p('M23 123Q70 145 48 165Q70 168 68 193Q84 179 104 198Q89 164 23 123Z', '#ffc630');
@@ -97,13 +99,10 @@
     }
 
     function body() {
-      backPaw();
       p('M132 159Q92 204 105 256C117 305 245 297 250 247Q257 202 214 158Z', 'scales', ink);
       p('M173 192C151 212 146 255 163 279Q215 299 241 263Q261 227 216 187Z', 'cheek', sienna, 2.8);
       line('M160 222Q207 239 239 217M156 249Q211 267 243 242', '#e68c45', 2.7);
       p('M108 238Q120 270 147 268Q124 281 114 260Z', '#ff9a3f');
-      group('translate(10 4)', () => foot(112, 258, -7));
-      foot(207, 256, 8);
     }
 
     function foot(x, y, a) {
@@ -130,8 +129,8 @@
       dot(202, 204, 2.8, white);
     }
 
-    function nearPaw() {
-      if (wink || wave) {
+    function nearPaw(raised) {
+      if (raised) {
         p('M144 240Q118 259 93 230Q75 209 79 183Q80 175 88 176Q93 163 103 171Q118 168 119 190Q128 184 132 193L129 208Q146 208 147 225', 'paw', ink);
         line('M88 176L91 185M103 171L105 180', sienna, 2.7);
         oval(105, 207, 13, 11, 'ruby', sienna, 2);
@@ -208,7 +207,7 @@
       p('M73 117L99 119Q87 91 111 73Q87 121 133 150Q111 149 97 138L77 142 96 147Q99 157 123 171Q94 163 82 146L74 142 94 135Z', '#f25625');
       p('M220 50Q254 60 261 82Q241 62 220 62Z', '#ffef77');
       p('M129 70Q137 66 145 70Q140 78 131 80ZM111 80L120 72 126 81 116 89Z', '#f88925');
-      crown();
+      if (!parts) crown();
       p('M184 95Q200 77 206 67Q225 75 221 94Q208 107 184 95Z', 'horn', sienna, 3.3);
       p('M192 92Q201 81 206 73Q209 84 206 89Z', white);
       line(think ? 'M128 83Q145 66 160 77' : 'M132 85Q145 75 155 82', sienna, 5.2);
@@ -235,14 +234,32 @@
       line('M125 173Q164 204 244 184Q280 174 287 153', ink, 3.4);
     }
 
-    tail();
-    wings();
-    scarfEnds();
-    body();
-    scarf();
-    group(think ? 'translate(0 4) rotate(-6 190 178)' : wink ? 'rotate(4 190 178)' : 'rotate(0)', head);
-    nearPaw();
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 320 320" ' +
+    // 头像仍按原来的顺序叠画。舞台则把同一套矢量部件排进一张图，保留关节后面的完整轮廓。
+    let x = 0, y = 0, width = parts ? 560 : 320, height = parts ? 0 : 320;
+    function part(name, draw, left, top, w, h) {
+      if (!parts) return draw();
+      if (x + w > width) { x = 0; y = height; }
+      parts[name] = [x, y, left, top, w, h];
+      group('translate(' + (x-left) + ' ' + (y-top) + ')', draw);
+      x += w;
+      height = Math.max(height, y + h);
+    }
+    part('tail', tail, 4, 154, 144, 136);
+    part('farWing', farWing, 214, 150, 96, 94);
+    part('nearWing', nearWing, 8, 92, 132, 138);
+    part('ends', scarfEnds, 58, 170, 98, 84);
+    part('farPaw', backPaw, 192, 154, 120, 124);
+    part('body', body, 96, 150, 162, 148);
+    part('left', () => group('translate(10 4)', () => foot(112, 258, -7)), 88, 242, 86, 74);
+    part('right', () => foot(207, 256, 8), 174, 234, 80, 78);
+    part('scarf', scarf, 112, 148, 146, 82);
+    part('head', () => group(think ? 'translate(0 4) rotate(-6 190 178)' : wink ? 'rotate(4 190 178)' : 'rotate(0)', head), 48, 14, 248, 188);
+    part('paw', () => nearPaw(wink || wave), 112, 196, 90, 88);
+    if (parts) {
+      part('wave', () => nearPaw(true), 72, 162, 82, 92);
+      part('crown', crown, 140, 0, 104, 78);
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + width*1.5 + '" height="' + height*1.5 + '" viewBox="0 0 ' + width + ' ' + height + '" ' +
       'stroke-linejoin="round" stroke-linecap="round"><defs>' + defs + '</defs>' + art + '</svg>';
   }
 
@@ -251,5 +268,14 @@
     if (!poses.has(pose)) poses.set(pose, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(portrait(pose)));
     return poses.get(pose);
   }
-  window.SpiritArt = { prince };
+  let atlas;
+  function princeParts() {
+    if (!atlas) {
+      const slots = {};
+      const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(portrait('talk',slots));
+      atlas = {src, slots};
+    }
+    return atlas;
+  }
+  window.SpiritArt = { prince, princeParts };
 })();

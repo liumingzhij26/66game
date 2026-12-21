@@ -64,3 +64,15 @@ test('转身先用支撑脚刹住，按攻击立即转向；自定义和减弱�
     assert.equal(draw(reverse,{ ...options, kick }).limbs,null);
   }
 });
+
+test('首领倒下后六六蹬地、挥拳、收臂和落地，暂停不推进动作', () => {
+  const frame = (cheerAge, options) => draw({dx:0}, {cheering:true, cheerAge, cheerDuration:.55, ...options});
+  assert.equal(frame(0).pose, 'actland');
+  assert.equal(frame(.26).pose, 'jump');
+  assert.ok(frame(.09).pump > frame(.26).pump);
+  assert.ok(frame(.26).pump < frame(.5).pump);
+  assert.equal(frame(.26).pump, frame(.26, {time:73}).pump);
+  assert.equal(frame(.55).pose, 'actland');
+  for (const options of [{reduced:true}, {kid:false}, {custom:art.idle}])
+    assert.equal(frame(.26, options).pump, 0);
+});

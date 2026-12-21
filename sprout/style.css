@@ -103,7 +103,7 @@ button {
 :where(.sheet, .handbook, .weak-list, .result) button {
   touch-action: pan-y;
 }
-.sheet:is(.forge,.machine-panel,.practice-yard,.dojo,.quest-panel,.vault,.quick-prize) button {
+.sheet:is(.forge,.machine-panel,.practice-yard,.dojo,.quest-panel,.vault) button {
   touch-action: none;
 }
 button:focus-visible {

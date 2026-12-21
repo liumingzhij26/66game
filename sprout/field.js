@@ -415,7 +415,7 @@
             target = null;
             jumpTimer = 0;
             winning = step;
-            if (reduced) cfg.sound('poof');
+            cfg.sound(reduced ? 'bossCoins' : 'finishHit');
             cfg.bossHit(0);
             return;
           }
@@ -433,7 +433,7 @@
             parry: 'spark',
             nova: 'starlight',
             sleep: 'heal',
-            burst: 'burst',
+            burst: event.doubled ? 'bossDouble' : 'burst',
           }[type];
           if (cue) cfg.sound(cue, event);
           if (['pickup', 'switch', 'defeat', 'hurt', 'block', 'sleep', 'burst'].includes(type)) {
@@ -1337,6 +1337,7 @@
         hat: cfg.hat,
         shield: battleState?.shield,
         cheering: !!winning && (reduced || winning >= .18),
+        cheerAge: max(0, winning - .18),
         cheerDuration: .55,
         arena,
         wing: wing(),
@@ -1355,18 +1356,42 @@
         const gap = cfg.buddy ? 160 : cfg.kid && !cfg.custom ? 142 : 119;
         const { x, y, side, tilt } = petTrail(time, p, camera, tw, -lift, th - lift, gap, 58, fork || departure);
         const prince = cfg.companion === 'prince';
-        const size = prince ? 78 : ['rex','drake','griffin','king','cub'].includes(cfg.companion) ? 69 : 53;
+        const size = prince ? 78 : cfg.companion === 'jr' ? 76 : ['rex','drake','griffin','king','cub'].includes(cfg.companion) ? 69 : 53;
         const friend = cfg.friend?.pose(cfg.companion,(x-camera)/tw,(y+lift)/th,size/tw);
-        const hop = !reduced && friend?.age < .42 ? sin(friend.age/.42*PI) : 0;
+        // 跟着第一枚金币起跳，借用每只伙伴自己的欢呼动作，不触发对白或打断点读。
+        const victory = reduced ? 0 : clamp((winning - .31) / .49, 0, 1);
+        const joy = sin(PI * victory);
+        const hop = victory ? 0 : !reduced && friend?.age < .42 ? sin(friend.age/.42*PI) : 0;
+        const running = !reduced && !winning && Math.abs(p.dx) > 20;
+        const jrBounce = !reduced && cfg.companion === 'jr' ? Math.abs(sin(time * (running ? 8.2 : 5.2))) * (running ? 8 : 3) : 0;
         ctx.save();
-        glow(x, y, 40, '#fef6aa99');
-        ctx.translate(x,y - 15*hop);
-        ctx.rotate(tilt + hop*.08);
+        glow(x, y, 40, cfg.companion === 'jr' ? '#ffcf7099' : '#fef6aa99');
+        if (!reduced && cfg.companion === 'jr') {
+          for (let k = 0; k < 2; k++) {
+            const phase = (time * 2.4 + k * .5) % 1;
+            const sx = x - side * (22 + phase * 26);
+            const sy = y + 8 - phase * 18 + sin(phase * 8 + k) * 4;
+            ctx.globalAlpha = (1 - phase) * .72;
+            ctx.fillStyle = k ? '#ffe66d' : '#ff6f3c';
+            ctx.beginPath();
+            ctx.arc(sx, sy, 5.2 * (1 - phase * .5), 0, TAU);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+        ctx.translate(x,y - 15*hop - jrBounce - 29*joy);
+        ctx.rotate(tilt + hop*.08 + (!reduced && cfg.companion === 'jr' ? sin(time * (running ? 8.2 : 5.2)) * .055 + (running ? side * .06 : 0) : 0));
         ctx.scale(prince ? -side : side,1);
+        if (victory) {
+          ctx.scale(1 + .09 * joy, 1 + .09 * joy);
+          glint(-size * .6, -size * .28 - joy * 11, 12 * joy, '#fff6ab');
+          glint(size * .58, -joy * 14, 9 * joy, '#fff');
+        }
         const image = art[cfg.companion];
         if (friend && window.SproutPetFace) {
+          const pose = victory ? { ...friend, mood:'cheer', action:'cheer', age:1.4 * victory, mouth:.56 * joy, accent:joy } : friend;
           window.SproutPetFace.draw(ctx,image,cfg.companion,size,
-            {mouth:friend.mouth,time,mood:friend.mood,reduced});
+            {...pose,time,running,reduced});
           if (friend.bonded) {
             for (let i=0; i<3; i++) {
               const angle = time*1.55 + i*TAU/3;
@@ -1569,7 +1594,8 @@
         t += step;
         hero.turn = max(0, hero.turn - step);
         if (winning) {
-          if (!reduced && winning < .24 && winning + step >= .24) cfg.sound('poof');
+          const coinsAt = window.Charms.coinsAt;
+          if (!reduced && winning < coinsAt && winning + step >= coinsAt) cfg.sound('bossCoins');
           winning += step;
           // 胜负已定，停下战斗判定。空中取胜时先落回地面，避免庆祝时浮在半空。
           if (!hero.on) {

@@ -6,9 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { runInNewContext } from 'node:vm';
+import { jrFilters } from './jr-filter.mjs';
 
 const chiefs = process.argv.includes('--chiefs');
-const pack = chiefs ? 'chiefvoices' : 'petvoices';
+const jr = process.argv.includes('--jr');
+if (chiefs && jr) throw Error('请分别制作首领和酷霸之子的配音');
+const pack = chiefs ? 'chiefvoices' : jr ? 'jrvoices' : 'petvoices';
+const globalName = chiefs ? 'SproutChiefVoices' : jr ? 'SproutJrVoices' : 'SproutPetVoices';
 const target = path => new URL(path, import.meta.url);
 const host = { window: {} };
 runInNewContext(await readFile(target(chiefs ? 'chieflines.js' : 'petlines.js'), 'utf8'), host);
@@ -29,7 +33,8 @@ for (const [role, linesByKey] of Object.entries(lines)) {
     for (const [key, text] of Object.entries(linesByKey)) script[role + '.' + key] = text;
     continue;
   }
-  if (role === 'common') continue;
+  // 酷霸之子按需加载，重做其他灵宠时不能将它也录入主语音包。
+  if (role === 'common' || (role === 'jr') !== jr) continue;
   for (const pair of [linesByKey.choices, linesByKey.choices2]) {
     if (pair?.length !== 2 || pair.some(text => !text || text.length > 5))
       throw Error(role + ' 缺少合适的两个对话选项');
@@ -72,7 +77,8 @@ async function prepare(clip) {
     if (role === 'sphinx' || role === 'comet')
       filters.push('silenceremove=stop_periods=-1:stop_duration=0.17:stop_threshold=-46dB:stop_silence=0.068');
   }
-  if (speed !== 1) filters.push('atempo=' + speed);
+  if (jr) filters.push(...jrFilters(speed));
+  else if (speed !== 1) filters.push('atempo=' + speed);
   filters.push('aresample=' + sampleRate, 'ebur128');
   const { stderr } = await ffmpeg('-v', 'info', '-hide_banner', '-nostats', '-i', wav, '-af', filters.join(','), ...pcmArgs, raw);
   const loudness = Number(stderr.match(/Integrated loudness:\s*I:\s*(-?[\d.]+) LUFS/)?.[1]);
@@ -84,7 +90,9 @@ async function prepare(clip) {
   // 去除首尾多余空白，保留起音、气声和尾韵。统一感知响度，仅柔化过高的峰值。
   const gain = 10 ** ((-18 - loudness) / 20);
   const active = s => Math.abs(s) * gain >= 130;
-  const begin = Math.max(0, samples.findIndex(active) - fromSeconds(.04));
+  // 忽略样句结尾残余的弱噪声，以免摸头后空等半秒才开口。
+  const onset = jr ? s => Math.abs(s) * gain >= 900 : active;
+  const begin = Math.max(0, samples.findIndex(onset) - fromSeconds(.04));
   const end = Math.min(samples.length, samples.findLastIndex(active) + fromSeconds(.075));
   for (let i = begin; i < end; i++) {
     const fade = Math.min(1, (i - begin) / 88, (end - 1 - i) / 155);
@@ -137,17 +145,19 @@ try {
     return '    ' + JSON.stringify(id) + ': ' + JSON.stringify(span) + ',';
   });
   const source = '// make-petvoices.mjs 生成。依次为起点（秒）、时长（秒）、每秒 20 帧的口型强度（0~9）。\n' +
-    "window." + (chiefs ? 'SproutChiefVoices' : 'SproutPetVoices') + " = {\n  src: 'assets/" + pack + ".mp3',\n  clips: {\n" + index.join('\n') + '\n  },\n};\n';
+    "window." + globalName + " = {\n  src: 'assets/" + pack + ".mp3',\n  clips: {\n" + index.join('\n') + '\n  },\n};\n';
   // README 试听用相同的混音素材，角色间留半拍空白。试听片段不打进游戏。
-  const preview = join(dir, 'preview.mp3'), greetings = join(dir, 'greetings.pcm');
-  const intros = clips.filter(clip => clip.id.endsWith(chiefs ? '.enter' : '.greet'));
-  await writeFile(greetings, Buffer.concat(intros.flatMap(clip => [clip.bytes, silence(.26)])));
-  await ffmpeg(...pcmArgs, '-i', greetings, '-c:a', 'libmp3lame', '-b:a', '64k', preview);
+  if (!jr) {
+    const preview = join(dir, 'preview.mp3'), greetings = join(dir, 'greetings.pcm');
+    const intros = clips.filter(clip => clip.id.endsWith(chiefs ? '.enter' : '.greet'));
+    await writeFile(greetings, Buffer.concat(intros.flatMap(clip => [clip.bytes, silence(.26)])));
+    await ffmpeg(...pcmArgs, '-i', greetings, '-c:a', 'libmp3lame', '-b:a', '64k', preview);
+    await writeFile(target(chiefs ? 'preview/首领登场试听.mp3' : 'preview/灵宠问候试听.mp3'), await readFile(preview));
+  }
   const audio = await readFile(mp3);
-  await writeFile(target(chiefs ? 'preview/首领登场试听.mp3' : 'preview/灵宠问候试听.mp3'), await readFile(preview));
   await writeFile(target('assets/' + pack + '.mp3'), audio);
   await writeFile(target(pack + '.js'), source);
-  console.log(clips.length, chiefs ? '段首领语音，' : '段灵宠语音，', toSeconds(offset / 2), '秒，', audio.length, '字节，已逐段核对波形和口型。');
+  console.log(clips.length, chiefs ? '段首领语音，' : jr ? '段酷霸之子语音，' : '段灵宠语音，', toSeconds(offset / 2), '秒，', audio.length, '字节，已逐段核对波形和口型。');
 } finally {
   await rm(dir, { recursive: true, force: true });
 }

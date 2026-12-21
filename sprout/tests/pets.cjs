@@ -103,7 +103,7 @@ async function check(browser) {
   await action('pack');
   await action('spirits');
   await page.locator('.spirit-tile').first().waitFor();
-  assert.equal(await page.locator('.spirit-tile[aria-pressed]').count(),4);
+  assert.equal(await page.locator('.spirit-tile[aria-pressed]').count(),5);
   await tap('.spirit-tile[data-spirit=drake]');
   await action('close');
   await action('close');
@@ -145,7 +145,7 @@ async function check(browser) {
   const levels = Object.fromEntries(Array.from({length:27},(_,i)=>[i+1,3]));
   await seed({ levels, stars:100, kingdom:{cleared:10}, owned:[0,5,6,7,8,39,40],gear:40 });
   await action('petHome');
-  assert.equal(await page.locator('.spirit-tile[aria-pressed]').count(),6);
+  assert.equal(await page.locator('.spirit-tile[aria-pressed]').count(),7);
   await tap('[data-spirit=king]'); await snap('spirits');
   await action('close');
   await action('map'); await action('kingdom'); await action('screening'); await action('reel:19'); await action('watch:199');

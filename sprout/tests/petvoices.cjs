@@ -7,7 +7,7 @@ const { pathToFileURL } = require('node:url');
 const { runInNewContext } = require('node:vm');
 const { chromium, webkit } = require('./browser.cjs');
 const engine = process.env.SPROUT_WEBKIT;
-const roles = ['prince', 'rex', 'drake', 'griffin', 'king', 'cub'];
+const roles = ['prince', 'jr', 'rex', 'drake', 'griffin', 'king', 'cub'];
 const lines = 'greet join pat pat2 high tap tap2 ask a b ask2 a2 b2 start cheer'.split(' ');
 const cues = 'jump bridge gate retry boss star ready hint'.split(' ');
 
@@ -39,8 +39,12 @@ async function check(browser) {
     }
   }
   const captions = await page.evaluate(() => Object.fromEntries(
-    Object.keys(SproutPetVoices.clips).map(name => [name, SproutCompanions.text(...name.split('.'))])));
-  assert.deepEqual(captions, expected, '六只灵宠各有 23 段录音，字幕与台词源文件一致');
+    [...Object.keys(SproutPetVoices.clips), ...Object.keys(SproutJrVoices.clips)]
+      .map(name => [name, SproutCompanions.text(...name.split('.'))])));
+  assert.deepEqual(captions, expected, '七只灵宠各有 23 段录音，字幕与台词源文件一致');
+  runInNewContext(readFileSync(require.resolve('../jrvoices.js'), 'utf8'), {window:source});
+  assert.deepEqual(await page.evaluate(() => SproutJrVoices.clips), JSON.parse(JSON.stringify(source.SproutJrVoices.clips)),
+    '离线游戏应包含最新的酷霸之子配音索引和口型');
 
   runInNewContext(readFileSync(require.resolve('../chieflines.js'), 'utf8'), {window:source});
   const chiefs = await page.evaluate(() => {
@@ -117,11 +121,29 @@ async function check(browser) {
     }
   },name);
   const stats = await inspect('SproutPetVoices');
+  const jr = await inspect('SproutJrVoices');
   const battle = await inspect('SproutChiefVoices');
+  assert.equal(stats.count, 6 * 23);
+  assert.equal(jr.count, 23);
+
+  // 模拟触屏操作，确认换伙伴、邀请击掌、击掌和重播都由同一位伙伴发声。
+  await page.locator('[data-do=petHome]').tap();
+  for (const [selector, key] of [
+    ['[data-spirit=jr]', 'join'], ['[data-play=high]', 'ready'],
+    ['[data-play=pet]', 'high'], ['[data-play=repeat]', 'high'],
+  ]) {
+    await page.locator(selector).tap();
+    assert.equal(await page.locator('.pet-bubble span').textContent(), expected['jr.' + key]);
+    await page.waitForFunction(() => SproutPetSound.mouth('jr') > .1 && !SproutPetSound.mouth('prince'));
+  }
+  await page.locator('[data-play=voice]').tap();
+  await page.locator('[data-play=repeat]').tap();
+  assert.equal(await page.evaluate(() => SproutPetSound.playing()), false);
   assert.deepEqual(errors,[]);
   await page.close();
   console.log(battle.count+' 段首领语音共 '+battle.seconds+' 秒，9 位首领的登场与招式配音、口型通过。');
   console.log(stats.count+' 段灵宠语音共 '+stats.seconds+' 秒，逐句播放、字幕、索引、静音与口型通过，解码偏移 '+stats.lag+' 个采样');
+  console.log(jr.count+' 段酷霸之子独立语音共 '+jr.seconds+' 秒，逐句播放、字幕、波形、击掌、重播与静音通过，解码偏移 '+jr.lag+' 个采样');
 }
 
 // 从第一岛试炼的检查点入场，确认战斗触发的声音与独立开关、口型和暂停一致。

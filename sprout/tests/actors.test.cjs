@@ -43,6 +43,7 @@ test('四种首领招式的蓄力末帧接上出手首帧，投掷张嘴、震�
 function painterFor(reduced) {
   let depth = 0;
   const drawn = [];
+  const rings = [];
   const ctx = new Proxy(
     {},
     {
@@ -52,6 +53,7 @@ function painterFor(reduced) {
           if (key === 'save') depth++;
           if (key === 'restore') depth--;
           if (key === 'drawImage') drawn.push(args[0].name);
+          if (key === 'ellipse' && args[2] === args[3]) rings.push(args[2]);
           if (typeof key === 'string' && key.endsWith('Gradient')) return { addColorStop() {} };
           for (const arg of args) if (typeof arg === 'number') assert.ok(Number.isFinite(arg), key);
         },
@@ -86,13 +88,14 @@ function painterFor(reduced) {
   boss.tile = null;
   function draw(dt) {
     drawn.length = 0;
+    rings.length = 0;
     painter.tick(dt);
     painter.ending(10);
     painter.front(battle.state(), 10, hero, false);
     assert.equal(depth, 0);
     return drawn.slice();
   }
-  return { painter, draw };
+  return { painter, draw, rings };
 }
 
 test('真实末击已清空碰撞体，退场仍显示首领，金币稍后出现，跨波次不留残影', () => {
@@ -100,8 +103,9 @@ test('真实末击已清空碰撞体，退场仍显示首领，金币稍后出�
   assert.deepEqual(draw(0.06), ['rex']);
   assert.deepEqual(draw(0.13), ['rex']);
   assert.deepEqual(draw(0), ['rex']);
-  assert.deepEqual(draw(0.07), ['rex', 'gold']);
-  assert.deepEqual(draw(0.2), Array(5).fill('gold'));
+  assert.deepEqual(draw(0.07), ['rex']);
+  assert.deepEqual(draw(0.11), ['rex', 'gold']);
+  assert.deepEqual(draw(0.09), Array(5).fill('gold'));
   assert.deepEqual(draw(0.32), []);
   const second = painterFor(false);
   second.painter.reset();
@@ -111,4 +115,19 @@ test('真实末击已清空碰撞体，退场仍显示首领，金币稍后出�
 test('减少动态时不附加退步和升空，原有短结算立即出金币', () => {
   const { draw } = painterFor(true);
   assert.deepEqual(draw(0), Array(5).fill('gold'));
+});
+
+test('双倍反击分两拍扩散金环，减少动效时省去光环', () => {
+  for (const reduced of [false, true]) {
+    const { painter, draw, rings } = painterFor(reduced);
+    painter.reset();
+    painter.event('burst', {gear:0, x:100, y:390, radius:245, doubled:true});
+    draw(.04);
+    assert.equal(rings.length, reduced ? 0 : 2);
+    draw(.08);
+    assert.equal(rings.length, reduced ? 0 : 4);
+    if (!reduced) assert.ok(rings[0] > rings[2]);
+    draw(.28);
+    assert.equal(rings.length, 0);
+  }
 });

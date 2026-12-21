@@ -6,6 +6,23 @@ window.SproutPetSound = (() => {
   const fade = .018;
   let current;
 
+  // 保留每位伙伴自己的录音。乐园里把音高和语速一起微调，赶路提示保持原速。
+  const delivery = {
+    prince:  { normal:.965, pat:.99,  high:1.02,  beat:.042 },
+    rex:     { normal:.94,  pat:.975, high:.915,  beat:.072 },
+    drake:   { normal:.985, pat:.96,  high:1.015, beat:.058 },
+    griffin: { normal:1.035,pat:1.01, high:1.055, beat:.046 },
+    king:    { normal:.965, pat:.985, high:.95,   beat:.069 },
+    cub:     { normal:1.04, pat:1.02, high:1.065, beat:.038 },
+  };
+  function deliveryRate(id, key) {
+    const style = delivery[id];
+    if (!style) return 1;
+    if (key === 'pat' || key === 'pat2') return style.pat;
+    if (key === 'high') return style.high;
+    return /^(greet|join|ready|ask2?|[ab]2?)$/.test(key) ? style.normal : 1;
+  }
+
   async function decode(ctx, src) {
     let bytes;
     if (src.startsWith('data:')) {
@@ -47,14 +64,22 @@ window.SproutPetSound = (() => {
     return levels;
   }
 
-  function mouth(id) {
+  function mouth(id, delay = 0) {
     if (!current?.source || (id && current.id !== id)) return 0;
-    const { ctx, when, levels } = current;
+    const { ctx, when, levels, rate } = current;
     const elapsed = ctx.currentTime - when;
-    if (elapsed < 0 || elapsed >= current.source.buffer.duration) return 0;
-    const frame = elapsed * 20, i = Math.floor(frame);
+    if (elapsed < delay || elapsed * rate >= current.source.buffer.duration) return 0;
+    const frame = (elapsed - delay) * rate * 20, i = Math.floor(frame);
     const a = Number(levels[i]) || 0, b = Number(levels[i + 1]) || 0;
     return (a + (b - a) * (frame - i)) / 9;
+  }
+
+  // 下巴逐音节开合。大个子点头慢半拍，小个子抖耳、挥爪跟得快一些。
+  function accent(id) {
+    if (!current?.source || current.id !== id) return 0;
+    const step = delivery[id]?.beat ?? .05;
+    const level = (mouth(id) + 2*mouth(id,step) + 2*mouth(id,2*step) + mouth(id,3*step)) / 6;
+    return Math.min(1, Math.max(0, (level-.31)*2));
   }
 
   function finish(turn, notify) {
@@ -87,9 +112,12 @@ window.SproutPetSound = (() => {
     const turn = current = { id, onEnd };
     try {
       const pack = window.SproutChiefVoices;
+      const jrPack = window.SproutJrVoices;
       const chief = !!pack?.clips[id + '.' + key];
-      const {src, clips} = chief ? pack : window.SproutPetVoices;
-      const clip = clips[id + '.' + key] || clips['common.' + key];
+      const hasJr = !chief && !!jrPack?.clips[id + '.' + key];
+      const {src, clips} = chief ? pack : hasJr ? jrPack : window.SproutPetVoices;
+      const own = clips[id + '.' + key];
+      const clip = own || clips['common.' + key];
       const ctx = sound.context();
       if (!ctx || !clip || document.hidden || window.SproutNarrator?.busy?.()) return finish(turn, true);
       // 手机首次解码时允许继续点击。等太久就只保留字幕，不在几秒后补说旧台词。
@@ -104,6 +132,7 @@ window.SproutPetSound = (() => {
       const levels = clip[2] || envelope(voice);
       const source = ctx.createBufferSource(), gain = ctx.createGain();
       source.buffer = voice;
+      source.playbackRate.value = own && !chief ? deliveryRate(id,key) : 1;
       source.connect(gain);
       gain.connect(ctx.destination);
       source.onended = () => {
@@ -114,12 +143,12 @@ window.SproutPetSound = (() => {
       const when = ctx.currentTime + fade;
       source.start(when);
       clearTimeout(turn.timer);
-      Object.assign(turn, { ctx, source, gain, levels, when, ducked: true });
+      Object.assign(turn, { ctx, source, gain, levels, when, rate:source.playbackRate.value, ducked: true });
       sound.duck(true);
     } catch {
       finish(turn, true);
     }
   }
 
-  return { play, stop, playing: () => !!current, mouth };
+  return { play, stop, playing: id => !!current && (!id || current.id === id), mouth, accent };
 })();

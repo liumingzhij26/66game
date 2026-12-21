@@ -50,15 +50,16 @@
     c.stroke();
   }
 
-  // 小龙王子有独立的抬爪、眼睑和正常站姿层，第一次画到时各解码一次。
+  // 小龙王子有独立的抬爪和眼睑层，第一次画到时各解码一次。
   const layers = new Map();
-  function layer(key) {
-    if (!layers.has(key)) {
+  function layer(key, pet = 'prince') {
+    const id = pet + ':' + key;
+    if (!layers.has(id)) {
       const image = new Image();
-      image.src = window.SpiritArt.prince(key);
-      layers.set(key, image);
+      image.src = window.SpiritArt[pet](key);
+      layers.set(id, image);
     }
-    const image = layers.get(key);
+    const image = layers.get(id);
     return image.complete && image.naturalWidth ? image : null;
   }
   function closeEye(c, lids, x, y, r, h, blink) {
@@ -87,11 +88,8 @@
     c.stroke();
     c.restore();
   }
-  function prince(c, image, open, blink, mood) {
-    const face = layer(mood === 'high' ? 'wave' : 'talk');
+  function princeFace(c, open, blink) {
     const lids = layer('lids');
-    c.drawImage(face || image, 0, 0, 320, 320);
-    if (!face) return;
     if (blink && lids) {
       closeEye(c, lids, 150, 128, 36, 48, blink);
       closeEye(c, lids, 247, 118, 28, 42, blink);
@@ -106,6 +104,213 @@
       c.restore();
     }
     paint(c, new Path2D('M170 156Q204 169 264 149'), null, ink, 3.7);
+  }
+  function starGlint(c, x, y, r, color) {
+    c.save();
+    c.translate(x, y);
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(0, -r);
+    c.quadraticCurveTo(r * .18, -r * .18, r, 0);
+    c.quadraticCurveTo(r * .18, r * .18, 0, r);
+    c.quadraticCurveTo(-r * .18, r * .18, -r, 0);
+    c.quadraticCurveTo(-r * .18, -r * .18, 0, -r);
+    c.fill();
+    c.restore();
+  }
+  // 酷霸之子。沿原画轮廓取景，关节下方补上被挡住的部分。只在首次绘制时分层。
+  let jrLayers;
+  function jrRig(image) {
+    if (jrLayers) return jrLayers;
+    function part(x, y, w, h, mask, under) {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const c = canvas.getContext('2d');
+      c.translate(-x, -y);
+      const shade = (path, top, bottom, a, b) =>
+        paint(c, new Path2D(path), gradient(c, top, bottom, a, b));
+      under?.(shade,c);
+      if (mask) {
+        c.clip(new Path2D(mask));
+        c.drawImage(image, 0, 0, 420, 420);
+      }
+      return {canvas,x,y};
+    }
+
+    const cuff = 'M210 159Q214 156 221 158Q221 153 227 151L230 145Q217 150 221 138Q227 126 236 130Q245 131 252 139Q267 134 280 141Q302 144 315 155Q336 166 334 192Q334 203 320 210C306 225 275 237 252 219Q232 199 220 188Q207 180 210 159Z';
+    // 原画下巴和围巾的交界。从分界线下取一小段布纹，补到脖子后方。
+    const seam = x => Math.round(265 - (x-110)*(.114+.00417*(x-110)));
+    const lip = 'M69 193C92 203 133 198 166 180';
+    jrLayers = {
+      foot: part(115, 327, 130, 82, 'M112 363L151 359Q177 370 199 371L213 346L221 342L248 364V410H112Z',
+        shade => shade('M134 367C156 341 200 319 222 345L235 367Q190 387 134 367',338,377,'#854307','#d2890a')),
+      thigh: part(130, 284, 105, 90, 'M134 317L144 309L181 345Q200 353 220 342L226 352L203 372Q170 372 148 359L130 345Z',
+        shade => shade('M138 326C148 289 220 292 224 324Q239 378 183 370Q131 365 138 326',298,371,'#834004','#d18b0b')),
+      tail: part(221, 290, 105, 68, 'M241 338Q286 332 301 315L325 338V358H242Z',
+        shade => shade('M229 319Q272 279 302 318L316 341L250 340Z',308,346,'#995211','#d38c18')),
+      farArm: part(0, 184, 160, 127, 'M0 187L51 189Q74 197 83 224L92 232Q98 255 111 261L132 293L121 309H0Z',
+        shade => shade('M72 238Q150 208 150 271Q142 304 103 304L71 282Z',235,301,'#77400e','#f5b42b')),
+      torso: part(90, 79, 270, 277,
+        'M110 265Q161 262 226 196Q243 212 252 219Q277 238 319 211L334 193L312 157L276 141L254 139Q231 118 216 145L216 117L226 80H355V211L343 224L321 220Q287 221 278 270Q280 301 306 310L302 316Q271 340 221 341L189 352L166 345L158 317Q130 297 110 261Z',
+        (shade,c) => {
+          shade('M188 126Q286 98 326 165Q354 219 300 260L190 212Z',125,224,'#69a739','#1f501b');
+          shade('M186 149Q263 126 298 177Q314 208 285 256L193 212Z',140,222,'#f4eddf','#725043');
+          shade('M195 170Q257 136 283 177L290 261L183 247Z',164,221,'#bd7124','#994c0e');
+          shade('M120 222Q272 130 312 197Q341 223 306 281L307 306Q279 338 209 341L152 307Z',189,327,'#95500c','#e79d27');
+          shade('M260 203C313 164 346 204 303 250L269 255Z',197,252,'#9d570b','#e69b16');
+          // 围巾上沿藏在下巴后。低头时压住围巾，抬头时露出弧形的布边和图案。
+          shade('M110 262C81 199 215 146 246 179Q277 211 258 252L149 290Z',193,263,'#66352d','#ad7554');
+          c.save();
+          c.clip(new Path2D('M110 262Q113 220 221 168L229 213Q199 276 127 286Z'));
+          for (let x=110;x<226;x++) {
+            const y = seam(x);
+            c.drawImage(image,x,y,1,16,x,y-50,1,54);
+          }
+          c.restore();
+          shade('M108 261Q99 211 231 164L249 214Q169 266 127 286Z',202,270,'#361910e8','#2e0f1d00');
+        }),
+      kick: part(268, 214, 152, 125, 'M282 254Q307 213 339 223L371 233H420V338H325Q295 313 290 285Z',
+        shade => shade('M275 253C285 219 326 218 347 254L328 313Q268 321 275 253',228,311,'#f5b527','#c0720b')),
+      hair: part(151, 8, 111, 86, 'M151 0H261V75L217 86L188 94Q172 86 161 85Z'),
+      // 乳牙固定在上颚，下颚带着原画的舌头从嘴唇后面收起。
+      cheek: part(69, 129, 170, 104, null, shade => {
+        shade('M72 186Q78 229 120 228C164 226 210 215 228 188Q241 146 200 143L131 157Z',171,228,'#75330b','#f1ba6f');
+        shade('M73 188Q88 231 123 226Q182 222 213 198L190 163Z',191,230,'#441700aa','#fede9144');
+      }),
+      jaw: part(64, 170, 162, 98, lip+'L203 175L221 198C204 217 184 225 161 245Q131 270 106 259Q95 255 91 242Q81 207 69 193Z'),
+      head: part(25, 68, 212, 151, lip+'Q168 190 170 200Q207 219 226 192Q213 188 208 174L208 155L226 157L219 142L210 119L217 104L187 93Q165 82 157 85L151 70H24V172Z',
+        shade => shade('M163 175Q202 114 232 165Q239 195 198 211L180 198Z',147,208,'#ffe9a0','#ac550e')),
+      tooth: part(129, 184, 18, 20, 'M131 193L146 188Q141 212 131 193Z'),
+      arm: part(204, 120, 144, 116, cuff,
+        shade => shade('M257 169Q301 130 331 164Q352 198 314 217L282 217Z',154,222,'#ffdb56','#b6650a')),
+    };
+    return jrLayers;
+  }
+  function jr(c, image, open, blink, time, options) {
+    const {mood, reduced, action, running} = options;
+    const age = reduced ? .4 : options.age ?? .4;
+    const accent = reduced ? 0 : clamp(options.accent);
+    const rig = jrRig(image);
+    const {sin, cos, PI} = Math;
+    // 动作从按下那一刻起算。呼吸和摆尾连续，不随换句或语音停顿重新起拍。
+    const ease = x => (1 - cos(PI * clamp(x))) / 2;
+    const pulse = (start, peak, end) => ease((age-start)/(peak-start)) * ease((end-age)/(end-peak));
+    const pat = mood === 'pat', high = mood === 'high', cheer = mood === 'cheer';
+    const pose = reduced ? 1 : ease(age/.18) * (high ? 1 : ease((1.28-age)/.42));
+    const proud = pat && action === 'pat2' ? pose : 0;
+    const rub = pat ? pose - proud : 0;
+    const clap = cheer && action === 'high' && !reduced ? 1-ease(age/.24) : 0;
+    const reach = high ? pose : clap;
+    const wave = mood === 'greet' ? pose : 0;
+    const ask = mood === 'talk' ? pose : 0;
+    const yay = cheer ? pose : 0;
+    const beat = time * (running ? 8.2 : 4.45);
+    const step = sin(beat), sway = sin(beat*.5);
+    const swing = sin(beat - .65);
+    const kick = Math.max(0, sin(time * 1.62)) ** 6;
+    const nod = rub * sin(age * 10);
+    const happy = rub + proud + yay;
+    const spring = reduced ? 0 : cheer ? 1 : mood === 'greet' ? .58 : 0;
+    const bend = spring * (pulse(0,.11,.23) + .78*pulse(.55,.68,.91));
+    const air = clamp((age-.14)/.48);
+    const hop = spring * 4 * air * (1-air);
+    const shift = 8*sway + 5*step - 8*rub + 6*reach + 12*proud;
+    const squat = 7*step + 4*sway + 14*rub + 5*nod + 15*bend - 6*hop - 6*proud - 5*accent;
+    const tilt = .075*sway + .028*step - .095*rub + .092*proud + .08*reach + .04*ask;
+    const turn = .033*swing + .038*proud - .058*rub + .036*accent;
+    const hand = -.11 + .21*sin(beat-.28) + .18*accent + .55*reach + .35*yay +
+      wave*(.27 + .22*sin(age*14)) - .28*proud - .16*rub;
+    const far = .22*sin(beat-1.1) + .08*wave - .26*ask + .06*yay - .26*rub;
+    const neck = .098*sin(beat-.7) - .16*rub + .115*nod + .13*proud + .095*accent -
+      .11*ask + .06*wave + .12*hop;
+    const leg = .17 + .33*cos(beat-.5) - .39*kick - .29*hop + .16*rub - .17*proud;
+    function joint(x,y,angle,dx=0,dy=0,sx=1,sy=1) {
+      c.save();
+      c.translate(x+dx,y+dy);
+      c.rotate(angle);
+      c.scale(sx,sy);
+      c.translate(-x,-y);
+    }
+    function show({canvas,x,y}) {
+      c.drawImage(canvas,x,y);
+    }
+
+    // 脚掌踩稳云朵，膝盖吸收重心变化，起跳时脚才跟着离地。
+    c.save();
+    c.translate(0,-40*hop);
+    show(rig.foot);
+    joint(188,364,shift/74,0,0,1+squat*.004,1-squat/63);
+    show(rig.thigh);
+    c.restore();
+
+    joint(194,316,tilt,shift,squat,1-turn*.7,1+turn);
+    joint(255,326,.24*sin(beat*1.57)+.14*nod);
+    show(rig.tail);
+    c.restore();
+    joint(121,260,far,-12*ask-16*wave,-9*wave);
+    show(rig.farArm);
+    c.restore();
+    show(rig.torso);
+    joint(292,267,leg,5*kick,-4*hop);
+    show(rig.kick);
+    c.restore();
+
+    joint(182,188,neck,4*swing-4*ask,-5*swing-4*accent+5*rub);
+    joint(173,84,-.26*sin(beat-1.6)-.72*neck+.20*nod);
+    show(rig.hair);
+    c.restore();
+    // 说话时，整片下颚绕嘴角开合。停顿时只留一条笑缝。
+    show(rig.cheek);
+    // 把轻声和重读的差别放大。停顿时连笑脸也会合嘴。
+    const aperture = clamp(1.22*open*open);
+    const close = 1-aperture;
+    joint(209,190,.29*close,0,-2*close,1,1-.54*close);
+    c.globalAlpha *= 1 - ease((close-.82)/.18);
+    show(rig.jaw);
+    c.restore();
+    show(rig.head);
+    if (close > .64) {
+      c.save();
+      c.globalAlpha *= ease((close-.64)/.36);
+      paint(c, new Path2D('M78 196Q119 205 166 181'),null,'#692909',2.6);
+      c.restore();
+    }
+    show(rig.tooth);
+    blink = Math.max(blink, happy);
+    if (blink > .02) {
+      c.save();
+      c.beginPath();
+      c.rect(134,111,22,19*blink);
+      c.clip();
+      paint(c,new Path2D('M136 120Q145 114 151 111Q158 131 138 130Z'),gradient(c,112,131,'#66cb28','#77bb1b'));
+      c.restore();
+      c.save();
+      c.globalAlpha *= clamp((blink-.5)*2);
+      paint(c,new Path2D('M137 124Q145 116 152 122'),null,'#213508',3);
+      c.restore();
+    }
+    if (happy) {
+      c.save();
+      c.globalAlpha *= happy*.78;
+      blush(c,184,158,16);
+      blush(c,74,149,11);
+      c.restore();
+    }
+    c.restore();
+
+    joint(310,187,hand,6*reach,-9*reach,1+.09*reach,1+.09*reach);
+    show(rig.arm);
+    if (reach || yay) {
+      c.globalAlpha *= Math.max(reach,yay);
+      for (let i=0;i<3;i++) {
+        const a = i*tau/3 + time*3.6;
+        starGlint(c,235+cos(a)*39,157+sin(a)*34,8+sin(2*a)*2,i ? '#fff89e' : '#ffb339');
+      }
+    }
+    c.restore();
+    c.restore();
+    c.restore();
   }
 
   // 龙王与狮鹫只有侧脸。每张图的眼窝和眼尾角度各不相同，裁剪范围不能碰到眉骨。
@@ -177,16 +382,7 @@
     ['M159 141Q158 123 169 123Q177 122 182 125L187 124L185 128L190 128L188 132L192 132L190 136L192 140L187 142Q177 154 161 148Z',
       'M161 138Q171 126 185 137L189 135M183 135L187 132', 175, 122, 150],
   ];
-  function phoenix(c, image, open, blink, mood, time, reduced) {
-    const swing = mood === 'cheer' ? .09 : .045;
-    if (!reduced && window.SproutActors) {
-      c.save();
-      c.translate(210, 210);
-      window.SproutActors.draw(c, image, 'drake', {
-        wing: swing * Math.sin(time * 4.6), tail: .056 * Math.sin(time * 3.3 - .8),
-      }, 420, 420);
-      c.restore();
-    } else c.drawImage(image, 0, 0, 420, 420);
+  function phoenixFace(c, open, blink, mood) {
     if (blink > 0) {
       for (const [rim, lash, x, top, bottom] of phoenixEyes) {
         c.save();
@@ -212,7 +408,6 @@
       blush(c, 131, 144, 7);
       blush(c, 171, 152, 10);
     }
-    if (mood === 'high') element(c, 'drake', time);
     if (open <= .04) return;
     // 上唇沿原画的微笑弧线，张口幅度限制在下巴以内。
     const y = 154 + 8 * open;
@@ -226,12 +421,10 @@
     c.fill();
     c.restore();
   }
-  function guardian(c, image, id, open, blink, mood, time) {
+  function guardianFace(c, image, id, open, blink, mood) {
     const spec = eyes[id];
-    c.drawImage(image, 0, 0);
     eyelid(c, spec, blink);
     if (mood === 'pat' || mood === 'cheer') blush(c, ...spec.cheek);
-    if (mood === 'high') element(c, id, time);
     if (open <= .04) return;
     if (id === 'rex') {
       const y = 164 + 34 * open;
@@ -252,12 +445,17 @@
         gradient(c, 166, y, '#ffd230', '#c95710'), '#7f320b', 2.4);
     }
   }
-  function draw(c, image, id, size, {mouth = 0, blink, mood = 'idle', time = 0, reduced = false} = {}) {
+  function draw(c, image, id, size, options = {}) {
     if (!image?.width || !image.height || !(size > 0)) return;
+    const {mouth = 0, blink, mood = 'idle', time = 0, reduced = false} = options;
     const t = reduced ? 0 : time;
-    const smile = mood === 'pat' || mood === 'cheer';
-    const closed = smile ? 1 : reduced ? 0 : clamp(blink ?? (1 - Math.abs(t % 3.74 - 3.3) * 10));
+    const closed = reduced ? 0 : clamp(blink ?? (1 - Math.abs(t % 3.74 - 3.3) * 10));
     const open = reduced ? 0 : clamp(mouth);
+    const p = {
+      time:t, age:reduced ? .55 : options.age ?? .4, mood, action:options.action,
+      mouth:open, blink:closed, accent:reduced ? 0 : clamp(options.accent),
+      running:!reduced && !!options.running, reduced,
+    };
     const height = size * image.height / image.width;
     c.save();
     c.lineCap = c.lineJoin = 'round';
@@ -267,21 +465,32 @@
       c.imageSmoothingQuality = 'high';
       window.SproutRoyals.draw(c, id, t, 'friend', 0, {
         wind:0, hit:0, mouth:open, blink:closed,
-        wave:mood === 'high',
+        wave:mood === 'high', pet:p,
       });
     } else {
       c.translate(-size / 2, -height / 2);
-      if (id === 'prince') {
-        c.scale(size / 320, size / 320);
-        prince(c, image, open, closed, mood);
-      } else if (id === 'drake') {
+      if (id === 'jr') {
         c.imageSmoothingQuality = 'high';
         c.scale(size / 420, size / 420);
-        phoenix(c, image, open, closed, mood, t, reduced);
-      } else if (Object.prototype.hasOwnProperty.call(eyes, id)) {
-        const k = size / eyes[id].width;
+        jr(c, image, open, closed, t, p);
+      } else if (id === 'prince' || id === 'drake' || Object.prototype.hasOwnProperty.call(eyes,id)) {
+        c.imageSmoothingQuality = 'high';
+        const width = id === 'prince' ? 320 : id === 'drake' ? 420 : eyes[id].width;
+        const k = size / width;
         c.scale(k, k);
-        guardian(c, image, id, open, closed, mood, t);
+        // 眼、嘴和掌心特效随各自的关节变换，不在舞台上固定坐标绘制。
+        const art = id === 'prince' ? layer('talk') : image;
+        if (art) {
+          const body = id === 'prince' || id === 'rex' ? window.SproutPetDragons : window.SproutPetWings;
+          const smile = mood === 'pat' || mood === 'cheer';
+          if (smile) p.blink = reduced ? 1 : Math.max(closed,clamp(p.age*9)*clamp((1.25-p.age)*4));
+          const face = () => {
+            if (id === 'prince') princeFace(c,open,p.blink);
+            else if (id === 'drake') phoenixFace(c,open,p.blink,mood);
+            else guardianFace(c,art,id,open,p.blink,mood);
+          };
+          body.draw(c,art,id,p,face,()=>element(c,id,t));
+        } else c.drawImage(image,0,0,width,width);
       } else c.drawImage(image, 0, 0, size, height);
     }
     c.restore();

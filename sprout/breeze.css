@@ -8,10 +8,7 @@
 .wind-count{display:inline-flex;gap:.2em;margin-right:.45em}
 .wind-count i{animation:wind-in .32s both;animation-delay:calc(.18s * var(--j));font-style:normal;background:#ffc852;color:#56360e;border-radius:50%;width:1.5em;height:1.5em;display:grid;place-items:center}
 @keyframes wind-in{from{opacity:0;transform:translateY(-.6em)}}
-.quick-prize.wind-flow:after{content:'';position:absolute;bottom:-.12em;left:8%;width:84%;height:.3em;background:#0bb7a3;transform-origin:left;animation:wind-progress var(--flow-time,2s) linear both;border-radius:1em}
-@keyframes wind-progress{to{transform:scaleX(0)}}
-.boss-meter .wind-charge,.boss-meter.wind-double:after{position:absolute;top:100%;left:50%;transform:translateX(-50%);background:#ffe46f;color:#643714;border:.15em solid white;box-shadow:0 3px #b26221;padding:.14em .72em;white-space:nowrap;border-radius:2em;line-height:1.32;z-index:2}
-.boss-meter.wind-double:after{content:'双倍命中！';background:#fc6555;color:white}
+.boss-meter .wind-charge{position:absolute;top:100%;left:50%;transform:translateX(-50%);background:#ffe46f;color:#643714;border:.15em solid white;box-shadow:0 3px #b26221;padding:.14em .72em;white-space:nowrap;border-radius:2em;line-height:1.32;z-index:2}
 .boss-meter.wind-finish[data-state="open"] ~ .control-bar .battle-call{white-space:nowrap}
 .discoveries .wind-invite{background:linear-gradient(180deg,#dffff4,#b2f2e6);border:2px solid #43b9ac;color:#105a55;gap:.44em;box-shadow:0 .19em #319d9a;min-height:2.7em}
 .discoveries .wind-invite img{margin-top:-.52em;width:2.8em;height:2.8em;object-fit:contain}
@@ -76,7 +73,7 @@
  .sheet.journal-sheet{gap:.42em .8em;font-size:4.2dvh}
  .journal-result .row:last-child .btn{padding-inline:.83em}
 }
-.reduced :is(.wind-count i,.wind-group img,.wind-group i,.quick-prize.wind-flow:after){animation:none!important}
+.reduced :is(.wind-count i,.wind-group img,.wind-group i){animation:none!important}
 
 
 .wind-assists{display:flex;justify-content:center;align-items:center;width:100%;gap:.6em}
